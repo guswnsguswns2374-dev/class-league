@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <title>학급리그전 · 오목</title>
+  <title>학급리그전</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
@@ -11,16 +11,16 @@
 </head>
 <body class="student">
   <header class="topbar">
-    <div class="brand">🏆 학급리그전 <span class="tag">오목</span></div>
+    <div class="brand">🏆 학급리그전 <span class="tag" id="gameTag">오목 · 타자</span></div>
     <div id="topInfo" class="top-info"></div>
   </header>
 
   <main>
     <div id="vLoading" class="loading">불러오는 중...</div>
-    <div id="hostNotice" class="notice hidden">⏸ 선생님 화면이 잠시 닫혀 있어요. 돌은 계속 둘 수 있지만, 승패 판정과 시간 계산은 선생님 화면이 다시 열리면 이어서 진행돼요.</div>
+    <div id="hostNotice" class="notice hidden">⏸ 선생님 화면이 잠시 닫혀 있어요. 경기는 계속할 수 있지만, 승패 판정과 시간 계산은 선생님 화면이 다시 열리면 이어서 진행돼요.</div>
     <!-- 입장 -->
     <section id="vJoin" class="view card narrow hidden">
-      <h1>오목 리그에 들어가요!</h1>
+      <h1>학급 리그에 들어가요!</h1>
       <p class="muted">선생님이 알려준 <b>참가 코드</b>와 <b>내 이름</b>을 써 주세요 ✏️</p>
       <label class="field">참가 코드
         <input id="inCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="예) 1234">
@@ -37,6 +37,7 @@
     <section id="vLobby" class="view card narrow hidden">
       <div class="lobby-wait">⏳</div>
       <h2 id="lobbyHello"></h2>
+      <div id="lobbyGame" class="lobby-game"></div>
       <p class="muted">선생님이 게임을 시작하면 자동으로 상대가 정해져요 🎲</p>
       <h3>참가자 <span id="lobbyCount" class="badge"></span></h3>
       <div id="lobbyPlayers" class="chips"></div>
@@ -55,6 +56,22 @@
             <button id="btnBackList" class="btn ghost small hidden">← 관전 그만하기</button>
             <button id="btnResign" class="btn ghost small danger">기권</button>
           </div>
+        </div>
+        <div id="typingCol" class="typing-col hidden">
+          <div id="tgHead" class="tg-head"></div>
+          <div id="tgPlay">
+            <div id="tgField" class="tg-field">
+              <div class="tg-cloud c1">☁️</div><div class="tg-cloud c2">☁️</div>
+              <div class="tg-ground"></div>
+              <div id="tgCountdown" class="tg-countdown"></div>
+            </div>
+            <div class="tg-input-row">
+              <input id="tgInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="떨어지는 단어를 쓰고 Enter!">
+              <button id="tgEnter" class="btn primary">확인</button>
+            </div>
+          </div>
+          <p id="tgSpect" class="muted small center hidden">👀 관전 중 · 단어는 선수 화면에만 떨어져요. 점수와 하트를 지켜보세요!</p>
+          <div class="board-actions"><button id="tgBack" class="btn ghost small hidden">← 관전 그만하기</button></div>
         </div>
         <aside id="sideCol" class="side-col">
           <div id="watchList" class="card"></div>
@@ -79,6 +96,7 @@
   <div id="toast"></div>
   
   <script src="js/common.js"></script>
+  <script src="js/typing.js"></script>
   <script type="module" src="js/student.js"></script>
 </body>
 </html>

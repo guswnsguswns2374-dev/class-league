@@ -27,6 +27,14 @@
             }
           }
         },
+        "typing": {
+          "$mid": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)",
+              ".validate": "newData.hasChildren(['score', 'hp']) && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 100000 && newData.child('hp').isNumber() && newData.child('hp').val() >= 0 && newData.child('hp').val() <= 5 && ((!data.exists() && newData.child('score').val() <= 200) || (data.exists() && newData.child('hp').val() <= data.child('hp').val() && newData.child('score').val() >= data.child('score').val() && newData.child('score').val() <= data.child('score').val() + 200))"
+            }
+          }
+        },
         "resign": {
           "$mid": {
             ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)"

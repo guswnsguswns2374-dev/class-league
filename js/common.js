@@ -242,24 +242,42 @@ function podium(list) {
   return `<div class="podium">${block(2, top[1])}${block(1, top[0])}${block(3, top[2])}</div>`;
 }
 
+/** 결승전 우승자 표시 */
+function championHtml(fin) {
+  return `<div class="champion">
+      <div class="champ-crown">👑</div>
+      <div class="champ-label">최종 우승</div>
+      <div class="champ-name">${esc(fin.championName)}</div>
+      <div class="champ-sub">🥈 준우승 ${esc(fin.runnerUpName)} · ${esc(fin.reason)}</div>
+    </div>`;
+}
+
 function stateLabel(state) {
-  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료' }[state] || state;
+  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전' }[state] || state;
 }
 
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
+const GAMES = { omok: '오목', typing: '타자 대결' };
+const GAME_ICON = { omok: '⚫⚪', typing: '☔' };
+const GAME_DESC = { omok: '15×15 판에서 다섯 줄 먼저!', typing: '떨어지는 단어를 빨리 쳐서 막기!' };
 const DEFAULT_SETTINGS = {
+  game: 'omok',
   rounds: 10, moveTime: 30, roundTime: 300,
+  typingTime: 90, typingLevel: 2,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
 };
 const LIMITS = {
   rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
+  typingTime: [30, 300], typingLevel: [1, 3],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
 };
 function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   const out = { ...DEFAULT_SETTINGS, ...base };
-  for (const k of Object.keys(DEFAULT_SETTINGS)) {
+  if (input && GAMES[input.game]) out.game = input.game;
+  if (!GAMES[out.game]) out.game = 'omok';
+  for (const k of Object.keys(LIMITS)) {
     if (input && input[k] !== undefined && input[k] !== '' && input[k] !== null) {
       const n = Math.round(Number(input[k]));
       if (Number.isFinite(n)) out[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], n));
@@ -396,7 +414,7 @@ function buildMatchView(id, m, movesObj, players, presence, settings) {
   const playing = m.status === 'playing' && !rp.winLine;
   const nm = (uid, fallback) => (players && players[uid] ? players[uid].name : fallback);
   return {
-    id, no: m.no, round: m.round,
+    id, no: m.no, round: m.round, game: 'omok', isFinal: !!m.isFinal,
     black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
     white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
     board: rp.board.join(''),
