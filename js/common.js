@@ -253,6 +253,34 @@ function podium(list) {
 }
 
 /** 결승전 우승자 표시 */
+/** 경기 이름: 4강 1경기 / 결승전 / 3경기 */
+function matchLabel(m, short) {
+  if (m.stage === 'semi') return short ? `4강 ${m.no}` : `🏅 4강 ${m.no}경기`;
+  if (m.isFinal) return short ? '결승' : '🏆 결승전';
+  return `${m.no}경기`;
+}
+/** 4강 토너먼트 대진표. br = meta/bracket, fin = meta/final */
+function bracketHtml(br, fin, meId) {
+  if (!br || !br.seeds) return '';
+  const S = br.seeds;
+  const row = (p, won, lost) => (p
+    ? `<div class="br-p ${won ? 'won' : ''} ${lost ? 'lost' : ''} ${p.id === meId ? 'me' : ''}"><span class="br-seed">${p.rank}</span><span class="br-n">${esc(p.name)}</span>${won ? '<span class="br-w">승</span>' : ''}</div>`
+    : '<div class="br-p tbd"><span class="br-seed">?</span><span class="br-n">대기 중</span></div>');
+  const semi = (key, a, b) => {
+    const r = br[key];
+    return `<div class="br-m">${row(a, r && r.w === a.id, r && r.w && r.w !== a.id)}${row(b, r && r.w === b.id, r && r.w && r.w !== b.id)}</div>`;
+  };
+  const seedOf = (id) => S.find((p) => p.id === id);
+  const f1 = br.sf1 && br.sf1.w ? seedOf(br.sf1.w) : null;
+  const f2 = br.sf2 && br.sf2.w ? seedOf(br.sf2.w) : null;
+  const champ = fin && fin.championId;
+  return `<div class="bracket">
+      <div class="br-col"><div class="br-h">4강</div>${semi('sf1', S[0], S[3])}${semi('sf2', S[1], S[2])}</div>
+      <div class="br-col br-mid"><div class="br-h">결승</div><div class="br-m">${row(f1, champ && f1 && champ === f1.id, champ && f1 && champ !== f1.id)}${row(f2, champ && f2 && champ === f2.id, champ && f2 && champ !== f2.id)}</div></div>
+      <div class="br-col br-end"><div class="br-h">우승</div><div class="br-champ ${champ ? 'on' : ''}">${champ ? `👑 ${esc(fin.championName)}` : '?'}</div></div>
+    </div>`;
+}
+
 function championHtml(fin) {
   return `<div class="champion">
       <div class="champ-crown">👑</div>
@@ -391,7 +419,7 @@ function gameStatusHtml(v) {
 function baseView(id, m, players, presence) {
   const nm = (uid, fb) => (players && players[uid] ? players[uid].name : fb);
   return {
-    id, no: m.no, round: m.round, game: m.game || 'omok', isFinal: !!m.isFinal,
+    id, no: m.no, round: m.round, game: m.game || 'omok', isFinal: !!m.isFinal, stage: m.stage || null,
     black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
     white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
     status: m.status, winner: m.winner || null, reason: m.reason || '',
@@ -538,7 +566,7 @@ function buildMatchView(id, m, movesObj, players, presence, settings) {
   const playing = m.status === 'playing' && !rp.winLine;
   const nm = (uid, fallback) => (players && players[uid] ? players[uid].name : fallback);
   return {
-    id, no: m.no, round: m.round, game: 'omok', isFinal: !!m.isFinal,
+    id, no: m.no, round: m.round, game: 'omok', isFinal: !!m.isFinal, stage: m.stage || null,
     black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
     white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
     board: rp.board.join(''),

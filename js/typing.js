@@ -239,7 +239,7 @@ function buildTypingView(id, m, tstate, players, presence, settings) {
   const nm = (uid, fb) => (players && players[uid] ? players[uid].name : fb);
   const st = (uid) => ({ score: 0, hp: TYPING_HP, combo: 0, best: 0, attacks: 0, seen: 0, cleared: 0, missed: 0, last: '', ...((tstate || {})[uid] || {}) });
   return {
-    id, no: m.no, round: m.round, game: 'typing', isFinal: !!m.isFinal,
+    id, no: m.no, round: m.round, game: 'typing', isFinal: !!m.isFinal, stage: m.stage || null,
     black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
     white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
     a: st(m.black), b: st(m.white),

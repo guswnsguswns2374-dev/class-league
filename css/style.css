@@ -469,8 +469,8 @@ body.host .standings { font-size: 1.08rem; }
 /* ---------- 결승전 ---------- */
 .banner.final { background: linear-gradient(90deg, #fff4cf, #ffe3ec); border-color: #ffd36b; color: #7a4a00; }
 .match-grid.final-grid { grid-template-columns: minmax(0, 520px); justify-content: center; }
-.final-card { border-color: var(--gold); box-shadow: 0 8px 0 rgba(245, 184, 46, .3); }
-.final-card .mc-head b { font-size: 1.3rem; color: #b07a00; }
+.final-card { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 176, 30, .15), var(--shadow); }
+.final-card .mc-head b { font-size: 1.05rem; background: var(--star); color: var(--ink); }
 .final-card .tg-pl { padding: 10px 14px; }
 .final-card .tg-score { font-size: 1.8rem; }
 .final-card .tg-name { font-size: 1.2rem; }
@@ -896,3 +896,45 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .notice { border-radius: 14px; border-width: 1px; border-style: solid; }
 .board-col, .typing-col { border-radius: var(--radius); }
 .hall-btn { width: 100%; margin-top: 8px; }
+
+/* ---------- 결승 고르기 · 4강 토너먼트 대진표 ---------- */
+.final-call { margin: 18px auto 6px; text-align: left; max-width: none; padding: 0; background: none; border: none; box-shadow: none; }
+.fc-title { text-align: center; font-weight: 800; font-size: 1.05rem; margin-bottom: 12px; }
+.fc-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; margin: 0 auto; }
+.fc-opt { display: flex; flex-direction: column; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--tint); }
+.fc-opt > b { font-size: 1.08rem; font-weight: 800; }
+.fc-opt > small { color: var(--muted); font-size: .85rem; line-height: 1.5; margin-bottom: 4px; }
+.fc-opt .btn { margin-top: auto; }
+.fc-opt.off { opacity: .6; }
+.fc-vs { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-weight: 700; }
+.fc-vs small { color: var(--muted); font-weight: 600; font-size: .78rem; }
+.fc-vs .vs { color: var(--pink); font-size: .85rem; font-weight: 800; }
+.fc-vs:last-of-type { margin-bottom: 8px; }
+@media (max-width: 640px) { .fc-options { grid-template-columns: 1fr; } }
+
+.bracket { display: grid; grid-template-columns: 1.15fr 1.15fr .9fr; gap: 18px; align-items: center; margin: 26px auto 8px; max-width: 720px; text-align: left; }
+.br-col { display: flex; flex-direction: column; gap: 14px; justify-content: center; position: relative; }
+.br-h { font-size: .72rem; font-weight: 800; letter-spacing: .1em; color: var(--muted); text-align: center; }
+.br-m { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; box-shadow: var(--shadow); position: relative; }
+.br-col:not(.br-end) .br-m::after { content: ''; position: absolute; right: -19px; top: 50%; width: 18px; height: 1.5px; background: var(--line-2); }
+.br-p { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-weight: 600; font-size: .92rem; min-width: 0; }
+.br-p + .br-p { border-top: 1px solid var(--line); }
+.br-seed { width: 20px; height: 20px; border-radius: 6px; background: var(--tint); color: var(--muted); font-size: .72rem; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.br-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-p.won { background: #fff8e1; }
+.br-p.won .br-seed { background: var(--star); color: var(--ink); }
+.br-p.lost { color: var(--muted); }
+.br-p.lost .br-n { text-decoration: line-through; text-decoration-color: rgba(108, 112, 132, .5); }
+.br-p.me .br-n::after { content: ' (나)'; color: var(--muted); font-size: .8em; }
+.br-p.tbd { color: var(--muted); font-style: normal; }
+.br-w { font-size: .7rem; font-weight: 800; color: #8a6100; background: #ffe9a8; border-radius: 6px; padding: 1px 6px; }
+.br-champ { border: 1.5px dashed var(--line-2); border-radius: 12px; padding: 14px 10px; text-align: center; font-weight: 800; color: var(--muted); background: #fff; }
+.br-champ.on { border: 1.5px solid var(--star); background: #fff8e1; color: var(--ink); }
+.bracket-box .bracket { grid-template-columns: 1fr; gap: 10px; margin: 0 0 16px; }
+.bracket-box .br-col:not(.br-end) .br-m::after { display: none; }
+.bracket-box .br-col { gap: 8px; }
+@media (max-width: 640px) {
+  .bracket { grid-template-columns: 1fr; gap: 10px; }
+  .br-col:not(.br-end) .br-m::after { display: none; }
+}

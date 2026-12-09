@@ -273,7 +273,7 @@ function buildRoom() {
   const nm = (id, fb) => (R.players[id] ? R.players[id].name : fb);
   const matches = Object.entries(R.matches || {}).map(([id, m]) => {
     return {
-      id, no: m.no, blackId: m.black, whiteId: m.white, game: m.game || 'omok', isFinal: !!m.isFinal,
+      id, no: m.no, blackId: m.black, whiteId: m.white, game: m.game || 'omok', isFinal: !!m.isFinal, stage: m.stage || null,
       blackName: nm(m.black, m.blackName), whiteName: nm(m.white, m.whiteName),
       status: m.status, winner: m.winner || null, reason: m.reason || '',
       moves: (m.game || 'omok') === 'omok' ? replayMoves(R.moves[id]).list.length : 0, duration: m.duration ?? null,
@@ -290,6 +290,7 @@ function buildRoom() {
     standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks),
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
+    bracket: meta.bracket || null,
   };
 }
 function isLive(state) { return state === 'playing' || state === 'final'; }
@@ -499,6 +500,22 @@ function endMatch(id, winnerId, reason, opts = {}) {
   };
   const fail = (e) => { ending.delete(id); toast(F.friendlyError(e)); };
 
+  /* 4강전: 리그 점수는 그대로, 이긴 사람만 결승 진출 (비기면 리그 순위가 높은 선수 = black) */
+  if (m.stage === 'semi') {
+    const up = { ...base };
+    if (!opts.noScore) {
+      const w = winnerId || m.black, l = w === m.black ? m.white : m.black;
+      up[`matches/${id}/winner`] = w;
+      up[`meta/bracket/${id}`] = {
+        w, l, wName: w === m.black ? bName : wName, lName: w === m.black ? wName : bName,
+        reason: winnerId ? reason : `${reason} → 리그 순위가 높은 선수 진출`,
+      };
+    }
+    const otherDone = Object.entries(R.matches).every(([mid, x]) => mid === id || x.status !== 'playing');
+    if (otherDone) up['meta/roundEndsAt'] = null;
+    return F.update(F.r(`rooms/${code}`), up).catch(fail);
+  }
+
   /* 결승전: 리그 점수는 그대로, 우승자만 기록 */
   if (m.isFinal) {
     let final = null;
@@ -511,7 +528,7 @@ function endMatch(id, winnerId, reason, opts = {}) {
         championName: champ === m.black ? bName : wName,
         runnerUpName: champ === m.black ? wName : bName,
         reason: winnerId ? reason : `${reason} → 리그 순위가 높은 선수 우승`,
-        game: m.game || 'omok', at: endedAt,
+        game: m.game || 'omok', at: endedAt, bracket: m.stage === 'final' || null,
       };
     }
     return F.update(F.r(`rooms/${code}`), {
@@ -620,7 +637,7 @@ async function startRound() {
     ...clearedGameData(), matches,
     'meta/round': round, 'meta/state': 'playing', 'meta/roundStartedAt': now,
     'meta/roundEndsAt': roundEndsAtFor(s, now),
-    'meta/byeId': bye || null, 'meta/prevRanks': prevRanks, 'meta/final': null,
+    'meta/byeId': bye || null, 'meta/prevRanks': prevRanks, 'meta/final': null, 'meta/bracket': null,
   };
   if (bye) {
     const st = statsMap[bye];
@@ -661,7 +678,63 @@ async function startFinal() {
   try {
     await F.update(F.r(`rooms/${code}`), {
       ...clearedGameData(), matches: { final: m },
+      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null, 'meta/bracket': null,
+      'meta/roundStartedAt': now, 'meta/roundEndsAt': roundEndsAtFor(s, now),
+    });
+  } catch (e) { toast(F.friendlyError(e)); }
+}
+
+/* ---------- 4강 토너먼트: 1위 vs 4위, 2위 vs 3위 → 이긴 두 사람이 결승 ---------- */
+function tourneySeeds() {
+  return room.standings.filter((p) => p.connected).slice(0, 4);
+}
+async function startSemis() {
+  if (!requireActive()) return;
+  const S = tourneySeeds();
+  if (S.length < 4) return toast('4강 토너먼트는 접속한 학생이 4명 이상 있어야 해요.');
+  const note = S.every((p, i) => p.rank === i + 1) ? '' : '\n(끊긴 학생이 있어서 접속 중인 학생 중 상위 4명으로 정했어요.)';
+  if (!confirm(`🏅 4강 토너먼트\n4강 1경기: ${S[0].rank}위 ${S[0].name} vs ${S[3].rank}위 ${S[3].name}\n4강 2경기: ${S[1].rank}위 ${S[1].name} vs ${S[2].rank}위 ${S[2].name}\n\n이긴 두 사람이 결승전에서 만나요. 시작할까요?\n(비기면 리그 순위가 높은 학생이 올라가요)${note}`)) return;
+  const s = room.settings;
+  const now = Math.round(serverNow());
+  const shared = s.game === 'spot' ? { art: pickArt() } : {};
+  const extra = { ...shared, isFinal: true, stage: 'semi' };
+  ending.clear();
+  hostResumedAt = 0;
+  closeWatch();
+  try {
+    await F.update(F.r(`rooms/${code}`), {
+      ...clearedGameData(),
+      matches: { sf1: newMatch(1, room.round, S[0].id, S[3].id, now, s, extra), sf2: newMatch(2, room.round, S[1].id, S[2].id, now, s, extra) },
       'meta/state': 'final', 'meta/final': null, 'meta/byeId': null,
+      'meta/bracket': { seeds: S.map((p) => ({ id: p.id, name: p.name, rank: p.rank })), at: now },
+      'meta/roundStartedAt': now, 'meta/roundEndsAt': roundEndsAtFor(s, now),
+    });
+  } catch (e) { toast(F.friendlyError(e)); }
+}
+/** 4강이 둘 다 끝났으면 결승 진출자 [높은 순위, 낮은 순위] */
+function bracketFinalists() {
+  const br = R.meta.bracket;
+  if (!br || !br.seeds || !br.sf1 || !br.sf2 || br.final) return null;
+  if (Object.values(R.matches).some((x) => x.status === 'playing')) return null;
+  const seed = (id) => br.seeds.findIndex((p) => p.id === id);
+  const pair = [br.sf1.w, br.sf2.w].sort((a, b) => seed(a) - seed(b));
+  if (pair.some((id) => !R.players[id])) return null;
+  return pair;
+}
+async function startBracketFinal() {
+  if (!requireActive()) return;
+  const pair = bracketFinalists();
+  if (!pair) return toast('4강 두 경기가 모두 끝나야 결승을 시작할 수 있어요.');
+  const s = room.settings;
+  const now = Math.round(serverNow());
+  const m = newMatch(1, room.round, pair[0], pair[1], now, s, { isFinal: true, stage: 'final' });
+  ending.clear();
+  hostResumedAt = 0;
+  closeWatch();
+  try {
+    await F.update(F.r(`rooms/${code}`), {
+      ...clearedGameData(), matches: { final: m },
+      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null, 'meta/bracket/final': true,
       'meta/roundStartedAt': now, 'meta/roundEndsAt': roundEndsAtFor(s, now),
     });
   } catch (e) { toast(F.friendlyError(e)); }
@@ -695,14 +768,16 @@ $('btnStart').onclick = startNext;
 
 async function finishLeague() {
   if (!requireActive()) return;
-  const why = room.state === 'final' ? '결승전 취소' : '리그 종료로 중단';
+  const why = room.state === 'final' ? (R.meta.bracket ? '토너먼트 취소' : '결승전 취소') : '리그 종료로 중단';
   for (const [id, m] of Object.entries(R.matches)) {
     if (m.status === 'playing') await endMatch(id, null, why, { noScore: true, skipRoundCheck: true });
   }
-  try { await F.update(F.r(`rooms/${code}/meta`), { state: 'finished', roundEndsAt: null }); } catch (e) { toast(F.friendlyError(e)); }
+  const cancelTourney = room.state === 'final' ? { bracket: null, final: null } : {};
+  try { await F.update(F.r(`rooms/${code}/meta`), { state: 'finished', roundEndsAt: null, ...cancelTourney }); } catch (e) { toast(F.friendlyError(e)); }
 }
+$('btnBracketFinal').onclick = startBracketFinal;
 $('btnFinishLeague').onclick = () => {
-  const msg = room.state === 'final' ? '결승전을 취소할까요? (리그 결과는 그대로 남아요)' : '리그를 지금 끝낼까요? 진행 중인 경기는 점수 없이 중단돼요.';
+  const msg = room.state === 'final' ? `${R.meta.bracket ? '4강 토너먼트' : '결승전'}을 취소할까요? (리그 결과는 그대로 남아요)` : '리그를 지금 끝낼까요? 진행 중인 경기는 점수 없이 중단돼요.';
   if (!confirm(msg)) return;
   finishLeague();
 };
@@ -800,6 +875,14 @@ async function transferPlayer(oldId, newId) {
   const fin = R.meta.final;
   if (fin && fin.championId === oldId) up['meta/final/championId'] = newId;
   if (fin && fin.runnerUpId === oldId) up['meta/final/runnerUpId'] = newId;
+  const br = R.meta.bracket;
+  if (br && br.seeds) {
+    br.seeds.forEach((p, i) => { if (p.id === oldId) up[`meta/bracket/seeds/${i}/id`] = newId; });
+    for (const k of ['sf1', 'sf2']) {
+      if (br[k] && br[k].w === oldId) up[`meta/bracket/${k}/w`] = newId;
+      if (br[k] && br[k].l === oldId) up[`meta/bracket/${k}/l`] = newId;
+    }
+  }
   up[`players/${newId}/name`] = oldName;
   up[`players/${newId}/rejoinOf`] = null;
   up[`players/${oldId}`] = null;
@@ -860,7 +943,7 @@ $('manageModal').onclick = (e) => { if (e.target.id === 'manageModal') closeMana
 
 function playerStatusText(pid) {
   const m = Object.values(R.matches).find((x) => x.black === pid || x.white === pid);
-  if (m) return m.status === 'playing' ? `${m.isFinal ? '결승' : `${m.no}경기`} 진행 중` : `${m.isFinal ? '결승' : `${m.no}경기`} 끝남`;
+  if (m) return m.status === 'playing' ? `${matchLabel(m, true)} 진행 중` : `${matchLabel(m, true)} 끝남`;
   if (R.meta.byeId === pid && isLive(R.meta.state)) return '부전승';
   return isLive(R.meta.state) ? '이번 라운드 쉬는 중' : '';
 }
@@ -1116,7 +1199,7 @@ function render() {
   if (!room) { show('vLoading'); return; }
   $('passiveNotice').classList.toggle('hidden', active);
   setGameTag(room.settings.game);
-  $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${stateLabel(room.state)}</span>
+  $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>
@@ -1176,7 +1259,7 @@ function buildGrid() {
     const card = document.createElement('div');
     const typing = s.game !== 'omok';
     card.className = 'match-card' + (s.isFinal ? ' final-card' : '') + (typing ? ' typing-card' : '');
-    card.innerHTML = `<div class="mc-head"><b>${s.isFinal ? '🏆 결승전' : `${s.no}경기`}</b><span class="mc-stat"></span></div>
+    card.innerHTML = `<div class="mc-head"><b>${matchLabel(s)}</b><span class="mc-stat"></span></div>
       ${typing ? '<div class="mc-typing"></div>' : '<div class="mc-board"></div>'}
       <div class="mc-names"></div>`;
     card.onclick = () => openWatch(s.id);
@@ -1226,11 +1309,19 @@ function renderPlay() {
   if (gridKey !== gridKeyNow()) buildGrid();
   const isFinal = room.state === 'final';
   const done = room.matches.filter((m) => m.status !== 'playing').length;
-  if (isFinal) {
+  const pair = isFinal ? bracketFinalists() : null;
+  $('btnBracketFinal').classList.toggle('hidden', !pair);
+  $('bracketBox').classList.toggle('hidden', !(isFinal && room.bracket));
+  if (isFinal && room.bracket) $('bracketBox').innerHTML = `<h3>4강 토너먼트</h3>${bracketHtml(room.bracket, room.final)}`;
+  if (isFinal && room.bracket && room.matches[0] && room.matches[0].stage === 'semi') {
+    $('playTitle').textContent = `🏅 4강전 · ${GAMES[room.settings.game]}`;
+    $('playProgress').textContent = pair ? `결승 진출: ${pair.map((id) => R.players[id].name).join(' vs ')}` : `4강 완료 ${done}/2`;
+    $('btnFinishLeague').textContent = '토너먼트 취소';
+  } else if (isFinal) {
     const f = room.matches[0];
     $('playTitle').textContent = `🏆 결승전 · ${GAMES[room.settings.game]}`;
     $('playProgress').textContent = f ? `${f.blackName} vs ${f.whiteName}` : '';
-    $('btnFinishLeague').textContent = '결승 취소';
+    $('btnFinishLeague').textContent = room.bracket ? '토너먼트 취소' : '결승 취소';
   } else {
     $('playTitle').textContent = `${room.round}라운드 / 총 ${room.settings.rounds}라운드`;
     $('playProgress').textContent = `경기 완료 ${done}/${room.matches.length}`;
@@ -1251,7 +1342,7 @@ function resultRow(m) {
   const detail = !typing ? ` · ${m.moves}수 · ${fmtTime(m.duration)}`
     : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', spot: '곳' }[m.game] || ''}`;
   return `<div class="rr">
-      <span class="wno">${m.isFinal ? '🏆 결승' : `${m.no}경기`}</span>
+      <span class="wno">${matchLabel(m, true)}</span>
       <span class="${m.winner === m.blackId ? 'winner' : ''}">${a}${esc(m.blackName)}</span>
       <span class="vs">vs</span>
       <span class="${m.winner === m.whiteId ? 'winner' : ''}">${b}${esc(m.whiteName)}</span>
@@ -1270,11 +1361,26 @@ function renderStand() {
     hostSoundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const top = finalists();
     const canFinal = !fin && top.length >= 2;
-    $('standHead').innerHTML = `${fin ? championHtml(fin) : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}${podium(room.standings)}
+    const S = tourneySeeds();
+    const canSemis = !fin && S.length >= 4;
+    const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
+    $('standHead').innerHTML = `${fin ? championHtml(fin) : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+      ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
-          <div>리그 1·2위가 겨루는 <b>최종 결승전</b>을 해 볼까요?</div>
-          <div class="final-vs">${esc(top[0].name)} <small>(${top[0].rank}위)</small> <span class="vs">VS</span> ${esc(top[1].name)} <small>(${top[1].rank}위)</small></div>
-          <button id="btnFinal" class="btn primary big">🏆 결승전 시작</button>
+          <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
+          <div class="fc-options">
+            <div class="fc-opt">
+              <b>🏆 결승전</b><small>리그 1위와 2위가 한 판으로 우승을 가려요</small>
+              <div class="fc-vs">${pn(top[0])} <span class="vs">VS</span> ${pn(top[1])}</div>
+              <button id="btnFinal" class="btn primary">결승전 시작</button>
+            </div>
+            <div class="fc-opt ${canSemis ? '' : 'off'}">
+              <b>🏅 4강 토너먼트</b><small>1위–4위, 2위–3위가 4강전을 하고 이긴 두 사람이 결승전을 해요</small>
+              ${canSemis ? `<div class="fc-vs">${pn(S[0])} <span class="vs">VS</span> ${pn(S[3])}</div>
+              <div class="fc-vs">${pn(S[1])} <span class="vs">VS</span> ${pn(S[2])}</div>
+              <button id="btnSemis" class="btn primary">4강 토너먼트 시작</button>` : '<div class="muted small">접속한 학생이 4명 이상일 때 할 수 있어요</div>'}
+            </div>
+          </div>
         </div>` : ''}
       <div class="btn-row">
         <button id="btnCsv" class="btn">📥 결과 CSV 저장</button>
@@ -1283,6 +1389,7 @@ function renderStand() {
         <button id="btnDelete" class="btn ghost danger">🗑 리그 기록 삭제</button>
       </div>`;
     if (canFinal) $('btnFinal').onclick = startFinal;
+    if (canSemis) $('btnSemis').onclick = startSemis;
     $('btnReset').onclick = async () => {
       if (!requireActive()) return;
       if (!confirm('점수를 모두 지우고 같은 학생들로 새 리그를 시작할까요?\n(대기실에서 종목도 다시 고를 수 있어요)')) return;
@@ -1292,7 +1399,7 @@ function renderStand() {
         await F.update(F.r(`rooms/${code}`), {
           stats: null, ...clearedGameData(),
           'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null,
-          'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null,
+          'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null, 'meta/bracket': null,
           'meta/leagueId': hallRandom(10),
         });
       } catch (e) { toast(F.friendlyError(e)); }
@@ -1316,7 +1423,7 @@ function renderStand() {
   $('btnCsv').onclick = downloadCsv;
   $('standTable').innerHTML = standingsTable(room.standings, { round: room.round, showDelta: !finished });
   const finalShown = room.matches.length && room.matches[0].isFinal;
-  $('roundResTitle').textContent = finalShown ? '🏆 결승전 결과' : `${room.round}라운드 결과`;
+  $('roundResTitle').textContent = finalShown ? (room.bracket ? '🏅 토너먼트 결과' : '🏆 결승전 결과') : `${room.round}라운드 결과`;
   $('roundResults').innerHTML = room.matches.map(resultRow).join('')
     + (room.byeName && !finalShown ? `<div class="rr"><span class="wno">부전승</span> ${esc(room.byeName)}</div>` : '');
 }
@@ -1374,7 +1481,7 @@ function renderWatch() {
   const m = matchCache[watchId];
   if (!m) return;
   const typing = m.game !== 'omok';
-  const title = `${m.isFinal ? '🏆 결승전' : `${m.round}라운드 · ${m.no}경기`}`;
+  const title = m.isFinal ? matchLabel(m) : `${m.round}라운드 · ${m.no}경기`;
   $('watchBoard').classList.toggle('hidden', typing);
   syncWatchEngine(m);
   if (typing && m.game !== 'typing') {
@@ -1435,6 +1542,8 @@ function downloadCsv() {
   }
   if (room.final) {
     lines.push([]);
+    const br = room.bracket;
+    if (br) for (const k of ['sf1', 'sf2']) if (br[k]) lines.push([`4강 ${k === 'sf1' ? 1 : 2}경기`, `진출 ${br[k].wName}`, `탈락 ${br[k].lName}`, br[k].reason]);
     lines.push(['결승전', `우승 ${room.final.championName}`, `준우승 ${room.final.runnerUpName}`, room.final.reason]);
   }
   const csv = '﻿' + lines.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
