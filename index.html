@@ -11,12 +11,13 @@
 </head>
 <body class="student">
   <header class="topbar">
-    <div class="brand">🏆 학급리그전 <span class="tag" id="gameTag">오목 · 타자</span></div>
+    <div class="brand">🏆 학급리그전 <span class="tag" id="gameTag">게임 리그</span></div>
     <div id="topInfo" class="top-info"></div>
   </header>
 
   <main>
     <div id="vLoading" class="loading">불러오는 중...</div>
+    <div id="rejoinNotice" class="notice rejoin hidden">🔁 <b>다시 들어왔어요!</b> 선생님이 <b>"예전 기록 이어 주기"</b>를 누르면 예전 점수와 하던 경기가 그대로 이어져요. 선생님께 "다시 들어왔어요" 하고 말씀드리세요 🙋</div>
     <div id="hostNotice" class="notice hidden">⏸ 선생님 화면이 잠시 닫혀 있어요. 경기는 계속할 수 있지만, 승패 판정과 시간 계산은 선생님 화면이 다시 열리면 이어서 진행돼요.</div>
     <!-- 입장 -->
     <section id="vJoin" class="view card narrow hidden">
@@ -73,6 +74,11 @@
           <p id="tgSpect" class="muted small center hidden">👀 관전 중 · 단어는 선수 화면에만 떨어져요. 점수와 하트를 지켜보세요!</p>
           <div class="board-actions"><button id="tgBack" class="btn ghost small hidden">← 관전 그만하기</button></div>
         </div>
+        <div id="gameCol" class="game-col hidden">
+          <div id="gcHead" class="tg-head"></div>
+          <div id="gcBody" class="gc-body"></div>
+          <div class="board-actions"><button id="gcBack" class="btn ghost small hidden">← 관전 그만하기</button></div>
+        </div>
         <aside id="sideCol" class="side-col">
           <div id="watchList" class="card"></div>
           <div class="card">
@@ -97,6 +103,9 @@
   
   <script src="js/common.js"></script>
   <script src="js/typing.js"></script>
+  <script src="js/memory.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/spot.js"></script>
   <script type="module" src="js/student.js"></script>
 </body>
 </html>

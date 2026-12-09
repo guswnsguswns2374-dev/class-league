@@ -264,10 +264,3 @@ function typingPanelsHtml(v, meId) {
     </div>`;
   return `<div class="tg-panels">${one(left)}<div class="tg-vs">VS</div>${one(right)}</div>`;
 }
-
-/** 종목에 맞게 경기 화면 데이터 만들기 */
-function buildGameView(id, m, movesObj, tstate, players, presence, settings) {
-  return m.game === 'typing'
-    ? buildTypingView(id, m, tstate, players, presence, settings)
-    : buildMatchView(id, m, movesObj, players, presence, settings);
-}

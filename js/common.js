@@ -259,18 +259,35 @@ function stateLabel(state) {
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
-const GAMES = { omok: '오목', typing: '타자 대결' };
-const GAME_ICON = { omok: '⚫⚪', typing: '☔' };
-const GAME_DESC = { omok: '15×15 판에서 다섯 줄 먼저!', typing: '떨어지는 단어를 빨리 쳐서 막기!' };
+const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', spot: '틀린그림찾기' };
+const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', spot: '🖼️' };
+const GAME_DESC = {
+  omok: '15×15 판에서 다섯 줄 먼저!',
+  typing: '떨어지는 단어를 빨리 쳐서 막기!',
+  memory: '같은 그림 카드 짝을 더 많이 찾기!',
+  chosung: '초성만 보고 낱말을 먼저 맞히기!',
+  spot: '명화 속 달라진 곳을 먼저 찾기!',
+};
+/* 종목별로 경기 진행 기록이 저장되는 곳 (rooms/코드/아래) */
+const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', spot: 'spot' };
+const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz', 'spot'];
+/** 라운드를 새로 시작할 때 지울 경기 기록 */
+function clearedGameData() {
+  const o = { matches: null, resign: null };
+  for (const k of GAME_DATA_KEYS) o[k] = null;
+  return o;
+}
 const DEFAULT_SETTINGS = {
   game: 'omok',
   rounds: 10, moveTime: 30, roundTime: 300,
   typingTime: 90, typingLevel: 2,
+  memoryPairs: 10, quizCount: 10, quizTime: 20, spotCount: 5, spotTime: 120,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
 };
 const LIMITS = {
   rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
   typingTime: [30, 300], typingLevel: [1, 3],
+  memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60], spotCount: [3, 8], spotTime: [30, 300],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
 };
 function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
@@ -285,6 +302,91 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   }
   out.rounds = Math.max(out.rounds, minRounds);
   return out;
+}
+
+/** 한글 입력(조합 중) Enter가 브라우저마다 달라서 keydown + keyup 둘 다 확인 */
+function bindEnter(input, fn) {
+  let composing = false;
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.isComposing || e.keyCode === 229) { composing = true; return; }
+    e.preventDefault();
+    composing = false;
+    fn(input.value);
+  });
+  input.addEventListener('keyup', (e) => {
+    if (e.key !== 'Enter' || !composing || e.isComposing) return;
+    composing = false;
+    fn(input.value);
+  });
+}
+
+/** 두 선수 점수판 (새 종목 공용). sa/sb: 점수, unit: 단위, subA/subB: 아래 작은 글씨 */
+function duelPanelsHtml(v, meId, { sa, sb, unit = '점', subA = '', subB = '', turnId = null } = {}) {
+  let left = { p: v.black, s: sa, sub: subA }, right = { p: v.white, s: sb, sub: subB };
+  if (meId && v.white.id === meId) [left, right] = [right, left];
+  const lead = left.s === right.s ? null : (left.s > right.s ? left.p.id : right.p.id);
+  const one = ({ p, s, sub }) => `<div class="tg-pl ${p.id === meId ? 'me' : ''} ${v.status === 'done' && v.winner === p.id ? 'won' : ''} ${lead === p.id ? 'lead' : ''} ${turnId === p.id ? 'turn' : ''}">
+      <div class="tg-name">${turnId === p.id ? '👉 ' : ''}${esc(p.name)}${p.id === meId ? ' <small>(나)</small>' : ''}${p.connected ? '' : ' <small class="off">끊김</small>'}${v.status === 'done' && v.winner === p.id ? ' 👑' : ''}</div>
+      <div class="tg-score">${s}<small>${unit}</small></div>
+      ${sub ? `<div class="tg-sub">${sub}</div>` : ''}
+    </div>`;
+  return `<div class="tg-panels">${one(left)}<div class="tg-vs">VS</div>${one(right)}</div>`;
+}
+
+/** 종목별 두 선수 점수판 */
+function gamePanelsHtml(v, meId) {
+  switch (v.game) {
+    case 'typing': return typingPanelsHtml(v, meId);
+    case 'memory': return memoryPanelsHtml(v, meId);
+    case 'chosung': return quizPanelsHtml(v, meId);
+    case 'spot': return spotPanelsHtml(v, meId);
+    default: return '';
+  }
+}
+/** 경기 진행 상황 한 줄 (선생님 카드·관전용) */
+function gameStatusHtml(v) {
+  if (v.status !== 'playing') return '<span class="done-tag">종료</span>';
+  const now = serverNow();
+  if (v.startAt && now < v.startAt) return '⏳ 곧 시작';
+  const t = (d) => `<span class="timer" data-deadline="${d}" data-format="sec"></span>`;
+  switch (v.game) {
+    case 'typing': return `☔ 남은 ${t(v.endAt)}`;
+    case 'spot': return `🔍 남은 ${t(v.endAt)}`;
+    case 'chosung': {
+      const st = quizNow(v, now);
+      return st.phase === 'end' ? '판정 중' : `ㄱㄴ ${Math.min(st.idx + 1, v.tl.list.length)}/${v.tl.list.length}번 문제`;
+    }
+    case 'memory': {
+      if (v.pendingDone) return '판정 중';
+      const who = v.turnId === v.black.id ? v.black.name : v.white.name;
+      return `🃏 ${esc(who)} 차례 ${v.turnDeadline ? t(v.turnDeadline) : ''}`;
+    }
+    default: return '';
+  }
+}
+/** 경기 화면 데이터의 공통 부분 */
+function baseView(id, m, players, presence) {
+  const nm = (uid, fb) => (players && players[uid] ? players[uid].name : fb);
+  return {
+    id, no: m.no, round: m.round, game: m.game || 'omok', isFinal: !!m.isFinal,
+    black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
+    white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
+    status: m.status, winner: m.winner || null, reason: m.reason || '',
+    duration: m.duration ?? null, points: m.points || null, bonus: m.bonus || 0,
+    startAt: m.startAt || m.startedAt, seed: m.seed,
+  };
+}
+
+/** 종목에 맞게 경기 화면 데이터 만들기 (data: 그 종목의 진행 기록) */
+function buildGameView(id, m, data, players, presence, settings) {
+  switch (m.game) {
+    case 'typing': return buildTypingView(id, m, data, players, presence, settings);
+    case 'memory': return buildMemoryView(id, m, data, players, presence, settings);
+    case 'chosung': return buildQuizView(id, m, data, players, presence, settings);
+    case 'spot': return buildSpotView(id, m, data, players, presence, settings);
+    default: return buildMatchView(id, m, data, players, presence, settings);
+  }
 }
 
 const pad3 = (n) => String(n).padStart(3, '0');

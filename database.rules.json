@@ -39,6 +39,30 @@
           "$mid": {
             ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)"
           }
+        },
+        "flips": {
+          "$mid": {
+            "$n": {
+              ".write": "auth != null && !data.exists() && $n.matches(/^[0-9]{3}$/) && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)",
+              ".validate": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || (newData.hasChildren(['c', 't', 'by']) && newData.child('by').val() === auth.uid && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() < 40 && newData.child('t').val() === now)"
+            }
+          }
+        },
+        "quiz": {
+          "$mid": {
+            "$q": {
+              ".write": "auth != null && !data.exists() && $q.matches(/^[0-9]{2}$/) && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)",
+              ".validate": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || (newData.hasChildren(['by', 't', 'w']) && newData.child('by').val() === auth.uid && newData.child('t').val() === now && newData.child('w').isString() && newData.child('w').val().length <= 20)"
+            }
+          }
+        },
+        "spot": {
+          "$mid": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)",
+              ".validate": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid || (newData.hasChildren(['n', 'f', 'x', 't']) && newData.child('n').isNumber() && newData.child('n').val() >= 0 && newData.child('n').val() <= 10 && newData.child('f').isString() && newData.child('f').val().length <= 40 && newData.child('x').isNumber() && newData.child('t').isNumber() && newData.child('t').val() === now && ((!data.exists() && newData.child('n').val() === 1) || (data.exists() && newData.child('n').val() >= data.child('n').val() && newData.child('n').val() <= data.child('n').val() + 1)))"
+            }
+          }
         }
       }
     }

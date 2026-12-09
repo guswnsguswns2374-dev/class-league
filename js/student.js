@@ -7,14 +7,14 @@ let me = null;                 // { playerId, name, code }
 let R = null;                  // DB 원본 데이터 { meta, players, presence, stats, matches }
 let room = null;               // 화면용으로 가공한 방 상태
 let unsubs = [];
-const matchSubs = new Map();   // matchId -> unsubscribe (오목: moves, 타자: typing)
-const movesCache = {};         // matchId -> moves 객체
-const typingCache = {};        // matchId -> { uid: 타자 상태 }
+const matchSubs = new Map();   // matchId -> unsubscribe (종목별 진행 기록: moves, typing, flips, quiz, spot)
+const dataCache = {};          // matchId -> 진행 기록
 const subLoaded = new Set();   // 첫 데이터가 도착한 경기
 let spectatingId = null;
 let lastRoundKey = '';
 let presenceUnsub = null;
 let tg = null;                 // 진행 중인 내 타자 게임 { id, game }
+let ge = null;                 // 짝맞추기·초성퀴즈·틀린그림찾기 화면 { key, inst }
 
 const board = new Board($('board'), {
   interactive: true,
@@ -23,6 +23,8 @@ const board = new Board($('board'), {
 });
 
 const isLive = (state) => state === 'playing' || state === 'final';
+const MSG_KICKED = '선생님이 방에서 내보냈어요.';
+const MSG_MOVED = '다른 기기(새 접속)에서 이어서 하고 있어요. 이 화면은 닫아도 돼요.';
 
 /* ---------- 시작 ---------- */
 async function init() {
@@ -57,11 +59,17 @@ $('btnJoin').onclick = async () => {
     const meta = (await F.get(F.r(`rooms/${code}/meta`))).val();
     if (!meta) throw new Error('참가 코드를 찾을 수 없어요. 다시 확인해 주세요.');
     if (meta.state === 'finished') throw new Error('이미 끝난 리그예요.');
-    if ((await F.get(F.r(`rooms/${code}/kicked/${uid}`))).exists()) throw new Error('선생님이 내보낸 상태예요.');
+    const kicked = (await F.get(F.r(`rooms/${code}/kicked/${uid}`))).val();
+    if (kicked) throw new Error(kicked === 'moved' ? MSG_MOVED : '선생님이 내보낸 상태예요.');
     const players = (await F.get(F.r(`rooms/${code}/players`))).val() || {};
-    if (Object.entries(players).some(([id, p]) => id !== uid && p.name === name)) throw new Error('이미 사용 중인 이름이에요. 다른 이름을 써 주세요.');
+    const same = Object.entries(players).find(([id, p]) => id !== uid && p.name === name && !p.rejoinOf);
+    if (Object.entries(players).some(([id, p]) => id !== uid && p.name === name && p.rejoinOf)) throw new Error('같은 이름으로 이미 다시 들어온 친구가 있어요. 선생님께 말씀드리세요.');
+    // 같은 이름이 이미 있으면 '다시 들어온 학생'으로 입장 → 선생님이 [예전 기록 이어 주기] 또는 [다른 학생이에요]를 골라요.
+    // (와이파이가 갑자기 끊기면 서버가 '끊김'을 알아채는 데 1분쯤 걸려서, 접속 중으로 보여도 막지 않아요)
     if (Object.keys(players).length >= 60) throw new Error('인원이 가득 찼어요.');
-    await F.set(F.r(`rooms/${code}/players/${uid}`), { name, joinedAt: F.serverTimestamp() });
+    const data = { name, joinedAt: F.serverTimestamp() };
+    if (same) data.rejoinOf = same[0];
+    await F.set(F.r(`rooms/${code}/players/${uid}`), data);
     $('joinErr').textContent = '';
     enterRoom(code, name);
   } catch (e) {
@@ -89,7 +97,10 @@ function enterRoom(code, name) {
   sub('stats', 'stats');
   sub('matches', 'matches');
   sub('resign', 'resign');
-  unsubs.push(F.onValue(F.r(`${base}/kicked/${uid}`), (s) => { if (s.val()) leaveRoom('선생님이 방에서 내보냈어요.'); }));
+  unsubs.push(F.onValue(F.r(`${base}/kicked/${uid}`), (s) => {
+    if (R) R.kickedVal = s.val();
+    if (s.val()) leaveRoom(s.val() === 'moved' ? MSG_MOVED : MSG_KICKED);
+  }));
 
   // 접속 상태 표시 (창을 닫거나 인터넷이 끊기면 자동으로 지워짐)
   const presRef = F.r(`${base}/presence/${uid}`);
@@ -101,11 +112,13 @@ function enterRoom(code, name) {
 }
 
 function leaveRoom(message) {
+  if (!me) { if (message) $('joinErr').textContent = message; return; }
   unsubs.forEach((u) => u()); unsubs = [];
   for (const u of matchSubs.values()) u();
   matchSubs.clear();
   subLoaded.clear();
   stopTyping();
+  stopEngine();
   if (presenceUnsub) { presenceUnsub(); presenceUnsub = null; }
   if (me) {
     const presRef = F.r(`rooms/${me.code}/presence/${uid}`);
@@ -161,6 +174,7 @@ $('btnResign').onclick = async () => {
 const stopWatching = () => { spectatingId = null; syncMatchSubs(); render(); };
 $('btnBackList').onclick = stopWatching;
 $('tgBack').onclick = stopWatching;
+$('gcBack').onclick = stopWatching;
 
 async function playMove(idx) {
   const m = viewMatch();
@@ -194,7 +208,7 @@ function syncTyping(m) {
     const game = new TypingGame({
       field: $('tgField'), input: $('tgInput'), countdown: $('tgCountdown'),
       seed: m.seed, startAt: m.startAt, duration: m.endAt - m.startAt, level: m.level,
-      initial: (typingCache[m.id] || {})[me.playerId],
+      initial: (dataCache[m.id] || {})[me.playerId],
       onReport: (st) => {
         F.set(F.r(`rooms/${me.code}/typing/${m.id}/${uid}`), st).catch(() => {});
       },
@@ -212,14 +226,63 @@ function syncTyping(m) {
   }
 }
 
+/* ---------- 짝맞추기 · 초성퀴즈 · 틀린그림찾기 ---------- */
+function stopEngine() {
+  if (ge) { ge.inst.destroy(); ge = null; }
+}
+function syncEngine(m) {
+  if (!m || !['memory', 'chosung', 'spot'].includes(m.game)) { stopEngine(); return; }
+  const mine = !spectatingId && (m.black.id === me.playerId || m.white.id === me.playerId);
+  const key = `${m.id}|${mine ? 'play' : 'watch'}`;
+  if (ge && ge.key !== key) stopEngine();
+  if (!ge) {
+    const el = $('gcBody');
+    let inst;
+    if (m.game === 'memory') inst = new MemoryBoard(el, { onFlip: (c, n) => sendFlip(m.id, c, n), onWake: () => renderGame() });
+    else if (m.game === 'chosung') inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
+    else inst = new SpotGame(el, { mode: mine ? 'play' : 'watch', onReport: (st, found) => sendSpot(m.id, st, found) });
+    ge = { key, inst, id: m.id };
+    const wait = m.startAt - serverNow();
+    if (wait > 0) setTimeout(() => renderGame(), wait + 60);   // "곧 시작" 안내 바꾸기
+  }
+  ge.inst.update(m, mine ? me.playerId : null);
+}
+async function sendFlip(mid, c, n) {
+  try {
+    await F.set(F.r(`rooms/${me.code}/flips/${mid}/${pad3(n)}`), { c, t: F.serverTimestamp(), by: uid });
+  } catch (e) { toast('지금은 뒤집을 수 없어요.'); }
+}
+async function sendAnswer(mid, w, it) {
+  try {
+    await F.set(F.r(`rooms/${me.code}/quiz/${mid}/${it.key}`), { by: uid, t: F.serverTimestamp(), w });
+    toast('⭕ 정답!', 1200);
+    return true;
+  } catch (e) { return false; }
+}
+/* 찾았을 때만 저장 (헛손질 수는 다음에 찾을 때 같이). t = 마지막으로 찾은 서버 시각 */
+function sendSpot(mid, st, found) {
+  if (!found) return;
+  F.set(F.r(`rooms/${me.code}/spot/${mid}/${uid}`), { ...st, t: F.serverTimestamp() }).catch(() => toast('저장하지 못했어요. 인터넷을 확인해 주세요.'));
+}
+
 /* ---------- 데이터 처리 ---------- */
 function onData() {
   if (!me || !R) return;
   if (R.metaLoaded && !R.meta) return leaveRoom('리그가 삭제됐어요.');
   if (!R.meta) return;
   if (me.leaving) return;
-  if (!R.players[uid] && R.metaLoaded && R.loadedPlayersOnce) return leaveRoom('선생님이 방에서 내보냈어요.');
-  if (R.players[uid]) R.loadedPlayersOnce = true;
+  if (!R.players[uid] && R.metaLoaded && R.loadedPlayersOnce) {
+    // 내보내졌는지, 다른 기기로 옮겨졌는지 확인 후 안내
+    // (내보내기/기기 이동 표시가 곧 도착하므로 잠깐 기다렸다가 알맞은 안내)
+    const c = me.code;
+    me.leaving = true;
+    setTimeout(() => { if (me && me.code === c) leaveRoom(R && R.kickedVal === 'moved' ? MSG_MOVED : MSG_KICKED); }, 1500);
+    return;
+  }
+  if (R.players[uid]) {
+    R.loadedPlayersOnce = true;
+    me.name = R.players[uid].name;      // 선생님이 이름을 바꾸거나 기록을 이어 주면 새 이름으로
+  }
   room = buildRoom();
   const key = `${room.round}|${R.matches && R.matches.final ? 'F' : ''}`;
   if (key !== lastRoundKey) {
@@ -266,21 +329,17 @@ function syncMatchSubs() {
   if (mm) want.add(mm.id);
   if (spectatingId) want.add(spectatingId);
   for (const [id, u] of matchSubs) {
-    if (!want.has(id)) { u(); matchSubs.delete(id); delete movesCache[id]; delete typingCache[id]; subLoaded.delete(id); }
+    if (!want.has(id)) { u(); matchSubs.delete(id); delete dataCache[id]; subLoaded.delete(id); }
   }
   for (const id of want) {
     if (matchSubs.has(id) || !R.matches[id]) continue;
-    const typing = R.matches[id].game === 'typing';
-    matchSubs.set(id, F.onValue(F.r(`rooms/${me.code}/${typing ? 'typing' : 'moves'}/${id}`), (s) => {
-      if (typing) {
-        typingCache[id] = s.val() || {};
-      } else {
-        const prev = movesCache[id];
-        movesCache[id] = s.val() || {};
-        if (mm && id === mm.id && prev && navigator.vibrate) {
-          const v = viewMatch();
-          if (v && v.status === 'playing' && myColor(v) === v.turn) navigator.vibrate(60);
-        }
+    const game = R.matches[id].game || 'omok';
+    matchSubs.set(id, F.onValue(F.r(`rooms/${me.code}/${GAME_PATH[game]}/${id}`), (s) => {
+      const prev = dataCache[id];
+      dataCache[id] = s.val() || {};
+      if (game === 'omok' && mm && id === mm.id && prev && navigator.vibrate) {
+        const v = viewMatch();
+        if (v && v.status === 'playing' && myColor(v) === v.turn) navigator.vibrate(60);
       }
       subLoaded.add(id);
       if (room && isLive(room.state)) renderGame();
@@ -296,7 +355,7 @@ function myMatchSummary() {
 function matchView(id) {
   const m = R && R.matches && R.matches[id];
   if (!m) return null;
-  return buildGameView(id, m, movesCache[id], typingCache[id], R.players, R.presence, room.settings);
+  return buildGameView(id, m, dataCache[id], R.players, R.presence, room.settings);
 }
 function myColor(m) { return m.black.id === me.playerId ? 1 : m.white.id === me.playerId ? 2 : 0; }
 function viewMatch() {
@@ -326,15 +385,18 @@ function render() {
     + (room.round ? `<span class="pill">${room.state === 'final' ? '🏆 결승전' : `${room.round}/${room.settings.rounds} 라운드`}</span>` : '')
     + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${st.score}점</span>` : '');
   $('hostNotice').classList.toggle('hidden', !(isLive(room.state) && !room.hostOnline));
+  const rejoining = R.players[uid] && R.players[uid].rejoinOf;
+  $('rejoinNotice').classList.toggle('hidden', !rejoining);
 
-  if (room.state === 'lobby') { stopTyping(); return renderLobby(); }
+  if (room.state === 'lobby') { stopTyping(); stopEngine(); return renderLobby(); }
   if (isLive(room.state)) return renderGame();
   stopTyping();
+  stopEngine();
   return renderStand();
 }
 
 function setGameTag(game) {
-  $('gameTag').textContent = game ? `${GAME_ICON[game]} ${GAMES[game]}` : '오목 · 타자';
+  $('gameTag').textContent = game ? `${GAME_ICON[game]} ${GAMES[game]}` : '게임 리그';
 }
 
 function renderLobby() {
@@ -343,7 +405,13 @@ function renderLobby() {
   $('lobbyHello').textContent = `${me.name}님, 입장 완료!`;
   $('lobbyGame').innerHTML = `<span class="game-ico">${GAME_ICON[g]}</span> 오늘의 종목: <b>${GAMES[g]}</b><br><small>${GAME_DESC[g]}</small>`
     + (g === 'typing' ? `<div class="lobby-rule">☔ 하늘에서 단어가 떨어져요. 땅에 닿기 전에 <b>똑같이 입력하고 Enter</b>!<br>
-        💖 놓치면 하트가 줄어요 · 🔥 5콤보마다 상대에게 ⚡공격 단어!<br>하트가 먼저 다 떨어지면 지고, 시간이 끝나면 점수가 높은 사람이 이겨요.</div>` : '');
+        💖 놓치면 하트가 줄어요 · 🔥 5콤보마다 상대에게 ⚡공격 단어!<br>하트가 먼저 다 떨어지면 지고, 시간이 끝나면 점수가 높은 사람이 이겨요.</div>` : '')
+    + (g === 'memory' ? `<div class="lobby-rule">🃏 친구와 번갈아 카드 <b>2장</b>을 뒤집어요.<br>
+        같은 그림이면 1점 + <b>한 번 더!</b> 다르면 친구 차례예요.<br>카드가 다 맞춰지면 짝을 더 많이 찾은 사람이 이겨요. 친구가 뒤집는 카드도 잘 기억해 두세요 🧠</div>` : '')
+    + (g === 'chosung' ? `<div class="lobby-rule">ㄱㄴ 초성을 보고 낱말을 맞혀요! (예: <b>ㄱㅇㅇ</b> → 고양이)<br>
+        친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
+    + (g === 'spot' ? `<div class="lobby-rule">🖼️ 유명한 <b>명화</b> 두 장을 비교해서 <b>달라진 곳</b>을 찾아 눌러요!<br>
+        친구보다 먼저 다 찾으면 승리! 아무 데나 막 누르면 1초 동안 못 눌러요 ✖<br>시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '');
   $('lobbyCount').textContent = `${room.players.length}명`;
   $('lobbyPlayers').innerHTML = room.players
     .map((p) => `<span class="chip ${p.id === me.playerId ? 'me' : ''} ${p.connected ? '' : 'off'}">${esc(p.name)}</span>`).join('');
@@ -389,9 +457,10 @@ function renderGame() {
   const isBye = room.byeId === me.playerId;
   const m = viewMatch();
   const banner = $('gameBanner');
-  const roundTimer = room.roundEndsAt && !(m && m.game === 'typing')
+  const roundTimer = room.roundEndsAt && ['omok', 'memory'].includes(room.settings.game)
     ? ` <span class="pill">${isFinalState ? '결승' : '라운드'} 남은시간 <b data-deadline="${room.roundEndsAt}"></b></span>` : '';
   syncTyping(mm ? matchView(mm.id) : null);
+  syncEngine(m);
 
   let bannerHtml = '', bannerCls = 'banner';
   if (spectatingId) {
@@ -421,6 +490,23 @@ function renderGame() {
       if (tg && tg.game.finished) bannerHtml = `${pre}⏱ 끝! 판정 중이에요...`;
       else if (serverNow() < full.startAt) { bannerHtml = `${pre}☔ 곧 시작해요! 입력칸을 누르고 준비하세요`; bannerCls += ' myturn'; }
       else { bannerHtml = `${pre}☔ <b>단어 소나기!</b> 땅에 닿기 전에 입력하고 Enter <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`; bannerCls += ' myturn'; }
+    } else if (full.game !== 'omok' && serverNow() < full.startAt) {
+      bannerHtml = `${pre}${GAME_ICON[full.game]} 곧 시작해요! 준비하세요`; bannerCls += ' myturn';
+    } else if (full.game === 'memory') {
+      if (full.pendingDone) bannerHtml = `${pre}🃏 카드를 다 맞췄어요! 판정 중...`;
+      else if (full.turnId === me.playerId) {
+        const wait = serverNow() < full.missUntil;
+        bannerHtml = `${pre}🟢 <b>내 차례!</b> ${wait ? '잠깐만요...' : '카드 2장을 뒤집어요'} ${full.turnDeadline ? `<span class="timer big" data-deadline="${full.turnDeadline}" data-format="sec"></span>` : ''}${roundTimer}`;
+        bannerCls += ' myturn';
+      } else bannerHtml = `${pre}⏳ ${esc(full.turnId === full.black.id ? full.black.name : full.white.name)}님 차례 · 뒤집는 카드를 잘 기억해 두세요 🧠${roundTimer}`;
+    } else if (full.game === 'chosung') {
+      bannerHtml = `${pre}ㄱㄴ <b>초성퀴즈!</b> 낱말을 먼저 쓰고 Enter · 맞힌 개수 ${myColor(full) === 1 ? full.sa : full.sb} : ${myColor(full) === 1 ? full.sb : full.sa}`;
+      bannerCls += ' myturn';
+    } else if (full.game === 'spot') {
+      const mine = myColor(full) === 1 ? full.a : full.b;
+      bannerHtml = mine.n >= full.count ? `${pre}🎉 다 찾았어요! 판정 중...`
+        : `${pre}🔍 <b>달라진 곳 ${full.count - mine.n}곳</b> 남았어요! <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
+      bannerCls += ' myturn';
     } else if (full.pendingWin) {
       bannerHtml = `${pre}🎯 오목 완성! 판정 중...`;
     } else {
@@ -434,6 +520,9 @@ function renderGame() {
   } else if (isBye) {
     bannerHtml = `☕ 이번 라운드는 <b>부전승</b>이에요 (+${room.settings.byePts}점)! 친구들 경기를 관전해 보세요.${roundTimer}`;
     bannerCls += ' bye';
+  } else if (R.players[uid] && R.players[uid].rejoinOf) {
+    bannerHtml = `🔁 선생님이 예전 기록을 이어 주기를 기다리는 중이에요. 그동안 친구들 경기를 관전할 수 있어요.${roundTimer}`;
+    bannerCls += ' bye';
   } else {
     bannerHtml = `🙋 이번 라운드가 끝나면 다음 라운드부터 참여해요. 지금은 관전할 수 있어요.${roundTimer}`;
   }
@@ -441,11 +530,21 @@ function renderGame() {
   banner.innerHTML = bannerHtml;
 
   const typing = !!m && m.game === 'typing';
-  $('boardCol').classList.toggle('hidden', !m || typing);
+  const other = !!m && ['memory', 'chosung', 'spot'].includes(m.game);
+  $('boardCol').classList.toggle('hidden', !m || typing || other);
   $('typingCol').classList.toggle('hidden', !typing);
+  $('gameCol').classList.toggle('hidden', !other);
+  $('gameCol').dataset.game = other ? m.game : '';
+  // 틀린그림찾기는 그림을 크게 (순위표는 아래로)
+  document.querySelector('#vGame .game-layout').classList.toggle('wide-game', !!m && m.game === 'spot');
   const title = m ? `${m.isFinal ? '🏆 결승전' : `${m.round}라운드 · ${m.no}경기`}${spectatingId ? ' (관전)' : ''}` : '';
   const canLeaveWatch = !!spectatingId && !isFinalState;
-  if (typing) {
+  if (other) {
+    const status = m.status === 'playing' && m.game !== 'chosung' ? ` · ${gameStatusHtml(m)}` : '';
+    $('gcHead').innerHTML = `<div class="match-title">${title} · ${GAME_ICON[m.game]} ${GAMES[m.game]}${status}</div>${gamePanelsHtml(m, spectatingId ? null : me.playerId)}
+      ${m.status === 'done' ? `<div class="result-line">${m.winner ? `${esc(m.winner === m.black.id ? m.black.name : m.white.name)} 승리` : '무승부'} · ${esc(m.reason)}</div>` : ''}`;
+    $('gcBack').classList.toggle('hidden', !canLeaveWatch);
+  } else if (typing) {
     const playingMine = !spectatingId && tg && tg.id === m.id;
     const timeLeft = m.status === 'playing' && serverNow() >= m.startAt
       ? ` · 남은 <span class="timer" data-deadline="${m.endAt}" data-format="sec"></span>` : '';
@@ -479,7 +578,7 @@ function renderGame() {
   $('watchList').classList.toggle('hidden', !canWatch);
   if (canWatch) {
     const list = room.matches.filter((x) => !mm || x.id !== mm.id);
-    const nm = (x, c) => (x.game === 'typing' ? '' : c) + esc(c === '⚫' ? x.blackName : x.whiteName);
+    const nm = (x, c) => (x.game === 'omok' ? c : '') + esc(c === '⚫' ? x.blackName : x.whiteName);
     $('watchList').innerHTML = `<h3>관전하기</h3>` + (list.length
       ? list.map((x) => `<button class="watch-item ${x.id === spectatingId ? 'active' : ''}" data-id="${x.id}">
           <span class="wno">${x.no}경기</span>
@@ -528,5 +627,7 @@ function renderStand() {
     ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
     : '<p class="muted">아직 기록이 없어요.</p>');
 }
+
+if (F.EMU) window.__ge = () => ge;   // 개발용 테스트에서만
 
 init();
