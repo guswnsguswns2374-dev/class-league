@@ -683,3 +683,101 @@ table.manage select { padding: 6px; border: 2.5px solid var(--line); border-radi
   .ha-league { grid-template-columns: 1fr auto; }
 }
 .modal-close { z-index: 5; }
+
+/* ---------- 종목 미리보기 (선생님 리그 만들기) ---------- */
+.setup-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 22px; margin: 28px auto; max-width: 900px; }
+.setup-main { width: 470px; max-width: 100%; flex: none; }
+.setup-side { width: 380px; flex: none; position: sticky; top: 16px; }
+.setup-side:empty { display: none; }
+@media (max-width: 940px) {
+  .setup-wrap { display: block; max-width: 470px; }
+  .setup-side { display: none; }
+  .setup-main .pv-box { margin: -2px 0 16px; padding: 12px; border-width: 2px; box-shadow: none; }
+}
+.pv-box { padding: 16px; overflow: hidden; }
+.pv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pv-head b { font-family: var(--font-cute); font-weight: 400; font-size: 1.2rem; color: var(--primary-d); }
+.pv-badge { font-size: .75rem; color: #fff; background: var(--pink); border-radius: 999px; padding: 3px 9px; font-family: var(--font-cute); }
+.pv-stage { position: relative; height: 300px; border-radius: 18px; background: #faf7ff; border: 2px solid var(--line); overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; user-select: none; }
+.pv-cap { min-height: 2.8em; margin-top: 10px; text-align: center; font-size: .95rem; color: var(--ink); opacity: 0; }
+.pv-cap.in { animation: pvCap .35s ease forwards; }
+.pv-cap b { color: var(--primary-d); }
+@keyframes pvCap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pv-cursor { position: absolute; left: 50%; top: 110%; font-size: 1.7rem; z-index: 20; pointer-events: none;
+  transform: translate(-40%, -8%); transition: left .45s ease, top .45s ease; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+.pv-cursor.tap { animation: pvTap .3s ease; }
+@keyframes pvTap { 50% { transform: translate(-40%, -8%) scale(.8); } }
+.pv-turn { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; font-size: .9rem; }
+.pv-turn span { padding: 4px 10px; border-radius: 999px; background: #fff; border: 2px solid var(--line); color: var(--muted); transition: all .2s; }
+.pv-turn span.on { border-color: var(--primary); color: var(--primary-d); background: #f3f0ff; }
+.pv-turn b { color: var(--ink); }
+.pv-input { min-width: 120px; height: 34px; padding: 4px 12px; border: 2.5px solid var(--primary); border-radius: 12px; background: #fff;
+  font-family: var(--font-cute); font-size: 1.15rem; color: var(--ink); display: flex; align-items: center; }
+.pv-input::after { content: ''; width: 2px; height: 1.1em; background: var(--primary); margin-left: 2px; animation: pvBlink 1s steps(1) infinite; }
+@keyframes pvBlink { 50% { opacity: 0; } }
+.pv-input.enter { background: #eafbf5; border-color: var(--mint-d); }
+.pv-input.sm { min-width: 0; flex: 1; height: 30px; font-size: 1rem; }
+
+/* 오목 */
+.pv-board { position: relative; width: 225px; height: 225px; border-radius: 10px; background: #f6d79b;
+  display: grid; grid-template-columns: repeat(9, 1fr); box-shadow: inset 0 0 0 3px #e6bd6f; }
+.pv-pt { background: linear-gradient(#a9864a, #a9864a) center / 1.5px 100% no-repeat, linear-gradient(#a9864a, #a9864a) center / 100% 1.5px no-repeat; }
+.pv-stone { position: absolute; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; border-radius: 50%; animation: pvDrop .25s ease; }
+.pv-stone.b { background: radial-gradient(circle at 35% 30%, #777, #111 70%); }
+.pv-stone.w { background: radial-gradient(circle at 35% 30%, #fff, #d9d3e8 75%); box-shadow: 0 0 0 1px #bbb inset; }
+.pv-stone.win { box-shadow: 0 0 0 3px var(--gold), 0 0 12px var(--gold); animation: pvGlow 0.8s ease infinite alternate; }
+@keyframes pvDrop { from { transform: scale(1.6); opacity: 0; } }
+@keyframes pvGlow { to { box-shadow: 0 0 0 3px var(--gold), 0 0 20px 4px var(--gold); } }
+
+/* 타자 대결 */
+.pv-typing { justify-content: flex-start; }
+.pv-hud { display: flex; justify-content: space-between; width: 100%; font-size: .85rem; color: var(--muted); }
+.pv-hud b { color: var(--primary-d); }
+.pv-sky { position: relative; width: 100%; flex: 1; border-radius: 12px; background: linear-gradient(#e3f3ff, #f8fbff); }
+.pv-ground { width: 100%; height: 8px; border-radius: 6px; background: var(--mint); margin-top: -6px; }
+.pv-ground.shake, .pv-pic.shake { animation: pvShake .35s ease 2; }
+@keyframes pvShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.pv-word { position: absolute; top: -30px; padding: 3px 10px; border-radius: 10px; background: #fff; border: 2px solid var(--sky);
+  font-family: var(--font-cute); font-size: 1.05rem; transition-property: top; transition-timing-function: linear; white-space: nowrap; }
+.pv-word.fall { top: calc(100% - 30px); }
+.pv-word.pop { animation: pvPop .4s ease forwards; border-color: var(--mint-d); background: #eafbf5; }
+.pv-word.miss { border-color: var(--red); background: #ffe8ec; animation: pvFade .8s ease .3s forwards; }
+@keyframes pvPop { to { transform: scale(1.6); opacity: 0; } }
+@keyframes pvFade { to { opacity: 0; } }
+.pv-zap { position: absolute; right: 14px; top: 40%; font-family: var(--font-cute); font-size: 1.3rem; color: var(--butter-d); animation: pvZap 1.4s ease forwards; }
+@keyframes pvZap { from { transform: translateY(20px) scale(.6); opacity: 0; } 30% { opacity: 1; transform: none; } to { transform: translateY(-90px); opacity: 0; } }
+
+/* 짝맞추기 */
+.pv-mgrid { display: grid; grid-template-columns: repeat(4, 54px); gap: 8px; }
+.pv-mcard { position: relative; height: 54px; perspective: 400px; }
+.pv-mcard span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px;
+  backface-visibility: hidden; transition: transform .35s ease; }
+.pv-mcard .back { background: linear-gradient(135deg, var(--primary), var(--pink)); color: #fff; font-family: var(--font-cute); font-size: 1.3rem; }
+.pv-mcard .face { background: #fff; border: 2.5px solid var(--line); font-size: 1.7rem; transform: rotateY(180deg); }
+.pv-mcard.up .back { transform: rotateY(180deg); }
+.pv-mcard.up .face { transform: rotateY(360deg); }
+.pv-mcard.got .face { border-color: var(--pink); background: #fff0f5; }
+
+/* 초성퀴즈 */
+.pv-qtop { font-size: .85rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.pv-qtop .chip { background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--ink); }
+.pv-qbig { font-family: var(--font-cute); font-size: 2.6rem; letter-spacing: .08em; color: var(--primary-d); min-height: 1.3em; }
+.pv-qbig .hint { color: var(--pink-d); }
+.pv-qbig .ans { font-size: 2rem; color: var(--mint-d); }
+.pv-tbar { width: 85%; height: 8px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.pv-tbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--mint), var(--sky)); }
+.pv-qrow { display: flex; align-items: center; gap: 8px; width: 92%; padding: 5px 8px; border-radius: 14px; background: #fff; border: 2px solid var(--line); transition: all .2s; }
+.pv-qrow .nm { font-size: .85rem; white-space: nowrap; }
+.pv-qrow .sc { font-family: var(--font-cute); font-size: 1.2rem; color: var(--primary-d); min-width: 1.2em; text-align: center; }
+.pv-qrow.ok { border-color: var(--mint-d); background: #eafbf5; transform: scale(1.03); }
+
+/* 틀린그림찾기 */
+.pv-spothead { font-size: .9rem; color: var(--muted); }
+.pv-spothead b { color: var(--pink-d); font-size: 1.1rem; }
+.pv-pics { display: flex; gap: 10px; width: 100%; justify-content: center; }
+.pv-pic { position: relative; width: min(150px, calc(50% - 5px)); aspect-ratio: 15 / 14; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(#cfeaff 0 55%, #bfe8a8 55%); border: 6px solid #d9a441; box-shadow: inset 0 0 0 2px #a87a22, 0 3px 6px rgba(0,0,0,.15); }
+.pv-em { position: absolute; font-size: 1.6rem; transform: translate(-50%, -50%); line-height: 1; }
+.pv-ring { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 3.5px solid var(--red); border-radius: 50%; animation: ringPop .3s ease; }
+.pv-x { position: absolute; transform: translate(-50%, -50%); font-size: 1.4rem; animation: pvFade .9s ease .4s forwards; }

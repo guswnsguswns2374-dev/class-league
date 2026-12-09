@@ -24,13 +24,16 @@
       <button id="btnTakeOver" class="btn small">이 창에서 진행하기</button></div>
     <div id="rejoinBar" class="rejoin-bar hidden"></div>
     <!-- 방 만들기 -->
-    <section id="vSetup" class="view card narrow hidden">
+    <section id="vSetup" class="view setup-wrap hidden">
+     <div class="card setup-main">
       <h1>🏆 리그 만들기</h1>
       <p class="muted">오늘 할 종목을 골라 주세요</p>
       <div id="setupForm"></div>
       <button id="btnCreate" class="btn primary big">방 만들기 ✨</button>
       <button id="btnHallSetup" class="btn ghost hall-btn">🏛 명예의 전당 보기</button>
       <p class="muted small">방을 만들면 4자리 참가 코드가 생겨요. 학생들은 이 사이트 첫 화면에서 코드를 입력하고 들어옵니다.</p>
+     </div>
+     <aside id="setupSide" class="setup-side"><div id="pvBox" class="card pv-box"></div></aside>
     </section>
 
     <!-- 대기실 -->
@@ -124,6 +127,7 @@
   <script src="js/quiz.js"></script>
   <script src="js/spot.js"></script>
   <script src="js/hall.js"></script>
+  <script src="js/preview.js"></script>
   <script type="module" src="js/host.js"></script>
 </body>
 </html>

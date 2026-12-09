@@ -67,9 +67,27 @@ function bindForm(prefix, box) {
     const g = (box.querySelector(`input[name="${prefix}_game"]:checked`) || {}).value || 'omok';
     box.querySelectorAll('[data-game]').forEach((el) => el.classList.toggle('hidden', !el.dataset.game.split(' ').includes(g)));
     if (g === 'spot') renderSpotGallery(box.querySelector('[data-gallery]'));
+
+    if (prefix === 's') showPreview(g);
   };
   box.querySelectorAll(`input[name="${prefix}_game"]`).forEach((r) => { r.onchange = apply; });
   apply();
+}
+/** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
+let gamePreview = null;
+const narrowMq = window.matchMedia('(max-width: 940px)');
+function placePreview() {
+  const box = $('pvBox'), pick = $('setupForm').querySelector('.game-pick');
+  if (!box) return;
+  if (narrowMq.matches && pick) pick.after(box);
+  else $('setupSide').appendChild(box);
+}
+narrowMq.addEventListener('change', placePreview);
+function showPreview(game) {
+  if (!$('pvBox') || typeof GamePreview === 'undefined') return;
+  if (!gamePreview) gamePreview = new GamePreview($('pvBox'));
+  placePreview();
+  gamePreview.show(game);
 }
 /** 명화 목록 미리보기 (이 컴퓨터에서 불러와지는 그림만 경기에 써요) */
 function renderSpotGallery(el) {
