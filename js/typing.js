@@ -159,6 +159,7 @@ class TypingGame {
     this.state.hp = Math.max(0, this.state.hp - 1);
     this.state.combo = 0;
     this.state.missed += 1;
+    sfx('lose1');
     this.o.field.classList.remove('shake'); void this.o.field.offsetWidth; this.o.field.classList.add('shake');
     this.report();
   }
@@ -170,6 +171,7 @@ class TypingGame {
     const hits = this.active.filter((a) => a.word === text);
     if (!hits.length) {
       this.state.combo = 0;
+      sfx('wrong');
       this.o.input.classList.remove('wrong'); void this.o.input.offsetWidth; this.o.input.classList.add('wrong');
       this.report();
       return;
@@ -187,8 +189,10 @@ class TypingGame {
     if (this.state.combo % 5 === 0) {
       this.state.attacks += 1;
       this.flash('⚡ 공격!');
+      sfx('zap');
     } else {
       this.flash('+' + gain);
+      sfx('pop');
     }
     this.report();
   }
@@ -206,6 +210,7 @@ class TypingGame {
     n = n || 0;
     if (n > this.state.seen) {
       this.pendingAttacks += n - this.state.seen;
+      sfx('incoming');
       this.state.seen = n;
       this.report();
     }

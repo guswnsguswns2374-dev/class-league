@@ -4,18 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>별별리그 (선생님)</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#8b7bf7">
+  <meta name="theme-color" content="#1f2b5e">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="host">
   <header class="topbar">
     <div class="brand"><span class="brand-icon">⭐</span> <span class="brand-name">별별리그</span> <span class="tag" id="gameTag"></span> <span class="tag host-tag">선생님</span></div>
-    <div id="topInfo" class="top-info"></div>
+    <div class="top-right"><div id="topInfo" class="top-info"></div><button id="btnSound" class="icon-btn" type="button"></button></div>
   </header>
 
   <main>
@@ -23,14 +22,71 @@
     <div id="passiveNotice" class="notice hidden">⚠️ 이 리그는 지금 다른 창(또는 다른 탭)에서 진행 중이에요. 이 창은 보기 전용이에요.
       <button id="btnTakeOver" class="btn small">이 창에서 진행하기</button></div>
     <div id="rejoinBar" class="rejoin-bar hidden"></div>
+    <!-- 첫 소개 화면 -->
+    <section id="vIntro" class="view intro hidden">
+      <div class="intro-hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span>우리 반 게임 리그</span>
+          <h1 class="hero-title">반 친구 모두가<br>주인공이 되는 <span class="hl">별별리그</span></h1>
+          <p class="hero-sub">대진표, 타이머, 승패 판정, 점수 계산까지 선생님 화면 하나가 다 해요.
+            학생은 4자리 코드만 입력하면 바로 경기에 들어와요.</p>
+          <div class="hero-cta">
+            <button id="btnIntroStart" class="btn primary cta">리그 시작하기 <span aria-hidden="true">→</span></button>
+            <button id="btnIntroHall" class="btn ghost cta">명예의 전당</button>
+          </div>
+          <ul class="hero-facts">
+            <li><b>5가지</b> 종목</li>
+            <li><b>설치 없이</b> 웹에서</li>
+            <li><b>휴대폰·태블릿·PC</b></li>
+          </ul>
+        </div>
+        <div class="hero-visual">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <div id="introPreview" class="card pv-box hero-pv"></div>
+        </div>
+      </div>
+
+      <div class="intro-sec">
+        <p class="sec-kicker">HOW IT WORKS</p>
+        <h2 class="sec-title">세 단계면 수업이 리그가 돼요</h2>
+        <ol class="steps">
+          <li><span class="num">1</span><b>리그 만들기</b><p>종목과 라운드 수를 고르면 4자리 참가 코드가 생겨요.</p></li>
+          <li><span class="num">2</span><b>학생 입장</b><p>학생은 첫 화면에서 코드와 이름만 입력해요. 로그인은 필요 없어요.</p></li>
+          <li><span class="num">3</span><b>자동 대진 · 점수</b><p>라운드마다 상대가 자동으로 정해지고, 결과가 바로 순위표에 반영돼요.</p></li>
+        </ol>
+      </div>
+
+      <div class="intro-sec">
+        <p class="sec-kicker">GAMES</p>
+        <h2 class="sec-title">오늘은 어떤 종목으로 겨뤄 볼까요?</h2>
+        <div id="introGames" class="intro-games"></div>
+      </div>
+
+      <div class="intro-sec">
+        <p class="sec-kicker">FEATURES</p>
+        <h2 class="sec-title">선생님은 지켜보기만 하세요</h2>
+        <div class="features">
+          <div class="feat"><b>명예의 전당</b><p>리그가 끝날 때마다 종목별 누적 순위가 쌓여요. 학생들도 입장 전에 확인할 수 있어요.</p></div>
+          <div class="feat"><b>공정한 자동 심판</b><p>시간 제한, 승패 판정, 부전승까지 선생님 화면이 처리해요. 중간에 나갔다 들어와도 이어서 해요.</p></div>
+          <div class="feat"><b>관전과 결승전</b><p>먼저 끝난 학생은 친구 경기를 관전하고, 리그가 끝나면 1·2위 결승전을 열 수 있어요.</p></div>
+        </div>
+      </div>
+
+      <div class="intro-band">
+        <div><b>오늘 수업에 바로 써 보세요</b><p>방을 만드는 데 10초면 충분해요.</p></div>
+        <button id="btnIntroStart2" class="btn star cta">리그 시작하기 <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
     <!-- 방 만들기 -->
     <section id="vSetup" class="view setup-wrap hidden">
      <div class="card setup-main">
-      <h1>🏆 리그 만들기</h1>
+      <button id="btnBackIntro" class="link-back" type="button">← 소개</button>
+      <h1>새 리그 만들기</h1>
       <p class="muted">오늘 할 종목을 골라 주세요</p>
       <div id="setupForm"></div>
-      <button id="btnCreate" class="btn primary big">방 만들기 ✨</button>
-      <button id="btnHallSetup" class="btn ghost hall-btn">🏛 명예의 전당 보기</button>
+      <button id="btnCreate" class="btn primary big">방 만들기</button>
+      <button id="btnHallSetup" class="btn ghost hall-btn">명예의 전당 보기</button>
       <p class="muted small">방을 만들면 4자리 참가 코드가 생겨요. 학생들은 이 사이트 첫 화면에서 코드를 입력하고 들어옵니다.</p>
      </div>
      <aside id="setupSide" class="setup-side"><div id="pvBox" class="card pv-box"></div></aside>
@@ -103,7 +159,7 @@
   <div id="manageModal" class="modal hidden">
     <div class="modal-box">
       <button id="btnCloseManage" class="modal-close" aria-label="닫기">✕</button>
-      <h2>👥 학생 관리</h2>
+      <h2>학생 관리</h2>
       <p class="muted small">🔴 <b>끊김</b> 학생이 다른 기기·새 이름으로 다시 들어왔다면, <b>[기록 옮기기]</b>로 예전 점수·전적·하던 경기를 새 접속에 옮겨 주세요. 예전 접속은 자동으로 정리돼요.<br>
         <b>[내보내기]</b>: 경기 중이면 상대 학생이 승리 처리되고, 내보낸 접속은 이 코드로 다시 들어올 수 없어요.</p>
       <div id="manageList"></div>
@@ -121,6 +177,7 @@
     </div>
   </div>
 
+  <script src="js/sfx.js"></script>
   <script src="js/common.js"></script>
   <script src="js/typing.js"></script>
   <script src="js/memory.js"></script>

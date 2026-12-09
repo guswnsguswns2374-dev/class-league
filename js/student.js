@@ -15,6 +15,19 @@ let lastRoundKey = '';
 let presenceUnsub = null;
 let tg = null;                 // 진행 중인 내 타자 게임 { id, game }
 let ge = null;                 // 짝맞추기·초성퀴즈·틀린그림찾기 화면 { key, inst }
+/* 효과음: 같은 일에 한 번만 */
+const sounded = new Set();
+const soundOnce = (k, n) => { if (!sounded.has(k)) { sounded.add(k); sfx(n); } };
+const omokSeen = {};
+/** 시작 전 3·2·1 삑삑, 시작하면 출발 소리 */
+function scheduleCountdown(m) {
+  if (sounded.has('cd-' + m.id)) return;
+  sounded.add('cd-' + m.id);
+  const wait = m.startAt - serverNow();
+  if (wait <= 0) return;
+  [3000, 2000, 1000].forEach((b) => { if (wait > b) setTimeout(() => sfx('tick'), wait - b); });
+  setTimeout(() => sfx('go'), wait);
+}
 
 const board = new Board($('board'), {
   interactive: true,
@@ -447,9 +460,10 @@ function setGameTag(game) {
 
 function renderLobby() {
   show('vLobby');
+  soundOnce('lobby-' + room.code, 'join');
   const g = room.settings.game;
   $('lobbyHello').textContent = `${me.name}님, 입장 완료!`;
-  $('lobbyGame').innerHTML = `<span class="game-ico">${GAME_ICON[g]}</span> 오늘의 종목: <b>${GAMES[g]}</b><br><small>${GAME_DESC[g]}</small>`
+  $('lobbyGame').innerHTML = `<span class="game-ico gi-${g}">${GAME_SVG[g]}</span><span class="gc-txt"><small>오늘의 종목</small><b>${GAMES[g]}</b><small>${GAME_DESC[g]}</small></span>`
     + (g === 'typing' ? `<div class="lobby-rule">☔ 하늘에서 단어가 떨어져요. 땅에 닿기 전에 <b>똑같이 입력하고 Enter</b>!<br>
         💖 놓치면 하트가 줄어요 · 🔥 5콤보마다 상대에게 ⚡공격 단어!<br>하트가 먼저 다 떨어지면 지고, 시간이 끝나면 점수가 높은 사람이 이겨요.</div>` : '')
     + (g === 'memory' ? `<div class="lobby-rule">🃏 친구와 번갈아 카드 <b>2장</b>을 뒤집어요.<br>
@@ -483,14 +497,18 @@ function resultBanner(full) {
   if (full.isFinal) {
     if (full.winner === me.playerId) {
       celebrateOnce('champ-' + full.id + '-' + room.code, 160);
+      soundOnce('res-' + full.id, 'fanfare');
       return { html: `👑 <b>최종 우승!</b> ${esc(full.reason)}`, cls: ' win' };
     }
+    soundOnce('res-' + full.id, 'win');
     return { html: `🥈 <b>준우승!</b> 정말 잘했어요 (${esc(full.reason)})`, cls: ' lose' };
   }
   if (full.winner === me.playerId) {
     celebrateOnce('win-' + full.id);
+    soundOnce('res-' + full.id, 'win');
     return { html: `🎉 <b>승리!</b> ${esc(full.reason)} · +${pts}점${bonusTxt}`, cls: ' win' };
   }
+  soundOnce('res-' + full.id, full.winner ? 'lose' : 'draw');
   if (full.winner) return { html: `😢 아쉽게 졌어요 (${esc(full.reason.replace(/^상대 /, ''))}) · +${pts}점`, cls: ' lose' };
   return { html: `🤝 ${esc(full.reason)} · +${pts}점`, cls: '' };
 }
@@ -507,6 +525,7 @@ function renderGame() {
     ? ` <span class="pill">${isFinalState ? '결승' : '라운드'} 남은시간 <b data-deadline="${room.roundEndsAt}"></b></span>` : '';
   syncTyping(mm ? matchView(mm.id) : null);
   syncEngine(m);
+  if (m && m.game !== 'omok' && m.status === 'playing' && m.startAt) scheduleCountdown(m);
 
   let bannerHtml = '', bannerCls = 'banner';
   if (spectatingId) {
@@ -605,6 +624,9 @@ function renderGame() {
     $('tgBack').classList.toggle('hidden', !canLeaveWatch);
   } else if (m) {
     const color = spectatingId ? 0 : myColor(m);
+    if (omokSeen[m.id] != null && m.moveCount > omokSeen[m.id]) sfx('stone');
+    else if (omokSeen[m.id] == null && m.status === 'playing' && m.moveCount === 0 && color) sfx('go');
+    omokSeen[m.id] = m.moveCount;
     $('matchHead').innerHTML = `<div class="match-title">${title} · ${m.moveCount}수</div>
       <div class="plates">${playerPlate(m, 1)}<span class="vs">VS</span>${playerPlate(m, 2)}</div>
       ${m.status === 'done' ? `<div class="result-line">${m.winner ? `${esc(m.winner === m.black.id ? m.black.name : m.white.name)} 승리` : '무승부'} · ${esc(m.reason)} · ${fmtTime(m.duration)}</div>` : ''}`;
@@ -655,6 +677,7 @@ function renderStand() {
     : '';
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
+    soundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const myFinal = fin && fin.championId === me.playerId ? ' · 👑 <b>최종 우승!</b>'
       : fin && fin.runnerUpId === me.playerId ? ' · 🥈 <b>준우승</b>' : '';
     $('standHead').innerHTML = `${fin ? championHtml(fin) : '<h1>🏁 리그 종료!</h1>'}

@@ -4,18 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>별별리그</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#8b7bf7">
+  <meta name="theme-color" content="#1f2b5e">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="student">
   <header class="topbar">
     <div class="brand"><span class="brand-icon">⭐</span> <span class="brand-name">별별리그</span> <span class="tag" id="gameTag">게임 리그</span></div>
-    <div id="topInfo" class="top-info"></div>
+    <div class="top-right"><div id="topInfo" class="top-info"></div><button id="btnSound" class="icon-btn" type="button"></button></div>
   </header>
 
   <main>
@@ -24,17 +23,17 @@
     <div id="hostNotice" class="notice hidden">⏸ 선생님 화면이 잠시 닫혀 있어요. 경기는 계속할 수 있지만, 승패 판정과 시간 계산은 선생님 화면이 다시 열리면 이어서 진행돼요.</div>
     <!-- 입장 -->
     <section id="vJoin" class="view card narrow hidden">
-      <h1>별별리그에 들어가요! ⭐</h1>
-      <p class="muted">선생님이 알려준 <b>참가 코드</b>와 <b>내 이름</b>을 써 주세요 ✏️</p>
+      <h1>별별리그에 들어가요</h1>
+      <p class="muted">선생님이 알려준 <b>참가 코드</b>와 <b>내 이름</b>을 써 주세요</p>
       <label class="field">참가 코드
         <input id="inCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="예) 1234">
       </label>
       <label class="field">이름
         <input id="inName" maxlength="12" autocomplete="off" placeholder="이름 (12자 이내)">
       </label>
-      <button id="btnJoin" class="btn primary big">입장하기 🚀</button>
+      <button id="btnJoin" class="btn primary big">입장하기</button>
       <button id="btnResume" class="btn ghost hidden"></button>
-      <button id="btnHallJoin" class="btn ghost hall-btn hidden">🏛 우리 반 명예의 전당 보기</button>
+      <button id="btnHallJoin" class="btn ghost hall-btn hidden">우리 반 명예의 전당 보기</button>
       <p id="joinErr" class="err"></p>
     </section>
 
@@ -46,7 +45,7 @@
       <p class="muted">선생님이 게임을 시작하면 자동으로 상대가 정해져요 🎲</p>
       <h3>참가자 <span id="lobbyCount" class="badge"></span></h3>
       <div id="lobbyPlayers" class="chips"></div>
-      <div class="btn-row center-row"><button id="btnHallLobby" class="btn hall-btn">🏛 명예의 전당</button>
+      <div class="btn-row center-row"><button id="btnHallLobby" class="btn hall-btn">명예의 전당</button>
       <button id="btnLeave" class="btn ghost small">나가기</button></div>
     </section>
 
@@ -115,6 +114,7 @@
     </div>
   </div>
 
+  <script src="js/sfx.js"></script>
   <script src="js/common.js"></script>
   <script src="js/typing.js"></script>
   <script src="js/memory.js"></script>

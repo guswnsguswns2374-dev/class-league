@@ -232,6 +232,9 @@ class SpotGame {
       if (!this.mine || this.mine.id !== v.id || mineSt.n > this.mine.f.length || behind) {
         this.mine = { id: v.id, f: [...mineSt.f], x: mineSt.x };
       }
+      const oppN = (meId === v.black.id ? v.b : v.a).n || 0;
+      if (this.oppN != null && oppN > this.oppN && v.status === 'playing') sfx('oppFound');
+      this.oppN = oppN;
     }
     this.prepare(v);
     this.paint();
@@ -254,10 +257,12 @@ class SpotGame {
     if (hit >= 0) {
       this.mine.f.push(hit);
       this.pop(hit);
+      sfx('found');
       this.report(true);
     } else {
       this.mine.x += 1;
       this.lockUntil = Date.now() + SPOT_LOCK_MS;
+      sfx('wrong');
       this.missMark(pic, (e.clientX - rc.left) / rc.width, (e.clientY - rc.top) / rc.height);
       this.report(false);
     }

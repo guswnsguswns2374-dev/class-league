@@ -94,8 +94,23 @@ class MemoryBoard {
       this.btns = [...this.grid.querySelectorAll('.mem-card')];
       this.btns.forEach((b) => { b.onclick = () => this.click(Number(b.dataset.i)); });
       this.pending = -1;
+      this.snd = null;
     }
+    this.sound(v.rp);
     this.paint();
+  }
+
+  /** 뒤집기·짝·꽝 소리 (처음 그릴 때는 조용히) */
+  sound(rp) {
+    const owned = this.btns.filter((_, i) => rp.owner[i]).length;
+    const missT = rp.lastMiss ? rp.lastMiss.t : 0;
+    const p = this.snd;
+    if (p && this.v.status === 'playing') {
+      if (owned > p.owned) sfx('match');
+      else if (missT !== p.missT && missT) sfx('nomatch');
+      else if (rp.count > p.count) sfx('flip');
+    }
+    this.snd = { owned, missT, count: rp.count };
   }
 
   canFlip() {

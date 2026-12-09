@@ -40,7 +40,7 @@ function formHtml(prefix, settings) {
   const g = settings.game || 'omok';
   const pick = `<div class="game-pick">${Object.keys(GAMES).map((k) => `<label class="game-opt">
       <input type="radio" name="${prefix}_game" value="${k}" ${k === g ? 'checked' : ''}>
-      <span class="game-card"><span class="game-ico">${GAME_ICON[k]}</span><b>${GAMES[k]}</b><small>${GAME_DESC[k]}</small></span>
+      <span class="game-card"><span class="game-ico gi-${k}">${GAME_SVG[k]}</span><span class="gc-txt"><b>${GAMES[k]}</b><small>${GAME_DESC[k]}</small></span><span class="gc-check"></span></span>
     </label>`).join('')}</div>`;
   const fields = FIELDS.map((f) => {
     const v = f.toUi ? f.toUi(settings[f.k]) : settings[f.k];
@@ -979,6 +979,40 @@ $('btnCloseHall').onclick = closeHall;
 $('hallModal').onclick = (e) => { if (e.target.id === 'hallModal') closeHall(); };
 $('btnHallSetup').onclick = openHall;
 
+/* ---------- 첫 소개 화면 ---------- */
+let introSeen = sessionStorage.getItem('byeol.intro') === '1';
+let introPreview = null;
+function renderIntro() {
+  show('vIntro');
+  setGameTag(null);
+  $('topInfo').innerHTML = '';
+  $('passiveNotice').classList.add('hidden');
+  if (!$('introGames').childElementCount) {
+    $('introGames').innerHTML = Object.keys(GAMES).map((k) => `<button type="button" class="ig-card" data-g="${k}">
+        <span class="game-ico gi-${k}">${GAME_SVG[k]}</span>
+        <b>${GAMES[k]}</b><p>${GAME_DESC[k]}</p><span class="ig-go">이 종목으로 시작 →</span></button>`).join('');
+    $('introGames').querySelectorAll('.ig-card').forEach((b) => { b.onclick = () => startFromIntro(b.dataset.g); });
+  }
+  if (!introPreview) {
+    introPreview = new GamePreview($('introPreview'));
+    introPreview.show('omok', { rotate: true });
+  }
+}
+function startFromIntro(game) {
+  introSeen = true;
+  sessionStorage.setItem('byeol.intro', '1');
+  if (game) {
+    const r = document.querySelector(`input[name="s_game"][value="${game}"]`);
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change')); }
+  }
+  render();
+  window.scrollTo(0, 0);
+}
+$('btnIntroStart').onclick = () => startFromIntro();
+$('btnIntroStart2').onclick = () => startFromIntro();
+$('btnIntroHall').onclick = openHall;
+$('btnBackIntro').onclick = () => { introSeen = false; sessionStorage.removeItem('byeol.intro'); render(); window.scrollTo(0, 0); };
+
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;
   renderHall($('hallBody'), hallData, {
@@ -1063,7 +1097,7 @@ async function renameInHall(oldName) {
 
 /* ---------- 그리기 ---------- */
 function show(id) {
-  for (const v of ['vLoading', 'vSetup', 'vLobby', 'vPlay', 'vStand']) $(v).classList.toggle('hidden', v !== id);
+  for (const v of ['vLoading', 'vIntro', 'vSetup', 'vLobby', 'vPlay', 'vStand']) $(v).classList.toggle('hidden', v !== id);
 }
 
 function joinBase() {
@@ -1072,6 +1106,7 @@ function joinBase() {
 
 function render() {
   if (!code) {
+    if (!introSeen) { renderIntro(); return; }
     show('vSetup');
     setGameTag(null);
     $('topInfo').innerHTML = '';
@@ -1083,8 +1118,8 @@ function render() {
   setGameTag(room.settings.game);
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>
-    <button id="btnHallTop" class="btn ghost small">🏛 명예의 전당</button>
-    <button id="btnManage" class="btn ghost small">👥 학생 관리</button>
+    <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
+    <button id="btnManage" class="btn ghost small">학생 관리</button>
     <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
   $('btnManage').onclick = openManage;
   $('btnHallTop').onclick = openHall;
@@ -1098,6 +1133,9 @@ function render() {
 }
 
 let lobbyFormFor = null;
+let lobbySeen = { code: null, n: 0 };
+const hostSounded = new Set();
+const hostSoundOnce = (k, n) => { if (!hostSounded.has(k)) { hostSounded.add(k); sfx(n, true); } };
 function renderLobby() {
   show('vLobby');
   $('bigCode').textContent = room.code;
@@ -1108,6 +1146,8 @@ function renderLobby() {
     lobbyFormFor = room.code;
   }
   $('lobbyCount').textContent = `${room.players.length}명`;
+  if (lobbySeen.code === room.code && room.players.length > lobbySeen.n) sfx('join', true);
+  lobbySeen = { code: room.code, n: room.players.length };
   $('lobbyPlayers').innerHTML = room.players.length
     ? room.players.map((p) => `<span class="chip ${p.connected ? '' : 'off'}">${R.players[p.id] && R.players[p.id].rejoinOf ? '🔁 ' : ''}${esc(p.name)} <button class="kick" data-id="${p.id}" title="내보내기">✕</button></span>`).join('')
     : '<span class="muted">학생들이 들어오기를 기다리는 중...</span>';
@@ -1180,6 +1220,9 @@ function updateMini(m) {
 
 function renderPlay() {
   show('vPlay');
+  // 처음 화면을 열 때(새로고침)는 조용히, 진행 중에 라운드가 바뀌면 소리
+  if (hostSounded.has('init-' + room.code)) hostSoundOnce(`round-${room.code}-${room.state}-${room.round}`, 'roundStart');
+  else { hostSounded.add('init-' + room.code); hostSounded.add(`round-${room.code}-${room.state}-${room.round}`); }
   if (gridKey !== gridKeyNow()) buildGrid();
   const isFinal = room.state === 'final';
   const done = room.matches.filter((m) => m.status !== 'playing').length;
@@ -1224,6 +1267,7 @@ function renderStand() {
   const fin = room.final;
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
+    hostSoundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const top = finalists();
     const canFinal = !fin && top.length >= 2;
     $('standHead').innerHTML = `${fin ? championHtml(fin) : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}${podium(room.standings)}

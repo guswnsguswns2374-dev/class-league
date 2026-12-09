@@ -139,6 +139,7 @@ class QuizPlay {
       this.input.value = '';
       this.input.classList.remove('wrong'); void this.input.offsetWidth; this.input.classList.add('wrong');
       this.say('❌ 땡! 다시 생각해 봐요', 'bad');
+      sfx('wrong');
       return;
     }
     this.input.value = '';
@@ -177,6 +178,16 @@ class QuizPlay {
     this.q('.qz-time').textContent = st.phase === 'ask' ? `${Math.ceil(left / 1000)}초` : '';
     if (key === this.key) return;
     this.key = key;
+    // 효과음: 새 문제 · 힌트 · 정답(나/상대) · 시간 끝
+    const sk = `${st.idx}|${st.phase}|${hint}|${it && it.claim ? it.claim.by : ''}`;
+    if (this.sk !== undefined && sk !== this.sk && v.status === 'playing') {
+      if (st.phase === 'ask' && !this.sk.startsWith(`${st.idx}|ask`)) sfx('question');
+      else if (st.phase === 'ask' && hint) sfx('hint');
+      else if (st.phase === 'show' && !this.sk.startsWith(`${st.idx}|show`)) {
+        sfx(it.claim ? (it.claim.by === this.meId ? 'correct' : this.meId ? 'oppScore' : 'pop') : 'timeout');
+      }
+    }
+    this.sk = sk;
     const total = v.tl.list.length;
     const cho = this.q('.qz-cho');
     this.q('.qz-no').textContent = st.phase === 'end' ? '끝!' : `${Math.min(st.idx + 1, total)} / ${total}`;

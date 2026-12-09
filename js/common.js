@@ -3,9 +3,12 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 const APP_ICON = '⭐';
+/* 로고: 네이비 바탕에 별 */
+const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
 document.querySelectorAll('.brand-name').forEach((el) => { el.textContent = APP_NAME; });
-document.querySelectorAll('.brand-icon').forEach((el) => { el.textContent = APP_ICON; });
+document.querySelectorAll('.brand-icon').forEach((el) => { el.innerHTML = BRAND_SVG; });
 document.title = APP_NAME + (document.body.classList.contains('host') ? ' (선생님)' : '');
+if (typeof SFX !== 'undefined') SFX.button(document.getElementById('btnSound'));
 const SIZE = 15;
 const CELLS = SIZE * SIZE;
 const $ = (id) => document.getElementById(id);
@@ -275,6 +278,18 @@ const GAME_DESC = {
   chosung: '초성만 보고 낱말을 먼저 맞히기!',
   spot: '명화 속 달라진 곳을 먼저 찾기!',
 };
+/* 종목 아이콘 (선 그림) — 카드·소개 화면용. 글자 사이에 쓰는 곳은 GAME_ICON(이모지) */
+const GAME_SVG = (() => {
+  const w = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  return {
+    omok: w('<path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-opacity=".35"/><circle cx="9" cy="9" r="3.4" fill="currentColor"/><circle cx="15" cy="15" r="3.4" fill="#fff"/>'),
+    typing: w('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M7.5 14h9"/>'),
+    memory: w('<rect x="3.5" y="5.5" width="10" height="14" rx="2" transform="rotate(-9 8.5 12.5)"/><rect x="10.5" y="4" width="10" height="14" rx="2" fill="#fff"/><path d="m15.5 8.2.9 1.9 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="currentColor" stroke="none"/>'),
+    chosung: w('<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M7 9h4.2v6.5M13.5 8.5v6.5H18"/>'),
+    spot: w('<rect x="2.5" y="3.5" width="15" height="12.5" rx="2"/><path d="m2.5 13 4-4 3.5 3.5 2-2 3 3"/><circle cx="16.5" cy="16.5" r="3.6" fill="#fff"/><path d="m19.2 19.2 2.3 2.3"/>'),
+  };
+})();
+
 /* 종목별로 경기 진행 기록이 저장되는 곳 (rooms/코드/아래) */
 const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', spot: 'spot' };
 const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz', 'spot'];
@@ -546,7 +561,7 @@ function buildMatchView(id, m, movesObj, players, presence, settings) {
 
 /* 축하 색종이 🎉 */
 function confetti(count = 70) {
-  const colors = ['#ff8fb1', '#8b7bf7', '#5fd4b4', '#ffd86b', '#7ec8ff', '#ffb48f'];
+  const colors = ['#ff8fb1', '#1f2b5e', '#5fd4b4', '#ffd86b', '#7ec8ff', '#ffb48f'];
   for (let i = 0; i < count; i++) {
     const c = document.createElement('div');
     c.className = 'confetti';

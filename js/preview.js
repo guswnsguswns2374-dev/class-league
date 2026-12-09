@@ -11,29 +11,35 @@ class GamePreview {
     this.token = 0;
   }
 
-  show(game) {
-    if (!GAMES[game] || game === this.game) return;
+  /** opts.rotate: 한 장면이 끝나면 다음 종목으로 (소개 화면용) */
+  show(game, opts = {}) {
+    if (!GAMES[game] || (game === this.game && !opts.rotate)) return;
     this.game = game;
     const tok = ++this.token;
-    this.el.innerHTML = `<div class="pv-head"><span class="pv-badge">▶ 미리보기</span>
-        <b>${GAME_ICON[game]} ${GAMES[game]}</b></div>
-      <div class="pv-stage pv-${game}"></div>
-      <div class="pv-cap"></div>`;
-    this.stage = this.el.querySelector('.pv-stage');
-    this.capEl = this.el.querySelector('.pv-cap');
-    const demo = PREVIEW_DEMOS[game];
+    const order = Object.keys(GAMES);
     (async () => {
+      let g = game;
       try {
         for (;;) {
-          this.stage.innerHTML = '';
-          this.cap('');
-          await demo(this);
+          this.frame(g, opts.rotate);
+          await PREVIEW_DEMOS[g](this);
           await this.sleep(1800, tok);
+          if (opts.rotate) { g = order[(order.indexOf(g) + 1) % order.length]; this.game = g; }
         }
       } catch (e) {
         if (e !== GamePreview.CANCEL) console.warn('preview', e);
       }
     })();
+  }
+
+  frame(g, rotate) {
+    const dots = rotate ? `<div class="pv-dots">${Object.keys(GAMES).map((k) => `<button type="button" class="${k === g ? 'on' : ''}" data-g="${k}" aria-label="${GAMES[k]}"></button>`).join('')}</div>` : '';
+    this.el.innerHTML = `<div class="pv-head"><span class="game-ico gi-${g}">${GAME_SVG[g]}</span><b>${GAMES[g]}</b><span class="pv-badge">미리보기</span></div>
+      <div class="pv-stage pv-${g}"></div>
+      <div class="pv-cap"></div>${dots}`;
+    this.stage = this.el.querySelector('.pv-stage');
+    this.capEl = this.el.querySelector('.pv-cap');
+    this.el.querySelectorAll('.pv-dots button').forEach((b) => { b.onclick = () => this.show(b.dataset.g, { rotate: true }); });
   }
 
   /** 화면에 안 보이면 멈춰 있다가 다시 보이면 이어서 */
