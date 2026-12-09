@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (data.child('meta/hostUid').val() === auth.uid || (data.exists() && data.child('meta/createdAt').val() < now - 86400000))",
+        "meta": {
+          ".write": "auth != null && !data.exists() && newData.child('hostUid').val() === auth.uid"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !root.child('rooms/' + $code + '/kicked/' + $uid).exists() && root.child('rooms/' + $code + '/meta').exists()",
+            ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 12)"
+          }
+        },
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "!newData.exists() || newData.isBoolean()"
+          }
+        },
+        "moves": {
+          "$mid": {
+            "$n": {
+              ".write": "auth != null && !data.exists() && $n.matches(/^[0-9]{3}$/) && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (($n.matches(/[02468]$/) && root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid) || ($n.matches(/[13579]$/) && root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid))",
+              ".validate": "newData.hasChildren(['i', 't']) && newData.child('i').isNumber() && newData.child('i').val() >= 0 && newData.child('i').val() < 225 && newData.child('t').val() === now"
+            }
+          }
+        },
+        "resign": {
+          "$mid": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('rooms/' + $code + '/matches/' + $mid + '/status').val() === 'playing' && (root.child('rooms/' + $code + '/matches/' + $mid + '/black').val() === auth.uid || root.child('rooms/' + $code + '/matches/' + $mid + '/white').val() === auth.uid)"
+          }
+        }
+      }
+    }
+  }
+}

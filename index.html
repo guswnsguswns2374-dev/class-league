@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>학급리그전 · 오목</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="student">
+  <header class="topbar">
+    <div class="brand">🏆 학급리그전 <span class="tag">오목</span></div>
+    <div id="topInfo" class="top-info"></div>
+  </header>
+
+  <main>
+    <div id="vLoading" class="loading">불러오는 중...</div>
+    <div id="hostNotice" class="notice hidden">⏸ 선생님 화면이 잠시 닫혀 있어요. 돌은 계속 둘 수 있지만, 승패 판정과 시간 계산은 선생님 화면이 다시 열리면 이어서 진행돼요.</div>
+    <!-- 입장 -->
+    <section id="vJoin" class="view card narrow hidden">
+      <h1>오목 리그 입장</h1>
+      <p class="muted">선생님이 알려준 참가 코드와 내 이름을 입력하세요.</p>
+      <label class="field">참가 코드
+        <input id="inCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="예) 1234">
+      </label>
+      <label class="field">이름
+        <input id="inName" maxlength="12" autocomplete="off" placeholder="이름 (12자 이내)">
+      </label>
+      <button id="btnJoin" class="btn primary big">입장하기</button>
+      <button id="btnResume" class="btn ghost hidden"></button>
+      <p id="joinErr" class="err"></p>
+    </section>
+
+    <!-- 대기실 -->
+    <section id="vLobby" class="view card narrow hidden">
+      <div class="lobby-wait">⏳</div>
+      <h2 id="lobbyHello"></h2>
+      <p class="muted">선생님이 게임을 시작하면 자동으로 상대가 정해져요.</p>
+      <h3>참가자 <span id="lobbyCount" class="badge"></span></h3>
+      <div id="lobbyPlayers" class="chips"></div>
+      <button id="btnLeave" class="btn ghost small">나가기</button>
+    </section>
+
+    <!-- 경기 -->
+    <section id="vGame" class="view hidden">
+      <div id="gameBanner" class="banner"></div>
+      <div class="game-layout">
+        <div id="boardCol" class="board-col">
+          <div id="matchHead" class="match-head"></div>
+          <div id="board" class="board-wrap"></div>
+          <div class="board-actions">
+            <span id="touchHint" class="muted small hidden">같은 자리를 한 번 더 누르면 돌이 놓여요</span>
+            <button id="btnBackList" class="btn ghost small hidden">← 관전 그만하기</button>
+            <button id="btnResign" class="btn ghost small danger">기권</button>
+          </div>
+        </div>
+        <aside id="sideCol" class="side-col">
+          <div id="watchList" class="card"></div>
+          <div class="card">
+            <h3>실시간 순위</h3>
+            <div id="liveStandings"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 라운드 결과 / 최종 결과 -->
+    <section id="vStand" class="view hidden">
+      <div id="standHead" class="card center"></div>
+      <div class="card">
+        <div id="standTable"></div>
+      </div>
+      <div id="myHistory" class="card"></div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+  
+  <script src="js/common.js"></script>
+  <script type="module" src="js/student.js"></script>
+</body>
+</html>

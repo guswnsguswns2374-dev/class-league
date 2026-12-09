@@ -1,0 +1,418 @@
+/* 학생/선생님 화면 공용 코드 */
+const SIZE = 15;
+const CELLS = SIZE * SIZE;
+const $ = (id) => document.getElementById(id);
+
+/* 서버 시간 보정 */
+let serverOffset = 0;
+function setServerOffset(o) { serverOffset = Number(o) || 0; }
+function serverNow() { return Date.now() + serverOffset; }
+
+function fmtTime(sec) {
+  if (sec == null) return '-';
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function toast(msg, ms = 2200) {
+  let el = $('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/* data-deadline(서버 시각 ms)이 있는 요소의 남은 시간을 표시 */
+function tickDeadlines() {
+  document.querySelectorAll('[data-deadline]').forEach((el) => {
+    const d = Number(el.dataset.deadline);
+    if (!d) { el.textContent = ''; return; }
+    const left = Math.max(0, (d - serverNow()) / 1000);
+    el.textContent = el.dataset.format === 'sec' ? `${Math.ceil(left)}초` : fmtTime(Math.ceil(left));
+    el.classList.toggle('urgent', left <= 10);
+  });
+}
+setInterval(tickDeadlines, 250);
+
+/* ---------------- 오목판 (SVG) ---------------- */
+let boardUid = 0;
+class Board {
+  constructor(el, opts = {}) {
+    this.el = el;
+    this.opts = opts;
+    this.uid = ++boardUid;
+    this.cell = 40;
+    this.pad = 28;
+    this.S = this.pad * 2 + (SIZE - 1) * this.cell;
+    this.cells = new Array(CELLS).fill(0);
+    this.stoneEls = new Array(CELLS).fill(null);
+    this.pending = -1;
+    this.canMove = false;
+    this.myColor = 0;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    this.ns = ns;
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${this.S} ${this.S}`);
+    svg.classList.add('board-svg');
+    if (opts.mini) svg.classList.add('mini');
+    const u = this.uid;
+    svg.innerHTML = `
+      <defs>
+        <radialGradient id="gb${u}" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#777"/><stop offset="100%" stop-color="#0b0b0b"/></radialGradient>
+        <radialGradient id="gw${u}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cfcfcf"/></radialGradient>
+      </defs>
+      <rect x="0" y="0" width="${this.S}" height="${this.S}" rx="10" fill="#e2b764"/>`;
+    // 격자
+    let d = '';
+    for (let i = 0; i < SIZE; i++) {
+      const p = this.pad + i * this.cell, a = this.pad, b = this.pad + (SIZE - 1) * this.cell;
+      d += `M${a} ${p}H${b}M${p} ${a}V${b}`;
+    }
+    const grid = document.createElementNS(ns, 'path');
+    grid.setAttribute('d', d);
+    grid.setAttribute('stroke', '#6b4a1a');
+    grid.setAttribute('stroke-width', '1.3');
+    svg.appendChild(grid);
+    for (const [r, c] of [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]]) {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', this.pad + c * this.cell);
+      dot.setAttribute('cy', this.pad + r * this.cell);
+      dot.setAttribute('r', 4.5);
+      dot.setAttribute('fill', '#6b4a1a');
+      svg.appendChild(dot);
+    }
+    this.gStones = document.createElementNS(ns, 'g');
+    this.gMarks = document.createElementNS(ns, 'g');
+    svg.appendChild(this.gStones);
+    svg.appendChild(this.gMarks);
+    this.ghost = document.createElementNS(ns, 'circle');
+    this.ghost.setAttribute('r', this.cell * 0.44);
+    this.ghost.classList.add('ghost');
+    this.ghost.style.display = 'none';
+    svg.appendChild(this.ghost);
+    this.svg = svg;
+    el.innerHTML = '';
+    el.appendChild(svg);
+
+    if (opts.interactive) this.bindEvents();
+  }
+
+  pos(i) { return [this.pad + (i % SIZE) * this.cell, this.pad + Math.floor(i / SIZE) * this.cell]; }
+
+  idxFromEvent(e) {
+    const pt = this.svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const p = pt.matrixTransform(this.svg.getScreenCTM().inverse());
+    const c = Math.round((p.x - this.pad) / this.cell), r = Math.round((p.y - this.pad) / this.cell);
+    if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return -1;
+    return r * SIZE + c;
+  }
+
+  showGhost(idx, pending) {
+    if (idx < 0 || !this.canMove || this.cells[idx]) { this.ghost.style.display = 'none'; return; }
+    const [x, y] = this.pos(idx);
+    this.ghost.setAttribute('cx', x);
+    this.ghost.setAttribute('cy', y);
+    this.ghost.setAttribute('fill', `url(#${this.myColor === 1 ? 'gb' : 'gw'}${this.uid})`);
+    this.ghost.classList.toggle('pending', !!pending);
+    this.ghost.style.display = '';
+  }
+
+  bindEvents() {
+    this.svg.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && this.pending < 0) this.showGhost(this.idxFromEvent(e), false);
+    });
+    this.svg.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' && this.pending < 0) this.ghost.style.display = 'none';
+    });
+    this.svg.addEventListener('pointerup', (e) => {
+      if (!this.canMove) return;
+      const idx = this.idxFromEvent(e);
+      if (idx < 0 || this.cells[idx]) return;
+      // 터치(태블릿/폰): 한 번 눌러 위치 확인 → 같은 곳을 한 번 더 누르면 착수
+      if (e.pointerType !== 'mouse' && this.pending !== idx) {
+        this.pending = idx;
+        this.showGhost(idx, true);
+        if (this.opts.onPending) this.opts.onPending(idx);
+        return;
+      }
+      this.pending = -1;
+      this.ghost.style.display = 'none';
+      if (this.opts.onMove) this.opts.onMove(idx);
+    });
+  }
+
+  /** st: {board(string), lastMove, winLine, canMove, myColor} */
+  setState(st) {
+    const ns = this.ns;
+    const str = st.board || '';
+    for (let i = 0; i < CELLS; i++) {
+      const v = Number(str[i] || 0);
+      if (v === this.cells[i]) continue;
+      if (this.stoneEls[i]) { this.stoneEls[i].remove(); this.stoneEls[i] = null; }
+      if (v) {
+        const [x, y] = this.pos(i);
+        const c = document.createElementNS(ns, 'circle');
+        c.setAttribute('cx', x);
+        c.setAttribute('cy', y);
+        c.setAttribute('r', this.cell * 0.44);
+        c.setAttribute('fill', `url(#${v === 1 ? 'gb' : 'gw'}${this.uid})`);
+        c.setAttribute('stroke', v === 1 ? '#000' : '#999');
+        c.setAttribute('stroke-width', '1');
+        c.classList.add('stone');
+        this.gStones.appendChild(c);
+        this.stoneEls[i] = c;
+      }
+      this.cells[i] = v;
+    }
+    // 표시(마지막 수, 오목 줄)
+    this.gMarks.innerHTML = '';
+    if (st.lastMove != null && this.cells[st.lastMove]) {
+      const [x, y] = this.pos(st.lastMove);
+      const m = document.createElementNS(ns, 'circle');
+      m.setAttribute('cx', x); m.setAttribute('cy', y); m.setAttribute('r', 6);
+      m.setAttribute('fill', '#e5383b');
+      this.gMarks.appendChild(m);
+    }
+    if (st.winLine && st.winLine.length) {
+      const [x1, y1] = this.pos(st.winLine[0]);
+      const [x2, y2] = this.pos(st.winLine[st.winLine.length - 1]);
+      const l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('stroke', '#e5383b'); l.setAttribute('stroke-width', '8');
+      l.setAttribute('stroke-linecap', 'round'); l.setAttribute('opacity', '0.75');
+      this.gMarks.appendChild(l);
+    }
+    this.canMove = !!st.canMove;
+    this.myColor = st.myColor || 0;
+    this.svg.classList.toggle('can-move', this.canMove);
+    if (!this.canMove || (this.pending >= 0 && this.cells[this.pending])) {
+      this.pending = -1;
+      this.ghost.style.display = 'none';
+    }
+  }
+}
+
+/* ---------------- 순위표 ---------------- */
+const RESULT_LABEL = { W: '승', L: '패', D: '무', B: '부', '-': '–' };
+
+function rankDelta(s, round) {
+  if (round <= 1) return '';
+  if (s.prevRank == null) return '<span class="delta new">NEW</span>';
+  const d = s.prevRank - s.rank;
+  if (d > 0) return `<span class="delta up">▲${d}</span>`;
+  if (d < 0) return `<span class="delta down">▼${-d}</span>`;
+  return '<span class="delta same">–</span>';
+}
+
+function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank; }
+
+function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false } = {}) {
+  if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
+  const rows = list.map((s) => {
+    const res = showResults
+      ? `<td class="results">${s.results.map((r) => `<span class="r r-${r.type === '-' ? 'x' : r.type}" title="${r.round}R ${esc(r.opp || '')} ${r.pts}점">${RESULT_LABEL[r.type]}</span>`).join('')}</td>`
+      : '';
+    return `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
+      <td class="rank">${medal(s.rank)} ${showDelta ? rankDelta(s, round) : ''}</td>
+      <td class="name">${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
+      <td class="score">${s.score}</td>
+      <td class="wdl">${s.wins}승 ${s.draws}무 ${s.losses}패${s.byes ? ` <small>부${s.byes}</small>` : ''}</td>
+      ${compact ? '' : `<td class="avgt">${s.avgWinTime != null ? fmtTime(s.avgWinTime) : '-'}</td>`}
+      ${res}
+    </tr>`;
+  }).join('');
+  return `<table class="standings ${compact ? 'compact' : ''}">
+    <thead><tr><th>순위</th><th>이름</th><th>점수</th><th>전적</th>${compact ? '' : '<th title="이긴 경기의 평균 시간">평균 승리시간</th>'}${showResults ? '<th>라운드별</th>' : ''}</tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function podium(list) {
+  const top = [1, 2, 3].map((r) => list.filter((s) => s.rank === r));
+  const block = (r, arr) => arr.length
+    ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((s) => esc(s.name)).join('<br>')}</div><div class="pod-score">${arr[0].score}점</div><div class="pod-step">${medal(r)}</div></div>`
+    : `<div class="pod pod${r} empty"><div class="pod-step">${medal(r)}</div></div>`;
+  return `<div class="podium">${block(2, top[1])}${block(1, top[0])}${block(3, top[2])}</div>`;
+}
+
+function stateLabel(state) {
+  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료' }[state] || state;
+}
+
+/* ================================================================
+   리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
+   ================================================================ */
+const DEFAULT_SETTINGS = {
+  rounds: 10, moveTime: 30, roundTime: 300,
+  winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
+};
+const LIMITS = {
+  rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
+  winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
+};
+function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
+  const out = { ...DEFAULT_SETTINGS, ...base };
+  for (const k of Object.keys(DEFAULT_SETTINGS)) {
+    if (input && input[k] !== undefined && input[k] !== '' && input[k] !== null) {
+      const n = Math.round(Number(input[k]));
+      if (Number.isFinite(n)) out[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], n));
+    }
+  }
+  out.rounds = Math.max(out.rounds, minRounds);
+  return out;
+}
+
+const pad3 = (n) => String(n).padStart(3, '0');
+
+const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+function checkWin(board, idx, color) {
+  const r = Math.floor(idx / SIZE), c = idx % SIZE;
+  for (const [dr, dc] of DIRS) {
+    const line = [idx];
+    for (const s of [1, -1]) {
+      let rr = r + dr * s, cc = c + dc * s;
+      while (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE && board[rr * SIZE + cc] === color) {
+        line.push(rr * SIZE + cc);
+        rr += dr * s; cc += dc * s;
+      }
+    }
+    if (line.length >= 5) return line.sort((a, b) => a - b);
+  }
+  return null;
+}
+
+/** 저장된 수(moves)를 순서대로 다시 두어 판 상태를 계산 */
+function replayMoves(movesObj) {
+  const keys = Object.keys(movesObj || {}).sort();
+  const board = new Array(CELLS).fill(0);
+  const list = [];
+  let badKey = null, winLine = null, winColor = 0;
+  for (let k = 0; k < keys.length; k++) {
+    const key = keys[k], mv = movesObj[key];
+    const i = mv && mv.i;
+    if (key !== pad3(k) || !Number.isInteger(i) || i < 0 || i >= CELLS || board[i] || winLine) { badKey = key; break; }
+    const color = k % 2 === 0 ? 1 : 2;
+    board[i] = color;
+    list.push({ key, i, t: mv.t || 0, color });
+    const line = checkWin(board, i, color);
+    if (line) { winLine = line; winColor = color; }
+  }
+  return { board, list, badKey, winLine, winColor };
+}
+
+function normalizeStats(s) {
+  s = s || {};
+  const arr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : v && typeof v === 'object' ? Object.values(v) : []);
+  return {
+    score: s.score || 0, wins: s.wins || 0, draws: s.draws || 0, losses: s.losses || 0, byes: s.byes || 0,
+    blackCount: s.blackCount || 0,
+    winTimes: arr(s.winTimes),
+    opponents: s.opponents && typeof s.opponents === 'object' ? { ...s.opponents } : {},
+    results: arr(s.results),
+  };
+}
+
+function avgOf(list) { return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null; }
+
+/** 순위: 총점 → 승수 → 평균 승리시간(짧을수록) */
+function computeStandings(players, stats, presence, prevRanks) {
+  const list = Object.entries(players || {}).map(([id, p]) => {
+    const s = normalizeStats(stats && stats[id]);
+    return {
+      id, name: p.name, connected: !!(presence && presence[id]),
+      score: s.score, wins: s.wins, draws: s.draws, losses: s.losses, byes: s.byes,
+      avgWinTime: avgOf(s.winTimes), results: s.results,
+    };
+  });
+  const key = (s) => `${s.score}|${s.wins}|${s.avgWinTime == null ? 1e9 : s.avgWinTime}`;
+  list.sort((a, b) => b.score - a.score || b.wins - a.wins ||
+    (a.avgWinTime ?? 1e9) - (b.avgWinTime ?? 1e9) || String(a.name).localeCompare(String(b.name), 'ko'));
+  let rank = 0;
+  list.forEach((s, i) => {
+    if (i === 0 || key(list[i - 1]) !== key(s)) rank = i + 1;
+    s.rank = rank;
+    s.prevRank = prevRanks && prevRanks[s.id] != null ? prevRanks[s.id] : null;
+  });
+  return list;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/** 랜덤 매칭 + 같은 상대 반복 최소화 + 부전승 공평 배분 + 흑 횟수 균형 */
+function makePairings(uids, statsMap) {
+  const st = (id) => statsMap[id];
+  const pool = shuffle([...uids]);
+  let bye = null;
+  if (pool.length % 2 === 1) {
+    const minBye = Math.min(...pool.map((id) => st(id).byes));
+    const cands = pool.filter((id) => st(id).byes === minBye);
+    bye = cands[Math.floor(Math.random() * cands.length)];
+    pool.splice(pool.indexOf(bye), 1);
+  }
+  const cost = (arr) => {
+    let c = 0;
+    for (let i = 0; i < arr.length; i += 2) { const n = st(arr[i]).opponents[arr[i + 1]] || 0; c += n * n; }
+    return c;
+  };
+  let best = [...pool], bestCost = cost(best);
+  for (let t = 0; t < 200 && bestCost > 0; t++) {
+    const arr = shuffle([...pool]); const c = cost(arr);
+    if (c < bestCost) { best = arr; bestCost = c; }
+  }
+  for (let t = 0; t < 2000 && bestCost > 0 && best.length >= 4; t++) {
+    const i = Math.floor(Math.random() * best.length), j = Math.floor(Math.random() * best.length);
+    if (Math.floor(i / 2) === Math.floor(j / 2)) continue;
+    [best[i], best[j]] = [best[j], best[i]];
+    const c = cost(best);
+    if (c <= bestCost) bestCost = c; else [best[i], best[j]] = [best[j], best[i]];
+  }
+  const pairs = [];
+  for (let i = 0; i < best.length; i += 2) {
+    let a = best[i], b = best[i + 1];
+    if (st(a).blackCount > st(b).blackCount || (st(a).blackCount === st(b).blackCount && Math.random() < 0.5)) [a, b] = [b, a];
+    pairs.push([a, b]);
+  }
+  return { pairs, bye };
+}
+
+/** DB의 경기 정보 + 수 목록 → 화면 표시용 경기 상태 */
+function buildMatchView(id, m, movesObj, players, presence, settings) {
+  const rp = replayMoves(movesObj);
+  const last = rp.list[rp.list.length - 1];
+  const mt = settings ? settings.moveTime : 0;
+  const playing = m.status === 'playing' && !rp.winLine;
+  const nm = (uid, fallback) => (players && players[uid] ? players[uid].name : fallback);
+  return {
+    id, no: m.no, round: m.round,
+    black: { id: m.black, name: nm(m.black, m.blackName), connected: !!(presence && presence[m.black]) },
+    white: { id: m.white, name: nm(m.white, m.whiteName), connected: !!(presence && presence[m.white]) },
+    board: rp.board.join(''),
+    turn: rp.list.length % 2 === 0 ? 1 : 2,
+    moveCount: rp.list.length,
+    lastMove: last ? last.i : null,
+    lastMoveAt: last ? last.t : m.startedAt,
+    status: m.status,
+    pendingWin: m.status === 'playing' && !!rp.winLine,
+    winner: m.winner || null,
+    reason: m.reason || '',
+    winLine: m.winLine || rp.winLine,
+    duration: m.duration ?? null,
+    points: m.points || null,
+    bonus: m.bonus || 0,
+    turnDeadline: playing && mt > 0 ? (last ? last.t : m.startedAt) + mt * 1000 : null,
+    replay: rp,
+  };
+}
