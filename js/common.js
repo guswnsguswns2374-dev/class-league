@@ -1,4 +1,11 @@
 /* 학생/선생님 화면 공용 코드 */
+
+/* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
+const APP_NAME = '별별리그';
+const APP_ICON = '⭐';
+document.querySelectorAll('.brand-name').forEach((el) => { el.textContent = APP_NAME; });
+document.querySelectorAll('.brand-icon').forEach((el) => { el.textContent = APP_ICON; });
+document.title = APP_NAME + (document.body.classList.contains('host') ? ' (선생님)' : '');
 const SIZE = 15;
 const CELLS = SIZE * SIZE;
 const $ = (id) => document.getElementById(id);

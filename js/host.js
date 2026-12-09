@@ -111,6 +111,7 @@ async function init() {
     $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
     return;
   }
+  ensureHall().catch(() => {});
   $('setupForm').innerHTML = formHtml('s', null);
   bindForm('s', $('setupForm'));
   const saved = localStorage.getItem('omok.hostRoom');
@@ -154,7 +155,8 @@ $('btnCreate').onclick = async () => {
           try { await F.remove(F.r(`rooms/${c}`)); } catch (e) { continue; }
         } else continue;
       }
-      const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true };
+      const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true, leagueId: hallRandom(10) };
+      if (hallOwner && hallId) newMeta.hallId = hallId;
       const res = await F.runTransaction(metaRef, (cur) => (cur === null ? newMeta : undefined));
       if (res.committed && res.snapshot.val().hostUid === uid) {
         const list = JSON.parse(localStorage.getItem('omok.myRooms') || '[]');
@@ -244,6 +246,7 @@ function onData() {
   render();
   renderRejoinBar();
   renderManage();
+  if (active) { linkRoomToHall(); maybeSaveHall(); }
   if (active) process();
 }
 
@@ -888,6 +891,158 @@ function renderManage() {
   });
 }
 
+/* ---------- 🏛 명예의 전당 ---------- */
+let hallId = localStorage.getItem('league.hall') || null;
+let hallOwner = false;
+let lastHallSig = '';
+let hallLinkTried = '';
+
+/** 이 컴퓨터의 명예의 전당 준비 (없으면 새로 만들기) */
+async function ensureHall() {
+  if (hallId) {
+    try {
+      hallOwner = (await F.get(F.r(`halls/${hallId}/owners/${uid}`))).val() === true;
+    } catch (e) { hallOwner = false; }
+    return;
+  }
+  await createHall();
+}
+async function createHall() {
+  for (let t = 0; t < 8; t++) {
+    const id = hallRandom(6), key = hallRandom(8);
+    try {
+      await F.set(F.r(`halls/${id}`), { info: { name: '우리 반', createdAt: F.serverTimestamp() }, owners: { [uid]: true } });
+    } catch (e) { continue; }   // 이미 있는 번호면 다시
+    await F.set(F.r(`hallKeys/${id}`), key);
+    hallId = id; hallOwner = true;
+    localStorage.setItem('league.hall', id);
+    return id;
+  }
+  throw new Error('명예의 전당을 만들지 못했어요.');
+}
+
+/** 예전에 만든 방(명예의 전당이 없던 방)도 연결 */
+function linkRoomToHall() {
+  if (!hallOwner || !hallId || !R.meta || R.meta.hallId || hallLinkTried === code) return;
+  hallLinkTried = code;
+  F.update(F.r(`rooms/${code}/meta`), { hallId, leagueId: R.meta.leagueId || `${code}-${R.meta.createdAt}` }).catch(() => {});
+}
+
+/** 라운드가 끝날 때마다 이번 리그 점수를 명예의 전당에 저장 (같은 리그는 덮어써서 두 번 더해지지 않아요) */
+function maybeSaveHall() {
+  const meta = R.meta;
+  if (!hallOwner || !meta.hallId || meta.hallId !== hallId) return;
+  if (!['roundEnd', 'finished'].includes(meta.state) || !(meta.round >= 1)) return;
+  const lid = meta.leagueId || `${code}-${meta.createdAt}`;
+  const rec = hallLeagueRecord(meta, room.standings, room.settings.game, code);
+  if (!rec.list.length) return;
+  const sig = lid + JSON.stringify(rec);
+  if (sig === lastHallSig) return;
+  lastHallSig = sig;
+  F.set(F.r(`halls/${hallId}/leagues/${lid}`), { ...rec, at: F.serverTimestamp() }).catch(() => { lastHallSig = ''; });
+}
+
+let hallUnsub = null, hallData = null, hallGame = 'all', hallKey = '';
+async function openHall() {
+  $('hallModal').classList.remove('hidden');
+  hallData = null; hallKey = '';
+  if (!hallId) { try { await createHall(); } catch (e) { toast(F.friendlyError(e)); } }
+  renderHallModal();
+  if (hallUnsub) hallUnsub();
+  if (!hallId) return;
+  hallUnsub = F.onValue(F.r(`halls/${hallId}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; renderHallModal(); });
+  if (hallOwner) F.get(F.r(`hallKeys/${hallId}`)).then((sn) => { hallKey = sn.val() || ''; renderHallModal(); }).catch(() => {});
+}
+function closeHall() {
+  $('hallModal').classList.add('hidden');
+  if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+}
+$('btnCloseHall').onclick = closeHall;
+$('hallModal').onclick = (e) => { if (e.target.id === 'hallModal') closeHall(); };
+$('btnHallSetup').onclick = openHall;
+
+function renderHallModal() {
+  if ($('hallModal').classList.contains('hidden')) return;
+  renderHall($('hallBody'), hallData, {
+    game: hallGame, teacher: hallOwner,
+    onTab: (g) => { hallGame = g; renderHallModal(); },
+    onRename: renameInHall,
+  });
+  const adm = $('hallAdmin');
+  if (!hallData) { adm.innerHTML = ''; return; }
+  const leagues = Object.entries(hallData.leagues || {}).filter(([, L]) => L).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const fmtDate = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const connectCode = hallKey ? `${hallId}-${hallKey}` : '';
+  adm.innerHTML = `<details class="hall-admin" ${hallOwner ? '' : 'open'}>
+      <summary>⚙️ 선생님 관리</summary>
+      ${hallOwner ? `
+      <div class="ha-row"><label>반 이름 <input id="hallName" maxlength="20" value="${esc((hallData.info && hallData.info.name) || '우리 반')}"></label>
+        <button id="btnHallName" class="btn small">저장</button></div>
+      <h4>저장된 리그 기록 (${leagues.length})</h4>
+      <p class="muted small">라운드가 끝날 때마다 자동으로 저장돼요. 연습으로 한 리그는 [삭제]하면 누적 점수에서 빠져요.</p>
+      <div class="ha-leagues">${leagues.length ? leagues.map(([lid, L]) => `<div class="ha-league">
+          <span>${fmtDate(L.at)}</span><span>${GAME_ICON[L.game] || ''} ${esc(GAMES[L.game] || L.game)}</span>
+          <span class="muted small">코드 ${esc(L.code || '')} · ${L.rounds || 0}라운드 · ${(L.list || []).length}명${L.champ ? ` · 👑 ${esc(L.champ)}` : ''}</span>
+          <button class="btn ghost small danger" data-del="${esc(lid)}">삭제</button></div>`).join('') : '<p class="muted small">아직 없어요.</p>'}</div>
+      <h4>🔗 다른 컴퓨터에서도 쓰기</h4>
+      <p class="muted small">교무실·다른 교실 컴퓨터에서 선생님 화면을 열고, 이 창의 아래 칸에 이 <b>연결 코드</b>를 넣으면 같은 명예의 전당에 기록이 쌓여요. (학생에게는 알려 주지 마세요)</p>
+      <div class="ha-row"><code class="ha-code">${connectCode ? esc(connectCode) : '불러오는 중...'}</code>
+        ${connectCode ? '<button id="btnCopyHall" class="btn small">복사</button>' : ''}</div>` : `
+      <p class="notice">이 컴퓨터는 이 명예의 전당에 기록할 수 없어요. 다른 컴퓨터에서 받은 <b>연결 코드</b>를 아래에 넣어 주세요.</p>`}
+      <h4>다른 컴퓨터의 명예의 전당 연결하기</h4>
+      <div class="ha-row"><input id="hallConnect" placeholder="예) ABC234-5678WXYZ" autocomplete="off">
+        <button id="btnHallConnect" class="btn small primary">연결</button></div>
+    </details>`;
+  const q = (id) => adm.querySelector('#' + id);
+  if (q('btnHallName')) q('btnHallName').onclick = async () => {
+    const v = q('hallName').value.trim().slice(0, 20) || '우리 반';
+    try { await F.set(F.r(`halls/${hallId}/info/name`), v); toast('반 이름을 저장했어요.'); } catch (e) { toast(F.friendlyError(e)); }
+  };
+  adm.querySelectorAll('[data-del]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm('이 리그 기록을 명예의 전당에서 지울까요? (누적 점수에서 빠져요)')) return;
+      try { await F.remove(F.r(`halls/${hallId}/leagues/${b.dataset.del}`)); } catch (e) { toast(F.friendlyError(e)); }
+      if (R && R.meta && (R.meta.leagueId || `${code}-${R.meta.createdAt}`) === b.dataset.del) lastHallSig = 'deleted';
+    };
+  });
+  if (q('btnCopyHall')) q('btnCopyHall').onclick = () => {
+    navigator.clipboard.writeText(connectCode).then(() => toast('연결 코드를 복사했어요.'), () => toast(connectCode, 6000));
+  };
+  q('btnHallConnect').onclick = () => connectHall(q('hallConnect').value);
+}
+
+async function connectHall(raw) {
+  const m = String(raw || '').toUpperCase().replace(/\s/g, '').match(/^([A-Z0-9]{6})-([A-Z0-9]{8})$/);
+  if (!m) return toast('연결 코드 모양이 달라요. 예) ABC234-5678WXYZ');
+  const [, id, key] = m;
+  if (id === hallId && hallOwner) return toast('이미 연결된 명예의 전당이에요.');
+  try {
+    await F.set(F.r(`hallJoin/${id}/${uid}`), key);
+    await F.set(F.r(`halls/${id}/owners/${uid}`), true);
+  } catch (e) { return toast('연결 코드가 맞지 않아요. 다시 확인해 주세요.', 4000); }
+  hallId = id; hallOwner = true; lastHallSig = '';
+  localStorage.setItem('league.hall', id);
+  // 지금 진행 중인 방도 새 명예의 전당으로
+  if (code && R && R.meta && active) F.update(F.r(`rooms/${code}/meta`), { hallId: id }).catch(() => {});
+  toast('명예의 전당을 연결했어요 🏛');
+  openHall();
+}
+
+/** 이름 바꾸기 / 합치기 (예: '민준' 과 '김민준' 을 한 사람으로) */
+async function renameInHall(oldName) {
+  const nn = (prompt(`"${oldName}" 의 이름을 무엇으로 바꿀까요?\n이미 있는 이름을 쓰면 두 기록이 합쳐져요.`, oldName) || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+  if (!nn || nn === oldName) return;
+  const up = {};
+  for (const [lid, L] of Object.entries(hallData.leagues || {})) {
+    if (!L) continue;
+    const list = Array.isArray(L.list) ? L.list : Object.values(L.list || {});
+    if (list.some((p) => p && p.n === oldName)) up[`halls/${hallId}/leagues/${lid}/list`] = list.map((p) => (p && p.n === oldName ? { ...p, n: nn } : p));
+    if (L.champ === oldName) up[`halls/${hallId}/leagues/${lid}/champ`] = nn;
+  }
+  if (!Object.keys(up).length) return;
+  try { await F.update(F.r('/'), up); toast(`"${oldName}" → "${nn}" 으로 바꿨어요.`); } catch (e) { toast(F.friendlyError(e)); }
+}
+
 /* ---------- 그리기 ---------- */
 function show(id) {
   for (const v of ['vLoading', 'vSetup', 'vLobby', 'vPlay', 'vStand']) $(v).classList.toggle('hidden', v !== id);
@@ -910,9 +1065,11 @@ function render() {
   setGameTag(room.settings.game);
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>
+    <button id="btnHallTop" class="btn ghost small">🏛 명예의 전당</button>
     <button id="btnManage" class="btn ghost small">👥 학생 관리</button>
     <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
   $('btnManage').onclick = openManage;
+  $('btnHallTop').onclick = openHall;
   $('btnNewRoom').onclick = () => {
     if (!confirm('지금 방에서 나가 새 방을 만들까요?\n(지금 리그 기록은 12시간 뒤 자동 삭제돼요. 필요하면 먼저 CSV로 저장하세요.)')) return;
     leaveHost();
@@ -1074,6 +1231,7 @@ function renderStand() {
           stats: null, ...clearedGameData(),
           'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null,
           'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null,
+          'meta/leagueId': hallRandom(10),
         });
       } catch (e) { toast(F.friendlyError(e)); }
     };
@@ -1148,7 +1306,7 @@ setInterval(() => {
 }, 1000);
 $('btnCloseWatch').onclick = closeWatch;
 $('watchModal').onclick = (e) => { if (e.target.id === 'watchModal') closeWatch(); };
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeWatch(); closeManage(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeWatch(); closeManage(); closeHall(); } });
 
 function renderWatch() {
   const m = matchCache[watchId];

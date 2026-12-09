@@ -36,7 +36,7 @@ async function init() {
     return;
   }
   const params = new URLSearchParams(location.search);
-  if (params.get('code')) $('inCode').value = params.get('code');
+  if (params.get('code')) { $('inCode').value = params.get('code'); checkJoinHall(); }
   const saved = store.getItem('omok.room');
   if (saved) {
     try {
@@ -79,6 +79,48 @@ $('btnJoin').onclick = async () => {
   }
 };
 $('inName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
+
+/* ---------- 🏛 명예의 전당 ---------- */
+let hallUnsub = null, hallData = null, hallGame = 'all', hallOpenId = null, joinHallId = null;
+/* 입장 전: 참가 코드 4자리를 쓰면 그 반의 명예의 전당 버튼이 나와요 */
+let codeCheckSeq = 0;
+async function checkJoinHall() {
+  const c = $('inCode').value.trim();
+  const seq = ++codeCheckSeq;
+  joinHallId = null;
+  $('btnHallJoin').classList.add('hidden');
+  if (!/^\d{4}$/.test(c) || !uid) return;
+  try {
+    const hid = (await F.get(F.r(`rooms/${c}/meta/hallId`))).val();
+    if (seq !== codeCheckSeq || !hid) return;
+    joinHallId = hid;
+    $('btnHallJoin').classList.remove('hidden');
+  } catch (e) { /* 무시 */ }
+}
+$('inCode').addEventListener('input', checkJoinHall);
+$('btnHallJoin').onclick = () => { if (joinHallId) openHall(joinHallId, 'all'); };
+$('btnHallLobby').onclick = () => { if (R && R.meta && R.meta.hallId) openHall(R.meta.hallId, room ? room.settings.game : 'all'); };
+
+function openHall(hid, game) {
+  hallOpenId = hid; hallGame = game || 'all'; hallData = null;
+  $('hallModal').classList.remove('hidden');
+  renderHallModal();
+  if (hallUnsub) hallUnsub();
+  hallUnsub = F.onValue(F.r(`halls/${hid}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; renderHallModal(); },
+    () => { $('hallBody').innerHTML = '<p class="muted center">명예의 전당을 불러오지 못했어요.</p>'; });
+}
+function closeHall() {
+  $('hallModal').classList.add('hidden');
+  if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+}
+function renderHallModal() {
+  if ($('hallModal').classList.contains('hidden')) return;
+  const meName = me ? me.name : ($('inName').value.trim() || null);
+  renderHall($('hallBody'), hallData, { game: hallGame, meName, onTab: (g) => { hallGame = g; renderHallModal(); } });
+}
+$('btnCloseHall').onclick = closeHall;
+$('hallModal').onclick = (e) => { if (e.target.id === 'hallModal') closeHall(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHall(); });
 $('inCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inName').focus(); });
 
 function enterRoom(code, name) {
@@ -126,6 +168,7 @@ function leaveRoom(message) {
     F.remove(presRef).catch(() => {});
   }
   store.removeItem('omok.room');
+  closeHall();
   me = null; R = null; room = null; spectatingId = null; lastRoundKey = '';
   render();
   $('joinErr').textContent = message || '';
@@ -383,7 +426,10 @@ function render() {
   const st = myStanding();
   $('topInfo').innerHTML = `<span class="who">${esc(me.name)}</span>`
     + (room.round ? `<span class="pill">${room.state === 'final' ? '🏆 결승전' : `${room.round}/${room.settings.rounds} 라운드`}</span>` : '')
-    + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${st.score}점</span>` : '');
+    + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${st.score}점</span>` : '')
+    + (R.meta.hallId ? '<button id="btnHallTop" class="btn ghost small" title="명예의 전당">🏛</button>' : '');
+  if ($('btnHallTop')) $('btnHallTop').onclick = () => openHall(R.meta.hallId, room.settings.game);
+  $('btnHallLobby').classList.toggle('hidden', !R.meta.hallId);
   $('hostNotice').classList.toggle('hidden', !(isLive(room.state) && !room.hostOnline));
   const rejoining = R.players[uid] && R.players[uid].rejoinOf;
   $('rejoinNotice').classList.toggle('hidden', !rejoining);

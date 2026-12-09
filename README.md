@@ -1,10 +1,11 @@
-# 학급리그전 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 틀린그림찾기 리그 (Firebase 버전)
+# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 틀린그림찾기 리그 (Firebase 버전)
 
-서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 리그전입니다.
+서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 게임 리그입니다.
 설치 방법은 **[설치안내.md](설치안내.md)** 를 보세요.
 
 - 학생: `index.html` / 선생님: `host.html`
 - 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **명화 틀린그림찾기** (방을 만들 때 선택)
+- **🏛 명예의 전당**: 라운드가 끝날 때마다 리그 점수를 반(선생님 컴퓨터)별로 누적, 종목별 순위
 - 리그가 끝나면 1위 vs 2위 **결승전** (리그 점수와 별도로 최종 우승자만 결정, 무승부면 리그 상위 순위 우승)
 - 선생님 화면이 심판 역할(매칭, 승패 판정, 시간 초과, 점수)을 합니다.
 - 보안 규칙(`database.rules.json`): 학생은 자기 이름, 접속 상태, 자기 경기의 수·카드·정답·찾은 곳, 기권, 자기 타자 점수만 쓸 수 있어요.
@@ -22,6 +23,7 @@ js/common.js              오목판, 순위표, 매칭, 점수 계산 로직
 js/typing.js              타자 대결 게임(단어 목록, 떨어지는 단어 엔진, 점수판)
 js/memory.js              짝맞추기 (카드판, 기록 다시 따라가기)
 js/quiz.js                초성퀴즈 (낱말 목록 QUIZ_BANK, 문제 시간표)
+js/hall.js                명예의 전당 (누적 순위 계산·화면)
 js/spot.js                틀린그림찾기 (명화 목록 SPOT_ARTS, 달라진 곳 만들기, 대신 그림)
 js/student.js, js/host.js
 database.rules.json       Realtime Database 보안 규칙
@@ -43,6 +45,9 @@ rooms/{코드}/quiz/{id}/{00..}    초성퀴즈 먼저 맞힌 기록 {by, t, w} 
 rooms/{코드}/spot/{id}/{uid}     틀린그림찾기 찾은 개수·번호·헛손질 {n, f, x, t}
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
+halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산)
+hallKeys/{hid}             다른 컴퓨터 연결용 비밀 키 (방장만 읽기)
+hallJoin/{hid}/{uid}       연결 코드 입력 (쓰기만 가능, 키와 같으면 owners에 추가 가능)
 ```
 
 ## 개발용
