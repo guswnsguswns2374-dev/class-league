@@ -293,6 +293,7 @@ function renderGame() {
     } else {
       const pts = full.points ? full.points[me.playerId] || 0 : 0;
       if (full.winner === me.playerId) {
+        celebrateOnce('win-' + full.id);
         bannerHtml = `🎉 <b>승리!</b> ${esc(full.reason)} · +${pts}점${full.bonus ? ` (빠른 승리 보너스 ${full.bonus}점 포함)` : ''}`;
         bannerCls += ' win';
       } else if (full.winner) {
@@ -360,6 +361,7 @@ function renderStand() {
     ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
     : '';
   if (finished) {
+    celebrateOnce('final-' + room.code + '-' + room.round, 120);
     $('standHead').innerHTML = `<h1>🏁 리그 종료!</h1>
       ${podium(room.standings)}
       ${st ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패</p>` : ''}`;

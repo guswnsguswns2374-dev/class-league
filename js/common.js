@@ -416,3 +416,22 @@ function buildMatchView(id, m, movesObj, players, presence, settings) {
     replay: rp,
   };
 }
+
+/* 축하 색종이 🎉 */
+function confetti(count = 70) {
+  const colors = ['#ff8fb1', '#8b7bf7', '#5fd4b4', '#ffd86b', '#7ec8ff', '#ffb48f'];
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.8 + Math.random() * 1.6 + 's';
+    c.style.animationDelay = Math.random() * 0.5 + 's';
+    c.style.transform = `rotate(${Math.random() * 360}deg)`;
+    if (Math.random() < 0.3) c.style.borderRadius = '50%';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4200);
+  }
+}
+const celebrated = new Set();
+function celebrateOnce(key, count) { if (celebrated.has(key)) return; celebrated.add(key); confetti(count); }

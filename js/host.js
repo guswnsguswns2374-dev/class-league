@@ -474,7 +474,7 @@ function buildGrid() {
   if (room.byeId) {
     const card = document.createElement('div');
     card.className = 'match-card bye-card';
-    card.innerHTML = `<div class="bye-inner">☕<div><b>${esc(room.byeName)}</b></div><div class="muted">부전승 (+${room.settings.byePts}점)<br>다른 경기 관전 중</div></div>`;
+    card.innerHTML = `<div class="bye-inner"><div class="bye-emoji">☕</div><div><b>${esc(room.byeName)}</b></div><div class="muted">부전승 (+${room.settings.byePts}점)<br>다른 경기 관전 중</div></div>`;
     grid.appendChild(card);
   }
   gridKey = `${room.code}|${room.round}|${room.matches.map((m) => m.id).join(',')}`;
@@ -516,6 +516,7 @@ function renderStand() {
   gridKey = '';
   const finished = room.state === 'finished';
   if (finished) {
+    celebrateOnce('final-' + room.code + '-' + room.round, 120);
     $('standHead').innerHTML = `<h1>🏁 리그 종료! (${room.round}라운드)</h1>${podium(room.standings)}
       <div class="btn-row">
         <button id="btnCsv" class="btn">📥 결과 CSV 저장</button>
