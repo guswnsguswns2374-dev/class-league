@@ -384,44 +384,49 @@ const TEAM_COLORS = ['#2f6fdb', '#e0533d', '#1f9d6b', '#9b51e0', '#e08a00', '#0f
 function teamTag(name, idx) {
   return `<span class="team-tag" style="--tc:${TEAM_COLORS[idx % TEAM_COLORS.length]}">${esc(name)}</span>`;
 }
-/** 반별 합산 점수: [{ name, idx, total, count, avg, wins, rank, members }] (총점 높은 순) */
+/** 반 대항 순위: 경기당 평균 점수(반 총점 ÷ 그 반이 치른 경기 수) 높은 순.
+ *  반 인원이 달라도 공평하도록 쉼(0점)은 경기 수에 넣지 않아요.
+ *  [{ name, idx, total, games, perGame, count, avg, wins, rank, members }] */
 function computeTeamStandings(players, stats, settings) {
-  const list = settings.teams.map((name, idx) => ({ name, idx, total: 0, count: 0, wins: 0, members: [] }));
+  const list = settings.teams.map((name, idx) => ({ name, idx, total: 0, games: 0, count: 0, wins: 0, members: [] }));
   for (const [id, p] of Object.entries(players || {})) {
     const t = list.find((x) => x.name === teamOfPlayer(p, settings));
     if (!t) continue;
     const s = normalizeStats(stats && stats[id]);
     t.total += s.score; t.wins += s.wins; t.count += 1;
+    t.games += s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
     t.members.push({ id, name: p.name, score: s.score });
   }
   for (const t of list) {
     t.avg = t.count ? Math.round(t.total / t.count) : 0;
+    t.perGame = t.games ? Math.round(t.total / t.games * 10) / 10 : 0;
     t.members.sort((a, b) => b.score - a.score);
   }
-  list.sort((a, b) => b.total - a.total || a.idx - b.idx);
-  list.forEach((t, i) => { t.rank = i > 0 && list[i - 1].total === t.total ? list[i - 1].rank : i + 1; });
+  list.sort((a, b) => b.perGame - a.perGame || b.total - a.total || a.idx - b.idx);
+  const same = (a, b) => a.perGame === b.perGame && a.total === b.total;
+  list.forEach((t, i) => { t.rank = i > 0 && same(list[i - 1], t) ? list[i - 1].rank : i + 1; });
   return list;
 }
 /** 1등 반 이름 (공동 1위면 null) */
 function teamWinner(teams) {
-  if (!teams || !teams.length || teams[0].total <= 0) return null;
-  return teams.length < 2 || teams[1].total < teams[0].total ? teams[0].name : null;
+  if (!teams || !teams.length || teams[0].perGame <= 0) return null;
+  return teams.length < 2 || teams[1].rank > 1 ? teams[0].name : null;
 }
 /** 반 대항 점수판 (막대) */
 function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, finished = false } = {}) {
   if (!teams || !teams.length) return '';
-  const max = Math.max(1, ...teams.map((t) => t.total));
+  const max = Math.max(1, ...teams.map((t) => t.perGame));
   const lead = teamWinner(teams);
   const rows = teams.map((t) => `<div class="tb-row ${t.name === myTeam ? 'mine' : ''} ${t.name === lead ? 'lead' : ''}" style="--tc:${TEAM_COLORS[t.idx % TEAM_COLORS.length]}">
       <span class="tb-rank">${t.rank}</span>
       <span class="tb-name">${esc(t.name)}${t.name === myTeam ? ' <small>우리 반</small>' : ''}</span>
-      <span class="tb-bar"><i style="width:${Math.round(t.total / max * 100)}%"></i></span>
-      <span class="tb-total">${t.total}<small>점</small></span>
-      <span class="tb-sub">${t.count}명 · 평균 ${t.avg}</span>
+      <span class="tb-bar"><i style="width:${Math.round(t.perGame / max * 100)}%"></i></span>
+      <span class="tb-total"><small>경기당</small> ${t.perGame}<small>점</small></span>
+      <span class="tb-sub">합산 ${t.total}점 · ${t.games}경기 · ${t.count}명</span>
     </div>`).join('');
   const head = finished && lead ? `<div class="tb-win">🏆 <b>${esc(lead)}</b> 우승!</div>`
     : finished ? '<div class="tb-win">🤝 공동 1위!</div>' : '';
-  return `<div class="team-board-in"><div class="tb-title">${title}</div>${head}${rows}</div>`;
+  return `<div class="team-board-in"><div class="tb-title">${title} <small>· 경기당 평균 점수로 순위를 정해요</small></div>${head}${rows}</div>`;
 }
 
 /** 한글 입력(조합 중) Enter가 브라우저마다 달라서 keydown + keyup 둘 다 확인 */

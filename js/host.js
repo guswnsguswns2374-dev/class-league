@@ -54,7 +54,7 @@ function formHtml(prefix, settings) {
   const teams = parseTeams(settings.teams || DEFAULT_SETTINGS.teams);
   const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
-        <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 합산 점수로 승부를 가려요</small></span></label>
+        <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 경기당 평균 점수로 승부를 가려요</small></span></label>
       <label class="ts-names">반 이름 <span class="inp"><input id="${prefix}_teams" value="${esc(teams.join(', '))}" placeholder="예) 1반, 2반" maxlength="80"></span>
         <small>쉼표로 나눠 2~${MAX_TEAMS}개 · 학생은 들어와서 자기 반을 골라요</small></label>
     </div>`;
@@ -1484,7 +1484,7 @@ function renderStand() {
     const canSemis = !fin && S.length >= 4;
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
-    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">반 대항 ${room.round}라운드 결과 · 반별 합산 점수</p>` : '';
+    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">반 대항 ${room.round}라운드 결과 · 경기당 평균 점수</p>` : '';
     $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
@@ -1672,8 +1672,8 @@ function downloadCsv() {
   }
   if (tmode) {
     lines.push([]);
-    lines.push(['반 순위', '반', '합산 점수', '인원', '평균']);
-    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.total, t.count, t.avg]);
+    lines.push(['반 순위', '반', '경기당 평균 점수', '합산 점수', '경기 수', '인원']);
+    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.perGame, t.total, t.games, t.count]);
   }
   if (room.final) {
     lines.push([]);
