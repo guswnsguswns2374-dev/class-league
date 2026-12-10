@@ -334,13 +334,14 @@ const DEFAULT_SETTINGS = {
   memoryPairs: 10, quizCount: 10, quizTime: 20, spotCount: 5, spotTime: 120,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'],
+  autoNext: 0, autoDelay: 15,
 };
 const LIMITS = {
   rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
   typingTime: [30, 300], typingLevel: [1, 3],
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60], spotCount: [3, 8], spotTime: [30, 300],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
-  teamMode: [0, 1],
+  teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120],
 };
 const MAX_TEAMS = 6;
 /** 반 이름 목록 정리: "1반, 2반" 또는 배열 → 겹치지 않는 2~6개 */

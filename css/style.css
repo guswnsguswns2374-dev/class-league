@@ -1020,3 +1020,14 @@ select.need { border-color: var(--pink); }
 .ts-names input { padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
 .ts-names input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .team-win-h { font-size: 2.1rem; margin: 4px 0 4px; }
+
+/* 다음 라운드 자동 넘김 */
+.auto-btn { white-space: nowrap; }
+.btn.auto-btn { background: #fff; color: var(--ink-2); border: 1px solid var(--line-2); }
+.btn.auto-btn.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.auto-count {
+  display: inline-block; margin: 6px 0 12px; padding: 10px 18px; border-radius: 12px;
+  background: var(--primary-t); color: var(--primary); font-weight: 600; font-size: 1.05rem;
+}
+.auto-count b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.auto-count b[data-deadline].urgent { color: var(--pink-d); background: none; padding: 0; animation: none; }

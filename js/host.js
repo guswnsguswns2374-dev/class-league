@@ -29,6 +29,8 @@ const FIELDS = [
   { k: 'quizTime', games: 'chosung', label: '한 문제 시간', unit: '초 (10~60)' },
   { k: 'spotCount', games: 'spot', label: '달라진 곳 개수', options: [[3, '3곳 (쉬움)'], [4, '4곳'], [5, '5곳'], [6, '6곳'], [7, '7곳'], [8, '8곳 (어려움)']] },
   { k: 'spotTime', games: 'spot', label: '한 판 시간', unit: '초 (30~300)' },
+  { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
+  { k: 'autoDelay', label: '자동 시작까지 쉬는 시간', options: [[5, '5초'], [10, '10초'], [15, '15초'], [20, '20초'], [30, '30초'], [60, '1분']] },
   { k: 'winPts', label: '승리 점수', unit: '점' },
   { k: 'speedBonus', label: '승리 보너스(최대)', unit: '점' },
   { k: 'drawPts', label: '무승부 점수', unit: '점' },
@@ -313,6 +315,7 @@ function buildRoom() {
     standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
     teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
     restIds: meta.restIds ? Object.keys(meta.restIds) : [],
+    autoNextAt: meta.state === 'roundEnd' ? meta.autoNextAt || null : null,
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
@@ -465,7 +468,16 @@ function processSpot(id, m, timeUp = false) {
 }
 
 /* 시간 검사 (0.5초마다) */
+let autoStarting = false;
 function tick() {
+  if (active && R && R.meta && R.meta.state === 'roundEnd' && R.meta.autoNextAt && serverNow() >= R.meta.autoNextAt && !autoStarting) {
+    autoStarting = true;
+    F.update(F.r(`rooms/${code}/meta`), { autoNextAt: null })
+      .then(() => startRound())
+      .catch((e) => toast(F.friendlyError(e)))
+      .finally(() => { autoStarting = false; });
+    return;
+  }
   if (!active || !R || !R.meta || !isLive(R.meta.state)) return;
   process();
   const now = serverNow();
@@ -602,6 +614,8 @@ function endMatch(id, winnerId, reason, opts = {}) {
   if (allDone && !opts.skipRoundCheck) {
     up['meta/state'] = R.meta.round >= s.rounds ? 'finished' : 'roundEnd';
     up['meta/roundEndsAt'] = null;
+    // 다음 라운드 자동 시작 (마지막 라운드·결승·4강은 제외)
+    if (s.autoNext && !m.stage && !m.isFinal && R.meta.round < s.rounds) up['meta/autoNextAt'] = Math.round(serverNow()) + s.autoDelay * 1000;
   }
   return F.update(F.r(`rooms/${code}`), up).catch(fail);
 }
@@ -671,6 +685,7 @@ async function startRound() {
     'meta/roundEndsAt': roundEndsAtFor(s, now),
     'meta/byeId': bye || null, 'meta/prevRanks': prevRanks, 'meta/final': null, 'meta/bracket': null,
     'meta/restIds': rests.length ? Object.fromEntries(rests.map((id) => [id, true])) : null,
+    'meta/autoNextAt': null,
   };
   // 반 대항: 짝이 없는 학생은 이번 라운드 쉼 (0점, 반 점수 공평하게)
   for (const id of rests) {
@@ -799,6 +814,23 @@ async function saveSettings(input) {
   try { await F.update(F.r(`rooms/${code}`), up); } catch (e) { toast(F.friendlyError(e)); }
 }
 
+/** 자동 넘김 켜기/끄기 (경기 중이든 라운드 결과 화면이든 바로) */
+async function toggleAuto() {
+  if (!requireActive()) return;
+  const on = !room.settings.autoNext;
+  const up = { 'meta/settings/autoNext': on ? 1 : 0, 'meta/autoNextAt': null };
+  // 이미 라운드가 끝난 화면에서 켜면 지금부터 카운트다운
+  if (on && room.state === 'roundEnd') up['meta/autoNextAt'] = Math.round(serverNow()) + room.settings.autoDelay * 1000;
+  try {
+    await F.update(F.r(`rooms/${code}`), up);
+    toast(on ? `자동 넘김 켜짐: 라운드가 끝나면 ${room.settings.autoDelay}초 뒤 다음 라운드가 시작돼요` : '자동 넘김 꺼짐: 선생님이 직접 다음 라운드를 시작해요');
+  } catch (e) { toast(F.friendlyError(e)); }
+}
+function autoBtnHtml(id) {
+  const on = !!room.settings.autoNext;
+  return `<button id="${id}" class="btn small auto-btn ${on ? 'on' : ''}" title="라운드가 끝나면 다음 라운드를 자동으로 시작">⏭ 자동 넘김 ${on ? `켜짐 · ${room.settings.autoDelay}초` : '꺼짐'}</button>`;
+}
+
 async function startNext() {
   if (!requireActive()) return;
   if (room.state === 'lobby') await saveSettings(readForm('l'));
@@ -814,7 +846,7 @@ async function finishLeague() {
     if (m.status === 'playing') await endMatch(id, null, why, { noScore: true, skipRoundCheck: true });
   }
   const cancelTourney = room.state === 'final' ? { bracket: null, final: null } : {};
-  try { await F.update(F.r(`rooms/${code}/meta`), { state: 'finished', roundEndsAt: null, ...cancelTourney }); } catch (e) { toast(F.friendlyError(e)); }
+  try { await F.update(F.r(`rooms/${code}/meta`), { state: 'finished', roundEndsAt: null, autoNextAt: null, ...cancelTourney }); } catch (e) { toast(F.friendlyError(e)); }
 }
 $('btnBracketFinal').onclick = startBracketFinal;
 $('btnFinishLeague').onclick = () => {
@@ -1409,6 +1441,9 @@ function renderPlay() {
     $('playProgress').textContent = `경기 완료 ${done}/${room.matches.length}`;
     $('btnFinishLeague').textContent = '리그 종료';
   }
+  const showAuto = !isFinal && room.round < room.settings.rounds;
+  $('autoSlot').innerHTML = showAuto ? autoBtnHtml('btnAutoPlay') : '';
+  if (showAuto) $('btnAutoPlay').onclick = toggleAuto;
   $('playTimer').innerHTML = room.roundEndsAt ? `남은 시간 <b data-deadline="${room.roundEndsAt}"></b>` : '시간 제한 없음';
   $('liveStandings').innerHTML = standingsTable(room.standings, { round: room.round, showResults: false, compact: true });
   $('teamBoardPlay').classList.toggle('hidden', !room.teamStandings);
@@ -1498,12 +1533,16 @@ function renderStand() {
   } else {
     $('standHead').innerHTML = `<h1>${room.round}라운드 종료 · 현재 순위</h1>
       <p class="muted">총 ${room.settings.rounds}라운드 중 ${room.round}라운드가 끝났어요.</p>
+      ${room.autoNextAt ? `<div class="auto-count">⏭ <b data-deadline="${room.autoNextAt}" data-format="sec"></b> 뒤 ${room.round + 1}라운드가 자동으로 시작돼요</div>` : ''}
       <div class="btn-row">
-        <button id="btnNext" class="btn primary big">▶ ${room.round + 1}라운드 시작</button>
+        <button id="btnNext" class="btn primary big">▶ ${room.round + 1}라운드 ${room.autoNextAt ? '지금 ' : ''}시작</button>
+        ${autoBtnHtml('btnAutoStand')}
         <button id="btnCsv" class="btn ghost">📥 CSV</button>
         <button id="btnFinish2" class="btn ghost danger">리그 종료</button>
       </div>`;
     $('btnNext').onclick = startNext;
+    $('btnAutoStand').onclick = toggleAuto;
+    tickDeadlines();
     $('btnFinish2').onclick = () => { if (confirm('여기서 리그를 끝낼까요?')) finishLeague(); };
   }
   $('btnCsv').onclick = downloadCsv;

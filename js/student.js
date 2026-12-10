@@ -404,6 +404,7 @@ function buildRoom() {
     standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
     teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
     restIds: meta.restIds ? Object.keys(meta.restIds) : [],
+    autoNextAt: meta.state === 'roundEnd' ? meta.autoNextAt || null : null,
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
@@ -777,7 +778,8 @@ function renderStand() {
     $('standHead').innerHTML = `<h1>${room.round}라운드 종료</h1>
       <p class="round-res">${resText}</p>
       ${st ? `<p class="my-rank">현재 <b>${st.rank}위</b> · ${st.score}점 ${rankDelta(st, room.round)}</p>` : ''}
-      <p class="muted">선생님이 ${room.round + 1}라운드를 시작할 때까지 기다려 주세요 (총 ${room.settings.rounds}라운드)</p>
+      ${room.autoNextAt ? `<div class="auto-count">⏭ <b data-deadline="${room.autoNextAt}" data-format="sec"></b> 뒤 ${room.round + 1}라운드가 자동으로 시작돼요! 준비하세요</div>`
+        : `<p class="muted">선생님이 ${room.round + 1}라운드를 시작할 때까지 기다려 주세요 (총 ${room.settings.rounds}라운드)</p>`}
       ${teamPickHtml() ? `<div class="team-pick need">${teamPickHtml()}</div>` : ''}`;
     bindTeamPick($('standHead'));
   }
