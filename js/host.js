@@ -28,8 +28,8 @@ const FIELDS = [
   { k: 'typingTime', games: 'typing', label: '한 판 시간', unit: '초 (30~300)' },
   { k: 'typingLevel', games: 'typing', label: '난이도', options: [[1, '🐢 쉬움 (천천히)'], [2, '🐰 보통'], [3, '🐆 어려움 (빠르게)']] },
   { k: 'memoryPairs', games: 'memory', label: '카드 수', options: [[6, '6쌍 (12장) 쉬움'], [8, '8쌍 (16장)'], [10, '10쌍 (20장)'], [12, '12쌍 (24장)'], [15, '15쌍 (30장) 어려움']] },
-  { k: 'quizCount', games: 'chosung', label: '문제 수', unit: '문제 (3~20)' },
-  { k: 'quizTime', games: 'chosung', label: '한 문제 시간', unit: '초 (10~60)' },
+  { k: 'quizCount', games: 'chosung flag', label: '문제 수', unit: '문제 (3~20)' },
+  { k: 'quizTime', games: 'chosung flag', label: '한 문제 시간', unit: '초 (10~60)' },
   { k: 'spotCount', games: 'spot', label: '달라진 곳 개수', options: [[3, '3곳 (쉬움)'], [4, '4곳'], [5, '5곳'], [6, '6곳'], [7, '7곳'], [8, '8곳 (어려움)']] },
   { k: 'spotTime', games: 'spot', label: '한 판 시간', unit: '초 (30~300)' },
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
@@ -69,6 +69,9 @@ function formHtml(prefix, settings) {
     카드가 다 맞춰지면(또는 라운드 시간이 끝나면) 짝이 많은 사람이 이겨요. 한 수 제한시간을 넘기면 <b>차례가 넘어가요</b>. 보너스 = 짝 차이가 클수록 커요.</p>
   <p class="muted small" data-game="chosung">ㄱㄴ <b>초성퀴즈</b>: 두 사람에게 같은 문제가 동시에 나와요. 초성(예: ㄱㅇㅇ)을 보고 낱말(고양이)을 <b>먼저</b> 입력하면 1점!
     시간의 절반이 지나면 첫 글자 힌트가 나와요. 문제가 다 끝나면 많이 맞힌 사람이 이겨요. 보너스 = 맞힌 개수 차이가 클수록 커요.</p>
+  <p class="muted small" data-game="flag">🏳️ <b>국기 퀴즈</b>: 두 사람에게 같은 국기가 동시에 나와요. 나라 이름을 <b>먼저</b> 입력하면 1점! (띄어쓰기 상관없고, 터키·튀르키예처럼 다른 이름도 정답)
+    쉬운 나라·보통·어려운 나라가 섞여서 나오고, 대륙과 글자 수를 알려 줘요. 시간의 절반이 지나면 초성 힌트가 나와요.
+    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>
   <div class="muted small" data-game="spot">🖼️ <b>명화 틀린그림찾기</b>: 두 사람에게 같은 명화와 같은 '달라진 곳'이 나와요. 달라진 곳을 <b>먼저 다 찾으면</b> 승리!
     아무 데나 누르면 1초 동안 못 눌러요. 시간이 끝나면 많이 찾은 사람(같으면 먼저 찾은 사람)이 이겨요. 보너스 = 빨리 다 찾을수록 커요.
     <div class="spot-gallery" data-gallery></div></div>`;
@@ -398,7 +401,7 @@ function process() {
     }
     if (m.game === 'typing') { processTyping(id, m); continue; }
     if (m.game === 'memory') { processMemory(id, m); continue; }
-    if (m.game === 'chosung') { processQuiz(id, m); continue; }
+    if (m.game === 'chosung' || m.game === 'flag') { processQuiz(id, m); continue; }
     if (m.game === 'spot') { processSpot(id, m); continue; }
     const rp = replayMoves(R.moves[id]);
     if (rp.badKey) {
@@ -541,7 +544,7 @@ function tick() {
       if (now >= m.startAt + (m.limit || s.typingTime) * 1000 + 2500) finishTypingByTime(id, m);
       continue;
     }
-    if (m.game === 'chosung') continue;      // process()에서 판정
+    if (m.game === 'chosung' || m.game === 'flag') continue;      // process()에서 판정
     if (m.game === 'spot') {
       if (now >= m.startAt + (m.limit || s.spotTime) * 1000 + 1500) processSpot(id, m, true);
       continue;
@@ -685,7 +688,7 @@ function newMatch(no, round, b, w, now, s, extra = {}) {
   }
   if (s.game === 'typing') { m.limit = s.typingTime; m.level = s.typingLevel; }
   if (s.game === 'memory') m.pairs = s.memoryPairs;
-  if (s.game === 'chosung') { m.qcount = s.quizCount; m.qtime = s.quizTime; }
+  if (s.game === 'chosung' || s.game === 'flag') { m.qcount = s.quizCount; m.qtime = s.quizTime; }
   if (s.game === 'spot') { m.count = s.spotCount; m.limit = s.spotTime; m.art = extra.art ?? pickArt(); }
   return m;
 }
@@ -704,7 +707,7 @@ function pickArt() {
 function roundEndsAtFor(s, now) {
   if (s.game === 'typing') return now + 4000 + s.typingTime * 1000;
   if (s.game === 'spot') return now + 4000 + s.spotTime * 1000;
-  if (s.game === 'chosung') return now + 4000 + s.quizCount * (s.quizTime * 1000 + QUIZ_GAP_MS);
+  if (s.game === 'chosung' || s.game === 'flag') return now + 4000 + s.quizCount * (s.quizTime * 1000 + QUIZ_GAP_MS);
   if (s.game === 'memory') return s.roundTime > 0 ? now + 4000 + s.roundTime * 1000 : null;
   return s.roundTime > 0 ? now + s.roundTime * 1000 : null;
 }
@@ -1520,7 +1523,7 @@ function resultRow(m) {
   const a = typing ? '' : '⚫ ', b = typing ? '' : '⚪ ';
   const v = matchCache[m.id];
   const detail = !typing ? ` · ${m.moves}수 · ${fmtTime(m.duration)}`
-    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', spot: '곳' }[m.game] || ''}`;
+    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제', spot: '곳' }[m.game] || ''}`;
   return `<div class="rr">
       <span class="wno">${matchLabel(m, true)}</span>
       <span class="${m.winner === m.blackId ? 'winner' : ''}">${a}${esc(m.blackName)}</span>
@@ -1636,14 +1639,14 @@ function stopWatchEngine() {
   $('watchGame').classList.add('hidden');
 }
 function syncWatchEngine(m) {
-  const want = ['memory', 'chosung', 'spot'].includes(m.game);
+  const want = ['memory', 'chosung', 'flag', 'spot'].includes(m.game);
   if (!want) { stopWatchEngine(); return; }
   if (watchEng && watchEng.id !== m.id) stopWatchEngine();
   const el = $('watchGame');
   el.classList.remove('hidden');
   if (!watchEng) {
     const inst = m.game === 'memory' ? new MemoryBoard(el, {})
-      : m.game === 'chosung' ? new QuizPlay(el, {})
+      : m.game === 'chosung' || m.game === 'flag' ? new QuizPlay(el, {})
         : new SpotGame(el, { mode: 'watch' });
     watchEng = { id: m.id, inst };
   }

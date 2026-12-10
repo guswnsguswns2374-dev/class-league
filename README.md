@@ -1,10 +1,10 @@
-# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 틀린그림찾기 리그 (Firebase 버전)
+# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 · 틀린그림찾기 리그 (Firebase 버전)
 
 서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 게임 리그입니다.
 설치 방법은 **[설치안내.md](설치안내.md)** 를 보세요.
 
 - 학생: `index.html` / 선생님: `host.html`
-- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **명화 틀린그림찾기** (방을 만들 때 선택)
+- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈**, **명화 틀린그림찾기** (방을 만들 때 선택)
 - **🏛 명예의 전당**: 라운드가 끝날 때마다 리그 점수를 반(선생님 컴퓨터)별로 누적, 종목별 순위
 - **🎬 종목 미리보기**: 선생님이 리그를 만들 때 종목을 고르면 옆(휴대폰은 아래)에 그 게임 장면이 짧게 자동 재생돼요
 - **✨ 소개 화면**: 선생님 주소(host.html)에 처음 들어가면 별별리그 소개 페이지가 먼저 나오고, "리그 시작하기"로 방 만들기 화면으로 가요
@@ -35,7 +35,9 @@ js/fb.js                  Firebase 연결 (SDK는 gstatic CDN 사용)
 js/common.js              오목판, 순위표, 매칭, 점수 계산 로직
 js/typing.js              타자 대결 게임(단어 목록, 떨어지는 단어 엔진, 점수판)
 js/memory.js              짝맞추기 (카드판, 기록 다시 따라가기)
-js/quiz.js                초성퀴즈 (낱말 목록 QUIZ_BANK, 문제 시간표)
+js/quiz.js                초성퀴즈 (낱말 목록 QUIZ_BANK, 문제 시간표) — 국기 퀴즈도 같은 엔진
+js/flags.js               국기 퀴즈 나라 목록 (이름·다른 이름·난이도·대륙), 문제 뽑기
+img/flags/                국기 그림 SVG 192개 + LICENSE (flag-icons, MIT)
 js/hall.js                명예의 전당 (누적 순위 계산·화면)
 js/preview.js             종목 미리보기 (움직이는 예시 장면, 소개 화면·리그 만들기)
 js/sfx.js                 효과음 (소리 파일 없이 브라우저에서 합성, 스피커 버튼으로 켜고 끄기)
@@ -59,7 +61,7 @@ rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생
 rooms/{코드}/moves/{id}/{000..} 오목 수 기록 (자기 차례인 학생만 기록, 덮어쓰기 불가)
 rooms/{코드}/typing/{id}/{uid}  타자 점수·하트·콤보·공격 수 (본인만 기록)
 rooms/{코드}/flips/{id}/{000..}  짝맞추기 뒤집은 카드 {c, t, by} (c=-1: 시간 초과로 선생님 화면이 차례 넘김)
-rooms/{코드}/quiz/{id}/{00..}    초성퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
+rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
 rooms/{코드}/spot/{id}/{uid}     틀린그림찾기 찾은 개수·번호·헛손질 {n, f, x, t}
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
@@ -72,3 +74,10 @@ hallJoin/{hid}/{uid}       연결 코드 입력 (쓰기만 가능, 키와 같으
 
 `?emu` 를 붙이면 로컬 Firebase 에뮬레이터(auth 9099, database 9000)에 연결합니다.
 `?test` 를 붙이면 탭마다 다른 학생으로 인식합니다.
+
+## 출처
+- 국기 그림: [flag-icons](https://github.com/lipis/flag-icons) — MIT License, © 2013 Panayiotis Lipiridis (`img/flags/LICENSE`)
+- 틀린그림찾기 명화: 위키미디어 공용(Wikimedia Commons)의 퍼블릭 도메인 그림 (고흐·호쿠사이·다빈치·페르메이르·쇠라·브뤼헐·모네·르누아르, 모두 저작권 보호기간이 끝난 작품). 사이트에 저장하지 않고 위키미디어에서 바로 불러오며, 경기 화면에 제목과 화가를 표시해요.
+- 글꼴: [Pretendard](https://github.com/orioncactus/pretendard) — SIL Open Font License 1.1, jsDelivr CDN에서 불러옴
+- Firebase JavaScript SDK — Apache License 2.0, Google CDN(gstatic)에서 불러옴
+- 효과음은 Web Audio로 직접 합성(파일 없음), 로고·아이콘·낱말 목록은 이 프로젝트에서 직접 만든 것이에요.

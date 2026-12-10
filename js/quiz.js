@@ -33,6 +33,7 @@ function chosungOf(word) {
 function quizNorm(s) { return String(s || '').replace(/\s+/g, '').trim(); }
 /** 정답 확인: 정답 낱말이거나, 낱말 목록에 있는 같은 초성 낱말이면 인정 */
 function quizCorrect(answer, q) {
+  if (q.flag) return typeof flagCorrect === 'function' && flagCorrect(answer, q);
   const a = quizNorm(answer);
   return a === q.w || (QUIZ_ALL.has(a) && chosungOf(a) === q.cho);
 }
@@ -71,9 +72,19 @@ function quizTimeline(m, claims, questions) {
   return { list, bad, finishAt: list.length ? list[list.length - 1].end : m.startAt };
 }
 
+/** 초성퀴즈·국기 퀴즈 문제 (같은 seed → 두 선수에게 같은 문제) */
+const quizQCache = new Map();
+function questionsFor(game, seed, count) {
+  const k = `${game}|${seed}|${count}`;
+  if (!quizQCache.has(k)) {
+    if (quizQCache.size > 60) quizQCache.clear();
+    quizQCache.set(k, game === 'flag' ? flagQuestions(seed, count) : quizQuestions(seed, count));
+  }
+  return quizQCache.get(k);
+}
 function buildQuizView(id, m, claims, players, presence, settings) {
   const v = baseView(id, m, players, presence);
-  const questions = quizQuestions(m.seed, m.qcount || settings.quizCount);
+  const questions = questionsFor(m.game, m.seed, m.qcount || settings.quizCount);
   const tl = quizTimeline(m, claims, questions);
   const sa = tl.list.filter((x) => x.claim && x.claim.by === m.black).length;
   const sb = tl.list.filter((x) => x.claim && x.claim.by === m.white).length;
@@ -125,6 +136,12 @@ class QuizPlay {
 
   update(v, meId) {
     this.v = v; this.meId = meId;
+    // 국기는 경기 시작 전에 미리 불러와서 두 사람에게 동시에 보이게
+    if (v.game === 'flag' && this.preloaded !== v.seed) {
+      this.preloaded = v.seed;
+      this.imgs = v.questions.map((q) => { const im = new Image(); im.src = flagSrc(q.flag); return im; });
+    }
+    this.el.classList.toggle('qz-flagmode', v.game === 'flag');
     this.q('.qz-input-row').classList.toggle('hidden', !meId || v.status !== 'playing');
     this.paint(true);
   }
@@ -191,7 +208,8 @@ class QuizPlay {
     const total = v.tl.list.length;
     const cho = this.q('.qz-cho');
     this.q('.qz-no').textContent = st.phase === 'end' ? '끝!' : `${Math.min(st.idx + 1, total)} / ${total}`;
-    this.q('.qz-cat').textContent = it && st.phase !== 'wait' && st.phase !== 'end' ? `📂 ${(st.phase === 'show' && st.next ? it : it).q.cat}` : '';
+    this.q('.qz-cat').textContent = it && st.phase !== 'wait' && st.phase !== 'end' ? `${it.q.flag ? '🌏' : '📂'} ${it.q.cat}` : '';
+    const flagImg = (q) => `<img class="qz-flag" src="${flagSrc(q.flag)}" alt="국기" draggable="false">`;
     const tiles = (s, cls = '') => [...s].map((ch) => `<span class="qz-tile ${cls}">${esc(ch)}</span>`).join('');
     const box = this.q('.qz-box');
     box.classList.remove('got', 'timeout');
@@ -199,18 +217,22 @@ class QuizPlay {
       cho.innerHTML = `<span class="qz-count">${Math.max(1, Math.ceil((v.startAt - now) / 1000))}</span>`;
       setTimeout(() => { this.key = ''; }, 300);
       this.q('.qz-hint').textContent = '곧 첫 문제가 나와요! 입력칸을 눌러 준비하세요';
+    } else if (st.phase === 'ask' && it.q.flag) {
+      cho.innerHTML = flagImg(it.q);
+      this.q('.qz-hint').innerHTML = hint ? `💡 힌트: <span class="qz-chohint">${tiles(it.q.cho, 'sm')}</span>` : `<span class="muted">${[...it.q.w].length}글자 나라예요</span>`;
+      if (this.meId && document.activeElement !== this.input && !this.focusedFor) { this.focusedFor = true; this.input.focus(); }
     } else if (st.phase === 'ask') {
       cho.innerHTML = tiles(it.q.cho);
       this.q('.qz-hint').innerHTML = hint ? `💡 힌트: 첫 글자는 <b>${esc(it.q.w[0])}</b>` : '';
       if (this.meId && document.activeElement !== this.input && !this.focusedFor) { this.focusedFor = true; this.input.focus(); }
     } else if (st.phase === 'show') {
-      cho.innerHTML = tiles(it.q.w, 'ans');
+      cho.innerHTML = it.q.flag ? `${flagImg(it.q)}<div class="qz-flagname">${esc(it.q.w)}</div>` : tiles(it.q.w, 'ans');
       if (it.claim) {
         box.classList.add('got');
         this.q('.qz-hint').innerHTML = `⭕ <b>${esc(nm(it.claim.by))}</b>${it.claim.by === this.meId ? ' (나)' : ''} 정답!`;
       } else {
         box.classList.add('timeout');
-        this.q('.qz-hint').innerHTML = '⏰ 시간 끝! 정답은 위의 낱말이에요';
+        this.q('.qz-hint').innerHTML = it.q.flag ? `⏰ 시간 끝! 정답은 <b>${esc(it.q.w)}</b>` : '⏰ 시간 끝! 정답은 위의 낱말이에요';
       }
     } else {
       cho.innerHTML = '<span class="qz-end">🏁</span>';
@@ -218,6 +240,6 @@ class QuizPlay {
     }
     // 지난 문제 기록
     const past = v.tl.list.filter((x) => now >= x.end || v.status === 'done');
-    this.q('.qz-log').innerHTML = past.map((x) => `<li class="${x.claim ? (x.claim.by === this.meId ? 'mine' : 'opp') : 'none'}"><b>${esc(x.q.w)}</b> <small>${esc(x.q.cho)}</small> · ${x.claim ? `${esc(nm(x.claim.by))} ⭕` : '시간 끝'}</li>`).join('');
+    this.q('.qz-log').innerHTML = past.map((x) => `<li class="${x.claim ? (x.claim.by === this.meId ? 'mine' : 'opp') : 'none'}">${x.q.flag ? `<img class="qz-logflag" src="${flagSrc(x.q.flag)}" alt="">` : ''}<b>${esc(x.q.w)}</b> ${x.q.flag ? '' : `<small>${esc(x.q.cho)}</small> `}· ${x.claim ? `${esc(nm(x.claim.by))} ⭕` : '시간 끝'}</li>`).join('');
   }
 }

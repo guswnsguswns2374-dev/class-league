@@ -1070,3 +1070,24 @@ select.need { border-color: var(--pink); }
 
 .board-mode .host-only { display: none !important; }
 #lobbyPlayers .team-cols, #lobbyPlayers .team-none { width: 100%; }
+
+/* 🏳️ 국기 퀴즈 */
+.gi-flag { --gc: #c2410c; --gt: #fff0e6; }
+.qz-flagmode .qz-cho { min-height: clamp(150px, 34vw, 230px); flex-direction: column; gap: 10px; }
+.qz-flag {
+  display: block; height: clamp(130px, 30vw, 210px); width: auto; max-width: 100%; aspect-ratio: 4 / 3;
+  border-radius: 10px; box-shadow: 0 0 0 1px rgba(16, 24, 40, .12), 0 6px 18px rgba(16, 24, 40, .12);
+  background: #fff; user-select: none; -webkit-user-drag: none;
+}
+.qz-flagname { font-weight: 800; font-size: clamp(1.4rem, 4.5vw, 2rem); color: var(--mint-d); }
+.qz-box.timeout .qz-flagname { color: #b8860b; }
+.qz-tile.sm { width: clamp(34px, 8vw, 46px); border-radius: 10px; font-size: clamp(1.1rem, 3.5vw, 1.5rem); vertical-align: middle; }
+.qz-chohint { display: inline-flex; gap: 5px; vertical-align: middle; }
+.qz-logflag { width: 22px; height: 16px; object-fit: cover; border-radius: 3px; vertical-align: -3px; margin-right: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+.credit { display: inline-block; margin-top: 4px; font-size: .78rem; color: var(--muted); }
+.pv-flag { display: flex; justify-content: center; min-height: 92px; }
+.pv-flag img { height: 92px; aspect-ratio: 4 / 3; border-radius: 6px; box-shadow: 0 0 0 1px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.1); }
+.pv-fhint { text-align: center; font-size: .92rem; color: var(--muted); min-height: 1.4em; }
+.pv-fhint b { color: var(--pink-d); letter-spacing: .1em; }
+.pv-fhint .ans { font-weight: 800; color: var(--mint-d); font-size: 1.15rem; }
+.qz-tile.sm { border-width: 2px; animation: none; }

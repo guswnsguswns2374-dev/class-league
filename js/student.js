@@ -313,7 +313,7 @@ function stopEngine() {
   if (ge) { ge.inst.destroy(); ge = null; }
 }
 function syncEngine(m) {
-  if (!m || !['memory', 'chosung', 'spot'].includes(m.game)) { stopEngine(); return; }
+  if (!m || !['memory', 'chosung', 'flag', 'spot'].includes(m.game)) { stopEngine(); return; }
   const mine = !spectatingId && (m.black.id === me.playerId || m.white.id === me.playerId);
   const key = `${m.id}|${mine ? 'play' : 'watch'}`;
   if (ge && ge.key !== key) stopEngine();
@@ -321,7 +321,7 @@ function syncEngine(m) {
     const el = $('gcBody');
     let inst;
     if (m.game === 'memory') inst = new MemoryBoard(el, { onFlip: (c, n) => sendFlip(m.id, c, n), onWake: () => renderGame() });
-    else if (m.game === 'chosung') inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
+    else if (m.game === 'chosung' || m.game === 'flag') inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
     else inst = new SpotGame(el, { mode: mine ? 'play' : 'watch', onReport: (st, found) => sendSpot(m.id, st, found) });
     ge = { key, inst, id: m.id };
     const wait = m.startAt - serverNow();
@@ -527,6 +527,8 @@ function renderLobby() {
         같은 그림이면 1점 + <b>한 번 더!</b> 다르면 친구 차례예요.<br>카드가 다 맞춰지면 짝을 더 많이 찾은 사람이 이겨요. 친구가 뒤집는 카드도 잘 기억해 두세요 🧠</div>` : '')
     + (g === 'chosung' ? `<div class="lobby-rule">ㄱㄴ 초성을 보고 낱말을 맞혀요! (예: <b>ㄱㅇㅇ</b> → 고양이)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
+    + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
+        친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 띄어쓰기는 상관없어요.<br>대륙과 글자 수를 알려 주고, 시간이 반쯤 지나면 💡초성 힌트가 나와요.</div>` : '')
     + (g === 'spot' ? `<div class="lobby-rule">🖼️ 유명한 <b>명화</b> 두 장을 비교해서 <b>달라진 곳</b>을 찾아 눌러요!<br>
         친구보다 먼저 다 찾으면 승리! 아무 데나 막 누르면 1초 동안 못 눌러요 ✖<br>시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '');
   const tp = teamPickHtml();
@@ -647,8 +649,8 @@ function renderGame() {
         bannerHtml = `${pre}🟢 <b>내 차례!</b> ${wait ? '잠깐만요...' : '카드 2장을 뒤집어요'} ${full.turnDeadline ? `<span class="timer big" data-deadline="${full.turnDeadline}" data-format="sec"></span>` : ''}${roundTimer}`;
         bannerCls += ' myturn';
       } else bannerHtml = `${pre}⏳ ${esc(full.turnId === full.black.id ? full.black.name : full.white.name)}님 차례 · 뒤집는 카드를 잘 기억해 두세요 🧠${roundTimer}`;
-    } else if (full.game === 'chosung') {
-      bannerHtml = `${pre}ㄱㄴ <b>초성퀴즈!</b> 낱말을 먼저 쓰고 Enter · 맞힌 개수 ${myColor(full) === 1 ? full.sa : full.sb} : ${myColor(full) === 1 ? full.sb : full.sa}`;
+    } else if (full.game === 'chosung' || full.game === 'flag') {
+      bannerHtml = `${pre}${full.game === 'flag' ? '🏳️ <b>국기 퀴즈!</b> 나라 이름을' : 'ㄱㄴ <b>초성퀴즈!</b> 낱말을'} 먼저 쓰고 Enter · 맞힌 개수 ${myColor(full) === 1 ? full.sa : full.sb} : ${myColor(full) === 1 ? full.sb : full.sa}`;
       bannerCls += ' myturn';
     } else if (full.game === 'spot') {
       const mine = myColor(full) === 1 ? full.a : full.b;
@@ -683,7 +685,7 @@ function renderGame() {
   if (banner.dataset.html !== bannerHtml) { banner.dataset.html = bannerHtml; banner.innerHTML = bannerHtml; bindTeamPick(banner); }
 
   const typing = !!m && m.game === 'typing';
-  const other = !!m && ['memory', 'chosung', 'spot'].includes(m.game);
+  const other = !!m && ['memory', 'chosung', 'flag', 'spot'].includes(m.game);
   $('boardCol').classList.toggle('hidden', !m || typing || other);
   $('typingCol').classList.toggle('hidden', !typing);
   $('gameCol').classList.toggle('hidden', !other);
@@ -693,7 +695,7 @@ function renderGame() {
   const title = m ? `${m.isFinal ? matchLabel(m) : `${m.round}라운드 · ${m.no}경기`}${spectatingId ? ' (관전)' : ''}` : '';
   const canLeaveWatch = !!spectatingId && !isFinalState;
   if (other) {
-    const status = m.status === 'playing' && m.game !== 'chosung' ? ` · ${gameStatusHtml(m)}` : '';
+    const status = m.status === 'playing' && m.game !== 'chosung' && m.game !== 'flag' ? ` · ${gameStatusHtml(m)}` : '';
     $('gcHead').innerHTML = `<div class="match-title">${title} · ${GAME_ICON[m.game]} ${GAMES[m.game]}${status}</div>${gamePanelsHtml(m, spectatingId ? null : me.playerId)}
       ${m.status === 'done' ? `<div class="result-line">${m.winner ? `${esc(m.winner === m.black.id ? m.black.name : m.white.name)} 승리` : '무승부'} · ${esc(m.reason)}</div>` : ''}`;
     $('gcBack').classList.toggle('hidden', !canLeaveWatch);

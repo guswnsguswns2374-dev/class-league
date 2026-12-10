@@ -268,6 +268,59 @@ const PREVIEW_DEMOS = {
     await p.sleep(1800);
   },
 
+  /* ---------- 국기 퀴즈 ---------- */
+  async flag(p) {
+    const score = [0, 0];
+    const top = p.add('pv-qtop');
+    const big = p.add('pv-flag');
+    const hint = p.add('pv-fhint');
+    const tbar = p.add('pv-tbar', '<i></i>');
+    const rows = [PV_A, PV_B].map((n) => {
+      const r = p.add('pv-qrow', `<span class="nm">${n}</span><span class="pv-input sm"></span><b class="sc">0</b>`);
+      return { r, inp: r.querySelector('.pv-input'), sc: r.querySelector('.sc') };
+    });
+    const timer = (ms) => {
+      const i = tbar.querySelector('i');
+      i.style.transition = 'none'; i.style.width = '100%';
+      void i.offsetWidth;
+      i.style.transition = `width ${ms}ms linear`; i.style.width = '0%';
+    };
+    const ask = (no, c, region, len) => {
+      top.innerHTML = `<span class="chip">🌏 ${region}</span> ${no} / 10`;
+      big.innerHTML = `<img src="${flagSrc(c)}" alt="">`;
+      hint.textContent = `${len}글자 나라예요`;
+    };
+    const win = async (k, name) => {
+      score[k]++;
+      rows[k].sc.textContent = score[k];
+      rows[k].r.classList.add('ok');
+      hint.innerHTML = `<span class="ans">✅ ${name}</span>`;
+      tbar.querySelector('i').style.transition = 'none';
+      await p.sleep(1500);
+      rows[k].r.classList.remove('ok');
+      rows.forEach((x) => { x.inp.textContent = ''; });
+    };
+    ask(1, 'br', '남아메리카', 3);
+    timer(9000);
+    p.cap('두 사람에게 <b>같은 국기</b>가 동시에 나와요');
+    await p.sleep(1500);
+    p.type(rows[1].inp, '아르헨', 420).catch(() => {});
+    await p.type(rows[0].inp, '브라질', 330);
+    await win(0, '브라질');
+    p.cap('나라 이름을 <b>먼저</b> 입력한 사람이 1점!');
+    await p.sleep(400);
+    ask(2, 'ca', '북·중앙아메리카', 3);
+    timer(5200);
+    await p.sleep(2600);
+    hint.innerHTML = '💡 힌트: <b>ㅋ ㄴ ㄷ</b>';
+    p.cap('시간이 <b>절반</b> 지나면 초성 힌트가 나와요');
+    await p.sleep(1000);
+    await p.type(rows[1].inp, '캐나다', 300);
+    await win(1, '캐나다');
+    p.cap('쉬운 나라부터 어려운 나라까지 <b>섞여서</b> 나와요');
+    await p.sleep(1800);
+  },
+
   /* ---------- 명화 틀린그림찾기 ---------- */
   async spot(p) {
     const base = [
