@@ -533,6 +533,14 @@ function renderLobby() {
   $('teamPick').classList.toggle('hidden', !tp);
   $('teamPick').classList.toggle('need', !!tp && !myTeam());
   if ($('teamPick').dataset.html !== tp) { $('teamPick').dataset.html = tp; $('teamPick').innerHTML = tp; bindTeamPick($('teamPick')); }
+  const help = `<div class="rh-title">🔁 혹시 튕기면? <small>(창이 닫히거나 인터넷이 끊겼을 때)</small></div>
+    <div class="rh-me">내 참가 코드 <b>${esc(room.code)}</b> · 내 이름 <b>${esc(me.name)}</b> <small>꼭 기억해 두세요!</small></div>
+    <ol class="rh-steps">
+      <li><b>같은 기기</b>라면 이 사이트를 <b>다시 열기만</b> 하면 돼요. 자동으로 다시 들어와지고, 점수와 하던 경기도 그대로예요.</li>
+      <li><b>다른 기기</b>로 바꿨다면 참가 코드 <b>${esc(room.code)}</b>와 <b>지금과 똑같은 이름(${esc(me.name)})</b>으로 들어온 뒤, 선생님께 <b>"다시 들어왔어요"</b> 하고 말씀드리세요. 선생님이 이어 주면 그대로 계속해요.</li>
+      <li>인터넷만 잠깐 끊긴 거라면 화면을 닫지 말고 조금 기다려 보세요. 다시 연결되면 저절로 이어져요.</li>
+    </ol>`;
+  if ($('rejoinHelp').dataset.html !== help) { $('rejoinHelp').dataset.html = help; $('rejoinHelp').innerHTML = help; }
   $('lobbyCount').textContent = `${room.players.length}명`;
   const tm = isTeamMode(room.settings);
   $('lobbyPlayers').innerHTML = room.players

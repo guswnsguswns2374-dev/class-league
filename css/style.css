@@ -1031,3 +1031,17 @@ select.need { border-color: var(--pink); }
 }
 .auto-count b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .auto-count b[data-deadline].urgent { color: var(--pink-d); background: none; padding: 0; animation: none; }
+
+/* 튕겼을 때 다시 들어오기 안내 */
+.rejoin-help {
+  margin: 16px 0 6px; padding: 14px 16px; border-radius: 14px; text-align: left;
+  background: var(--tint); border: 1px solid var(--line); font-size: .92rem; line-height: 1.55;
+}
+.rh-title { font-weight: 700; margin-bottom: 6px; }
+.rh-title small { color: var(--muted); font-weight: 500; }
+.rh-me { margin-bottom: 6px; padding: 6px 10px; background: #fff; border-radius: 10px; border: 1px dashed var(--line-2); }
+.rh-me b { color: var(--primary); font-size: 1.05rem; }
+.rh-me small { color: var(--muted); margin-left: 4px; }
+.rh-steps { margin: 0; padding-left: 20px; color: var(--ink-2); }
+.rh-steps li + li { margin-top: 4px; }
+.host-help { margin: 12px 0 14px; font-size: .88rem; }
