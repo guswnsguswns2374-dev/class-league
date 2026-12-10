@@ -49,7 +49,14 @@ function formHtml(prefix, settings) {
       : `<input type="number" min="0" step="${f.step || 1}" id="${prefix}_${f.k}" value="${v}"><small>${f.unit}</small>`;
     return `<label ${f.games ? `data-game="${f.games}"` : ''}>${f.label}<span class="inp">${ctrl}</span></label>`;
   }).join('');
-  return `${pick}<div class="form-grid">${fields}</div>
+  const teams = parseTeams(settings.teams || DEFAULT_SETTINGS.teams);
+  const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
+      <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
+        <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 합산 점수로 승부를 가려요</small></span></label>
+      <label class="ts-names">반 이름 <span class="inp"><input id="${prefix}_teams" value="${esc(teams.join(', '))}" placeholder="예) 1반, 2반" maxlength="80"></span>
+        <small>쉼표로 나눠 2~${MAX_TEAMS}개 · 학생은 들어와서 자기 반을 골라요</small></label>
+    </div>`;
+  return `${pick}${teamBox}<div class="form-grid">${fields}</div>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
@@ -71,6 +78,12 @@ function bindForm(prefix, box) {
     if (prefix === 's') showPreview(g);
   };
   box.querySelectorAll(`input[name="${prefix}_game"]`).forEach((r) => { r.onchange = apply; });
+  const tm = $(`${prefix}_teamMode`);
+  const tn = $(`${prefix}_teams`);
+  // 대기실에서는 바로 저장해야 학생 화면에 반 고르기가 떠요
+  const saveNow = () => { if (prefix === 'l' && room && room.state === 'lobby' && requireActive()) saveSettings(readForm('l')); };
+  if (tm) tm.onchange = () => { tm.closest('.team-set').classList.toggle('on', tm.checked); saveNow(); };
+  if (tn) tn.onchange = saveNow;
   apply();
 }
 /** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
@@ -113,6 +126,9 @@ function readForm(prefix) {
     if (!el || el.value === '') continue;
     out[f.k] = f.toSrv ? f.toSrv(el.value) : Number(el.value);
   }
+  const tm = $(`${prefix}_teamMode`), tn = $(`${prefix}_teams`);
+  if (tm) out.teamMode = tm.checked ? 1 : 0;
+  if (tn) out.teams = tn.value;
   return out;
 }
 function setGameTag(game) {
@@ -163,7 +179,9 @@ $('btnCreate').onclick = async () => {
   $('btnCreate').disabled = true;
   try {
     await cleanupOldRooms();
-    const settings = sanitizeSettings(readForm('s'));
+    const input = readForm('s');
+    if (input.teamMode && parseTeams(input.teams).length < 2) { toast('반 대항전은 반 이름을 2개 이상 써 주세요. (예: 1반, 2반)'); return; }
+    const settings = sanitizeSettings(input);
     for (let t = 0; t < 30; t++) {
       const c = String(1000 + Math.floor(Math.random() * 9000));
       const metaRef = F.r(`rooms/${c}/meta`);
@@ -292,7 +310,9 @@ function buildRoom() {
     matches,
     byeId: meta.byeId || null,
     byeName: meta.byeId ? nm(meta.byeId, '?') : null,
-    standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks),
+    standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
+    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
+    restIds: meta.restIds ? Object.keys(meta.restIds) : [],
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
@@ -629,11 +649,18 @@ async function startRound() {
   // 이어하기를 기다리는 새 접속은 선생님이 정할 때까지 경기에 넣지 않음
   const connected = allIds.filter((id) => R.presence[id] && !isPendingRejoin(id));
   if (connected.length < 2) return toast('접속한 학생이 2명 이상이어야 시작할 수 있어요.');
+  const teamMode = isTeamMode(s);
+  const teamOf = (id) => teamOfPlayer(R.players[id], s);
+  if (teamMode) {
+    const noTeam = connected.filter((id) => !teamOf(id));
+    if (noTeam.length) return toast(`반을 아직 안 고른 학생이 있어요: ${noTeam.map((id) => R.players[id].name).join(', ')} · 학생이 고르거나 "학생 관리"에서 정해 주세요.`, 6000);
+    if (new Set(connected.map(teamOf)).size < 2) return toast('반 대항전은 서로 다른 반 학생이 있어야 시작할 수 있어요.');
+  }
   const statsMap = Object.fromEntries(allIds.map((id) => [id, normalizeStats(R.stats[id])]));
   const prevRanks = Object.fromEntries(computeStandings(R.players, R.stats, R.presence, null).map((x) => [x.id, x.rank]));
   const round = (R.meta.round || 0) + 1;
   const now = Math.round(serverNow());
-  const { pairs, bye } = makePairings(connected, statsMap);
+  const { pairs, bye, rests } = makePairings(connected, statsMap, teamMode ? teamOf : null);
   const matches = {};
   // 틀린그림찾기는 한 라운드의 모든 경기가 같은 명화 (관전·비교가 재미있게)
   const shared = s.game === 'spot' ? { art: pickArt() } : {};
@@ -643,7 +670,15 @@ async function startRound() {
     'meta/round': round, 'meta/state': 'playing', 'meta/roundStartedAt': now,
     'meta/roundEndsAt': roundEndsAtFor(s, now),
     'meta/byeId': bye || null, 'meta/prevRanks': prevRanks, 'meta/final': null, 'meta/bracket': null,
+    'meta/restIds': rests.length ? Object.fromEntries(rests.map((id) => [id, true])) : null,
   };
+  // 반 대항: 짝이 없는 학생은 이번 라운드 쉼 (0점, 반 점수 공평하게)
+  for (const id of rests) {
+    const st = statsMap[id];
+    st.rests += 1;
+    st.results.push({ round, type: 'R', opp: null, pts: 0 });
+    up[`stats/${id}`] = st;
+  }
   if (bye) {
     const st = statsMap[bye];
     st.byes += 1; st.score += s.byePts;
@@ -683,7 +718,7 @@ async function startFinal() {
   try {
     await F.update(F.r(`rooms/${code}`), {
       ...clearedGameData(), matches: { final: m },
-      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null, 'meta/bracket': null,
+      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null, 'meta/bracket': null, 'meta/restIds': null,
       'meta/roundStartedAt': now, 'meta/roundEndsAt': roundEndsAtFor(s, now),
     });
   } catch (e) { toast(F.friendlyError(e)); }
@@ -710,7 +745,7 @@ async function startSemis() {
     await F.update(F.r(`rooms/${code}`), {
       ...clearedGameData(),
       matches: { sf1: newMatch(1, room.round, S[0].id, S[3].id, now, s, extra), sf2: newMatch(2, room.round, S[1].id, S[2].id, now, s, extra) },
-      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null,
+      'meta/state': 'final', 'meta/final': null, 'meta/byeId': null, 'meta/restIds': null,
       'meta/bracket': { seeds: S.map((p) => ({ id: p.id, name: p.name, rank: p.rank })), at: now },
       'meta/roundStartedAt': now, 'meta/roundEndsAt': roundEndsAtFor(s, now),
     });
@@ -757,6 +792,7 @@ $('btnSaveSettings').onclick = async () => {
   toast('설정을 저장했어요.');
 };
 async function saveSettings(input) {
+  if (input.teamMode && input.teams !== undefined && parseTeams(input.teams).length < 2) { toast('반 대항전은 반 이름을 2개 이상 써 주세요. (예: 1반, 2반)'); return; }
   const settings = sanitizeSettings(input, room.settings, Math.max(1, room.round));
   const up = { 'meta/settings': settings };
   if (room.state === 'finished' && room.round < settings.rounds) up['meta/state'] = 'roundEnd';
@@ -824,7 +860,7 @@ function mergeStats(a, b, oldId, newId) {
   delete opponents[oldId]; delete opponents[newId];
   return {
     score: A.score + B.score, wins: A.wins + B.wins, draws: A.draws + B.draws, losses: A.losses + B.losses,
-    byes: A.byes + B.byes, blackCount: A.blackCount + B.blackCount,
+    byes: A.byes + B.byes, rests: A.rests + B.rests, blackCount: A.blackCount + B.blackCount,
     winTimes: [...A.winTimes, ...B.winTimes], opponents, results,
   };
 }
@@ -874,7 +910,9 @@ async function transferPlayer(oldId, newId) {
       }
     }
     if (R.meta.byeId === oldId) up['meta/byeId'] = newId;
+    if (R.meta.restIds && R.meta.restIds[oldId]) { up[`meta/restIds/${oldId}`] = null; up[`meta/restIds/${newId}`] = true; }
   }
+  if (R.players[oldId].team) up[`players/${newId}/team`] = R.players[oldId].team;
   const pr = R.meta.prevRanks || {};
   if (pr[oldId] !== undefined) { up[`meta/prevRanks/${newId}`] = pr[oldId]; up[`meta/prevRanks/${oldId}`] = null; }
   const fin = R.meta.final;
@@ -950,6 +988,7 @@ function playerStatusText(pid) {
   const m = Object.values(R.matches).find((x) => x.black === pid || x.white === pid);
   if (m) return m.status === 'playing' ? `${matchLabel(m, true)} 진행 중` : `${matchLabel(m, true)} 끝남`;
   if (R.meta.byeId === pid && isLive(R.meta.state)) return '부전승';
+  if (R.meta.restIds && R.meta.restIds[pid] && isLive(R.meta.state)) return '쉼 (짝 없음)';
   return isLive(R.meta.state) ? '이번 라운드 쉬는 중' : '';
 }
 function renderManage() {
@@ -957,15 +996,21 @@ function renderManage() {
   const box = $('manageList');
   const ids = Object.keys(R.players).sort((a, b) => (R.presence[a] === R.presence[b] ? (R.players[a].name > R.players[b].name ? 1 : -1) : R.presence[a] ? 1 : -1));
   const scoreOf = (id) => normalizeStats(R.stats[id]).score;
-  const key = JSON.stringify(ids.map((id) => [id, R.players[id].name, !!R.presence[id], scoreOf(id), playerStatusText(id)]));
+  const tmode = isTeamMode(room.settings);
+  const key = JSON.stringify([tmode, room.settings.teams, ids.map((id) => [id, R.players[id].name, R.players[id].team || '', !!R.presence[id], scoreOf(id), playerStatusText(id)])]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   if (!ids.length) { box.innerHTML = '<p class="muted">아직 학생이 없어요.</p>'; return; }
-  box.innerHTML = `<table class="manage"><thead><tr><th>이름</th><th>접속</th><th>지금</th><th>점수</th><th></th></tr></thead><tbody>${ids.map((id) => {
+  const teamSel = (id) => {
+    const cur = teamOfPlayer(R.players[id], room.settings);
+    return `<select data-team="${id}" class="${cur ? '' : 'need'}"><option value="">반 고르기</option>${room.settings.teams.map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  };
+  box.innerHTML = `<table class="manage"><thead><tr><th>이름</th>${tmode ? '<th>반</th>' : ''}<th>접속</th><th>지금</th><th>점수</th><th></th></tr></thead><tbody>${ids.map((id) => {
     const on = !!R.presence[id];
     const others = ids.filter((x) => x !== id);
     return `<tr class="${on ? '' : 'off-row'}">
       <td class="name">${esc(R.players[id].name)}</td>
+      ${tmode ? `<td>${teamSel(id)}</td>` : ''}
       <td>${on ? '<span class="st on">🟢 접속</span>' : '<span class="st off">🔴 끊김</span>'}</td>
       <td class="small muted">${playerStatusText(id)}</td>
       <td>${scoreOf(id)}</td>
@@ -984,6 +1029,9 @@ function renderManage() {
       kick(id);
     };
   });
+  box.querySelectorAll('[data-team]').forEach((sel) => {
+    sel.onchange = () => { if (requireActive()) setTeam(sel.dataset.team, sel.value); };
+  });
   box.querySelectorAll('[data-move]').forEach((b) => {
     b.onclick = () => {
       const oldId = b.dataset.move;
@@ -995,6 +1043,12 @@ function renderManage() {
       transferPlayer(oldId, newId);
     };
   });
+}
+
+/** 선생님이 학생의 반을 정하거나 바꾸기 (점수는 학생을 따라가요) */
+async function setTeam(pid, team) {
+  if (!R.players[pid]) return;
+  try { await F.update(F.r(`rooms/${code}/players/${pid}`), { team: team || null }); } catch (e) { toast(F.friendlyError(e)); }
 }
 
 /* ---------- 🏛 명예의 전당 ---------- */
@@ -1205,7 +1259,7 @@ function render() {
   $('passiveNotice').classList.toggle('hidden', active);
   setGameTag(room.settings.game);
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
-    <span class="pill">학생 ${room.players.length}명</span>
+    <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? '<span class="pill team-pill">반 대항</span>' : ''}
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>
     <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
@@ -1236,13 +1290,30 @@ function renderLobby() {
   $('lobbyCount').textContent = `${room.players.length}명`;
   if (lobbySeen.code === room.code && room.players.length > lobbySeen.n) sfx('join', true);
   lobbySeen = { code: room.code, n: room.players.length };
-  $('lobbyPlayers').innerHTML = room.players.length
-    ? room.players.map((p) => `<span class="chip ${p.connected ? '' : 'off'}">${R.players[p.id] && R.players[p.id].rejoinOf ? '🔁 ' : ''}${esc(p.name)} <button class="kick" data-id="${p.id}" title="내보내기">✕</button></span>`).join('')
-    : '<span class="muted">학생들이 들어오기를 기다리는 중...</span>';
+  const chip = (p) => `<span class="chip ${p.connected ? '' : 'off'}">${R.players[p.id] && R.players[p.id].rejoinOf ? '🔁 ' : ''}${esc(p.name)} <button class="kick" data-id="${p.id}" title="내보내기">✕</button></span>`;
+  const tmode = isTeamMode(room.settings);
+  if (!room.players.length) $('lobbyPlayers').innerHTML = '<span class="muted">학생들이 들어오기를 기다리는 중...</span>';
+  else if (!tmode) $('lobbyPlayers').innerHTML = room.players.map(chip).join('');
+  else {
+    const groups = room.settings.teams.map((t, i) => ({ t, i, list: room.players.filter((p) => teamOfPlayer(R.players[p.id], room.settings) === t) }));
+    const none = room.players.filter((p) => !teamOfPlayer(R.players[p.id], room.settings));
+    $('lobbyPlayers').innerHTML = `<div class="team-cols">${groups.map((g) => `<div class="team-col" style="--tc:${TEAM_COLORS[g.i % TEAM_COLORS.length]}">
+        <div class="tc-head"><b>${esc(g.t)}</b> <span>${g.list.length}명</span></div><div class="chips">${g.list.map(chip).join('') || '<span class="muted small">아직 없어요</span>'}</div></div>`).join('')}</div>`
+      + (none.length ? `<div class="team-none"><b>반 고르는 중 ${none.length}명</b> <span class="muted small">학생 화면에서 반을 고르거나, 학생 관리에서 정해 주세요</span><div class="chips">${none.map(chip).join('')}</div></div>` : '');
+  }
   bindKick($('lobbyPlayers'));
-  const n = room.players.filter((p) => p.connected && !isPendingRejoin(p.id)).length;
+  const ready = room.players.filter((p) => p.connected && !isPendingRejoin(p.id));
+  const n = ready.length;
   $('btnStart').disabled = n < 2;
-  $('btnStart').textContent = n < 2 ? '학생이 2명 이상 들어와야 시작할 수 있어요' : `▶ 게임 시작 (${n}명 · ${n % 2 ? '1명 부전승' : '모두 경기'})`;
+  if (n < 2) $('btnStart').textContent = '학생이 2명 이상 들어와야 시작할 수 있어요';
+  else if (tmode) {
+    const cnt = {};
+    for (const p of ready) { const t = teamOfPlayer(R.players[p.id], room.settings); if (t) cnt[t] = (cnt[t] || 0) + 1; }
+    const sizes = Object.values(cnt), sum = sizes.reduce((a, b) => a + b, 0), big = Math.max(0, ...sizes);
+    const games = Math.min(Math.floor(sum / 2), sum - big), rest = sum - games * 2, noTeam = n - sum;
+    $('btnStart').textContent = noTeam ? `반을 안 고른 학생 ${noTeam}명` : sizes.length < 2 ? '서로 다른 반 학생이 있어야 해요'
+      : `▶ 반 대항 시작 (${n}명 · ${games}경기${rest ? ` · ${rest}명 쉼` : ''})`;
+  } else $('btnStart').textContent = `▶ 게임 시작 (${n}명 · ${n % 2 ? '1명 부전승' : '모두 경기'})`;
 }
 
 function bindKick(container) {
@@ -1275,6 +1346,12 @@ function buildGrid() {
     const card = document.createElement('div');
     card.className = 'match-card bye-card';
     card.innerHTML = `<div class="bye-inner"><div class="bye-emoji">☕</div><div><b>${esc(room.byeName)}</b></div><div class="muted">부전승 (+${room.settings.byePts}점)<br>다른 경기 관전 중</div></div>`;
+    grid.appendChild(card);
+  }
+  if (room.restIds.length && room.state === 'playing') {
+    const card = document.createElement('div');
+    card.className = 'match-card bye-card';
+    card.innerHTML = `<div class="bye-inner"><div class="bye-emoji">☕</div><div><b>${room.restIds.map((id) => esc(R.players[id] ? R.players[id].name : '?')).join(', ')}</b></div><div class="muted">이번 라운드 쉼 (상대 반 인원이 모자라요)<br>다른 경기 관전 중</div></div>`;
     grid.appendChild(card);
   }
   gridKey = gridKeyNow();
@@ -1334,6 +1411,8 @@ function renderPlay() {
   }
   $('playTimer').innerHTML = room.roundEndsAt ? `남은 시간 <b data-deadline="${room.roundEndsAt}"></b>` : '시간 제한 없음';
   $('liveStandings').innerHTML = standingsTable(room.standings, { round: room.round, showResults: false, compact: true });
+  $('teamBoardPlay').classList.toggle('hidden', !room.teamStandings);
+  if (room.teamStandings) $('teamBoardPlay').innerHTML = teamBoardHtml(room.teamStandings, { title: isFinal ? '반 대항 최종 점수 (토너먼트는 개인전)' : '반 대항 점수' });
   for (const m of room.matches) if (matchCache[m.id]) updateMini(matchCache[m.id]);
   if (watchId) renderWatch();
   tickDeadlines();
@@ -1369,7 +1448,9 @@ function renderStand() {
     const S = tourneySeeds();
     const canSemis = !fin && S.length >= 4;
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
-    $('standHead').innerHTML = `${fin ? championHtml(fin) : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+    const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
+    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">반 대항 ${room.round}라운드 결과 · 반별 합산 점수</p>` : '';
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
           <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
@@ -1403,7 +1484,7 @@ function renderStand() {
       try {
         await F.update(F.r(`rooms/${code}`), {
           stats: null, ...clearedGameData(),
-          'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null,
+          'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null, 'meta/restIds': null,
           'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null, 'meta/bracket': null,
           'meta/leagueId': hallRandom(10),
         });
@@ -1426,11 +1507,14 @@ function renderStand() {
     $('btnFinish2').onclick = () => { if (confirm('여기서 리그를 끝낼까요?')) finishLeague(); };
   }
   $('btnCsv').onclick = downloadCsv;
+  $('teamBoardStand').classList.toggle('hidden', !room.teamStandings);
+  if (room.teamStandings) $('teamBoardStand').innerHTML = teamBoardHtml(room.teamStandings, { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished });
   $('standTable').innerHTML = standingsTable(room.standings, { round: room.round, showDelta: !finished });
   const finalShown = room.matches.length && room.matches[0].isFinal;
   $('roundResTitle').textContent = finalShown ? (room.bracket ? '🏅 토너먼트 결과' : '🏆 결승전 결과') : `${room.round}라운드 결과`;
   $('roundResults').innerHTML = room.matches.map(resultRow).join('')
-    + (room.byeName && !finalShown ? `<div class="rr"><span class="wno">부전승</span> ${esc(room.byeName)}</div>` : '');
+    + (room.byeName && !finalShown ? `<div class="rr"><span class="wno">부전승</span> ${esc(room.byeName)}</div>` : '')
+    + (room.restIds.length && !finalShown ? `<div class="rr"><span class="wno">쉼</span> ${room.restIds.map((id) => esc(R.players[id] ? R.players[id].name : '?')).join(', ')}</div>` : '');
 }
 
 /* ---------- 관전 창 ---------- */
@@ -1534,16 +1618,23 @@ function renderWatch() {
 /* ---------- CSV ---------- */
 function downloadCsv() {
   const rounds = room.round;
-  const header = ['순위', '이름', '점수', '승', '무', '패', '부전승', '평균승리시간(초)'];
+  const tmode = !!room.teamStandings;
+  const header = ['순위', ...(tmode ? ['반'] : []), '이름', '점수', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
   for (let r = 1; r <= rounds; r++) header.push(`${r}R`);
   const lines = [header];
   for (const s of room.standings) {
-    const row = [s.rank, s.name, s.score, s.wins, s.draws, s.losses, s.byes, s.avgWinTime ?? ''];
+    const rests = s.results.filter((x) => x.type === 'R').length;
+    const row = [s.rank, ...(tmode ? [s.team || ''] : []), s.name, s.score, s.wins, s.draws, s.losses, s.byes, ...(tmode ? [rests] : []), s.avgWinTime ?? ''];
     for (let r = 1; r <= rounds; r++) {
       const res = s.results.find((x) => x.round === r);
       row.push(res ? `${RESULT_LABEL[res.type]}${res.opp ? '(' + res.opp + ')' : ''} ${res.pts}` : '');
     }
     lines.push(row);
+  }
+  if (tmode) {
+    lines.push([]);
+    lines.push(['반 순위', '반', '합산 점수', '인원', '평균']);
+    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.total, t.count, t.avg]);
   }
   if (room.final) {
     lines.push([]);

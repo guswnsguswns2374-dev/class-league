@@ -211,7 +211,7 @@ class Board {
 }
 
 /* ---------------- 순위표 ---------------- */
-const RESULT_LABEL = { W: '승', L: '패', D: '무', B: '부', '-': '–' };
+const RESULT_LABEL = { W: '승', L: '패', D: '무', B: '부', R: '쉼', '-': '–' };
 
 function rankDelta(s, round) {
   if (round <= 1) return '';
@@ -232,7 +232,7 @@ function standingsTable(list, { meId = null, round = 0, showDelta = false, showR
       : '';
     return `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
       <td class="rank">${medal(s.rank)} ${showDelta ? rankDelta(s, round) : ''}</td>
-      <td class="name">${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
+      <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
       <td class="score">${s.score}</td>
       <td class="wdl">${s.wins}승 ${s.draws}무 ${s.losses}패${s.byes ? ` <small>부${s.byes}</small>` : ''}</td>
       ${compact ? '' : `<td class="avgt">${s.avgWinTime != null ? fmtTime(s.avgWinTime) : '-'}</td>`}
@@ -333,13 +333,26 @@ const DEFAULT_SETTINGS = {
   typingTime: 90, typingLevel: 2,
   memoryPairs: 10, quizCount: 10, quizTime: 20, spotCount: 5, spotTime: 120,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
+  teamMode: 0, teams: ['1반', '2반'],
 };
 const LIMITS = {
   rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
   typingTime: [30, 300], typingLevel: [1, 3],
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60], spotCount: [3, 8], spotTime: [30, 300],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
+  teamMode: [0, 1],
 };
+const MAX_TEAMS = 6;
+/** 반 이름 목록 정리: "1반, 2반" 또는 배열 → 겹치지 않는 2~6개 */
+function parseTeams(v) {
+  const raw = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : String(v || '').split(/[,，\n]/);
+  const out = [];
+  for (const t of raw) {
+    const n = String(t == null ? '' : t).trim().slice(0, 10);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out.slice(0, MAX_TEAMS);
+}
 function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   const out = { ...DEFAULT_SETTINGS, ...base };
   if (input && GAMES[input.game]) out.game = input.game;
@@ -351,7 +364,63 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
     }
   }
   out.rounds = Math.max(out.rounds, minRounds);
+  if (input && input.teams !== undefined) {
+    const t = parseTeams(input.teams);
+    if (t.length >= 2) out.teams = t;
+  }
+  out.teams = parseTeams(out.teams);
+  if (out.teams.length < 2) out.teams = [...DEFAULT_SETTINGS.teams];
   return out;
+}
+
+/* ---------------- 반 대항 ---------------- */
+function isTeamMode(settings) { return !!(settings && settings.teamMode); }
+/** 학생의 반 (설정에 없는 반이면 null) */
+function teamOfPlayer(p, settings) {
+  return p && p.team && settings.teams.includes(p.team) ? p.team : null;
+}
+const TEAM_COLORS = ['#2f6fdb', '#e0533d', '#1f9d6b', '#9b51e0', '#e08a00', '#0f9bb5'];
+function teamTag(name, idx) {
+  return `<span class="team-tag" style="--tc:${TEAM_COLORS[idx % TEAM_COLORS.length]}">${esc(name)}</span>`;
+}
+/** 반별 합산 점수: [{ name, idx, total, count, avg, wins, rank, members }] (총점 높은 순) */
+function computeTeamStandings(players, stats, settings) {
+  const list = settings.teams.map((name, idx) => ({ name, idx, total: 0, count: 0, wins: 0, members: [] }));
+  for (const [id, p] of Object.entries(players || {})) {
+    const t = list.find((x) => x.name === teamOfPlayer(p, settings));
+    if (!t) continue;
+    const s = normalizeStats(stats && stats[id]);
+    t.total += s.score; t.wins += s.wins; t.count += 1;
+    t.members.push({ id, name: p.name, score: s.score });
+  }
+  for (const t of list) {
+    t.avg = t.count ? Math.round(t.total / t.count) : 0;
+    t.members.sort((a, b) => b.score - a.score);
+  }
+  list.sort((a, b) => b.total - a.total || a.idx - b.idx);
+  list.forEach((t, i) => { t.rank = i > 0 && list[i - 1].total === t.total ? list[i - 1].rank : i + 1; });
+  return list;
+}
+/** 1등 반 이름 (공동 1위면 null) */
+function teamWinner(teams) {
+  if (!teams || !teams.length || teams[0].total <= 0) return null;
+  return teams.length < 2 || teams[1].total < teams[0].total ? teams[0].name : null;
+}
+/** 반 대항 점수판 (막대) */
+function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, finished = false } = {}) {
+  if (!teams || !teams.length) return '';
+  const max = Math.max(1, ...teams.map((t) => t.total));
+  const lead = teamWinner(teams);
+  const rows = teams.map((t) => `<div class="tb-row ${t.name === myTeam ? 'mine' : ''} ${t.name === lead ? 'lead' : ''}" style="--tc:${TEAM_COLORS[t.idx % TEAM_COLORS.length]}">
+      <span class="tb-rank">${t.rank}</span>
+      <span class="tb-name">${esc(t.name)}${t.name === myTeam ? ' <small>우리 반</small>' : ''}</span>
+      <span class="tb-bar"><i style="width:${Math.round(t.total / max * 100)}%"></i></span>
+      <span class="tb-total">${t.total}<small>점</small></span>
+      <span class="tb-sub">${t.count}명 · 평균 ${t.avg}</span>
+    </div>`).join('');
+  const head = finished && lead ? `<div class="tb-win">🏆 <b>${esc(lead)}</b> 우승!</div>`
+    : finished ? '<div class="tb-win">🤝 공동 1위!</div>' : '';
+  return `<div class="team-board-in"><div class="tb-title">${title}</div>${head}${rows}</div>`;
 }
 
 /** 한글 입력(조합 중) Enter가 브라우저마다 달라서 keydown + keyup 둘 다 확인 */
@@ -482,6 +551,7 @@ function normalizeStats(s) {
   const arr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : v && typeof v === 'object' ? Object.values(v) : []);
   return {
     score: s.score || 0, wins: s.wins || 0, draws: s.draws || 0, losses: s.losses || 0, byes: s.byes || 0,
+    rests: s.rests || 0,
     blackCount: s.blackCount || 0,
     winTimes: arr(s.winTimes),
     opponents: s.opponents && typeof s.opponents === 'object' ? { ...s.opponents } : {},
@@ -492,11 +562,14 @@ function normalizeStats(s) {
 function avgOf(list) { return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null; }
 
 /** 순위: 총점 → 승수 → 평균 승리시간(짧을수록) */
-function computeStandings(players, stats, presence, prevRanks) {
+function computeStandings(players, stats, presence, prevRanks, settings) {
+  const tm = isTeamMode(settings);
   const list = Object.entries(players || {}).map(([id, p]) => {
     const s = normalizeStats(stats && stats[id]);
+    const team = tm ? teamOfPlayer(p, settings) : null;
     return {
       id, name: p.name, connected: !!(presence && presence[id]),
+      team, teamIdx: team ? settings.teams.indexOf(team) : -1,
       score: s.score, wins: s.wins, draws: s.draws, losses: s.losses, byes: s.byes,
       avgWinTime: avgOf(s.winTimes), results: s.results,
     };
@@ -521,25 +594,61 @@ function shuffle(arr) {
   return arr;
 }
 
-/** 랜덤 매칭 + 같은 상대 반복 최소화 + 부전승 공평 배분 + 흑 횟수 균형 */
-function makePairings(uids, statsMap) {
+/** 랜덤 매칭 + 같은 상대 반복 최소화 + 부전승 공평 배분 + 흑 횟수 균형
+ *  teamOf(id)가 있으면 반 대항: 서로 다른 반끼리만 매칭하고, 짝이 없는 학생은 쉼(rests) */
+function makePairings(uids, statsMap, teamOf = null) {
   const st = (id) => statsMap[id];
-  const pool = shuffle([...uids]);
+  let pool = shuffle([...uids]);
   let bye = null;
-  if (pool.length % 2 === 1) {
+  const rests = [];
+  if (teamOf) {
+    // 가장 많은 반에서 (쉰 횟수가 적은 학생부터) 빼서, 다른 반끼리 모두 짝지을 수 있게
+    const pickRest = (cands) => {
+      const min = Math.min(...cands.map((id) => st(id).rests || 0));
+      const c = cands.filter((id) => (st(id).rests || 0) === min);
+      return c[Math.floor(Math.random() * c.length)];
+    };
+    for (;;) {
+      const groups = {};
+      for (const id of pool) (groups[teamOf(id)] = groups[teamOf(id)] || []).push(id);
+      const sizes = Object.values(groups).sort((x, y) => y.length - x.length);
+      const big = sizes[0] ? sizes[0].length : 0;
+      if (pool.length && big * 2 <= pool.length && pool.length % 2 === 0) break;
+      if (!pool.length) break;
+      // 짝수 맞추기만 남았으면 가장 큰 반(여럿이면 쉰 횟수가 적은 학생 있는 반)에서
+      const bigs = sizes.filter((g) => g.length === big);
+      const id = pickRest(bigs.flat());
+      rests.push(id);
+      pool.splice(pool.indexOf(id), 1);
+    }
+  } else if (pool.length % 2 === 1) {
     const minBye = Math.min(...pool.map((id) => st(id).byes));
     const cands = pool.filter((id) => st(id).byes === minBye);
     bye = cands[Math.floor(Math.random() * cands.length)];
     pool.splice(pool.indexOf(bye), 1);
   }
+  const SAME = 1e6;   // 같은 반끼리 짝 = 사실상 금지
   const cost = (arr) => {
     let c = 0;
-    for (let i = 0; i < arr.length; i += 2) { const n = st(arr[i]).opponents[arr[i + 1]] || 0; c += n * n; }
+    for (let i = 0; i < arr.length; i += 2) {
+      const n = st(arr[i]).opponents[arr[i + 1]] || 0; c += n * n;
+      if (teamOf && teamOf(arr[i]) === teamOf(arr[i + 1])) c += SAME;
+    }
     return c;
   };
-  let best = [...pool], bestCost = cost(best);
+  // 반 대항: 반별로 모아 세운 뒤 i번째와 i+n/2번째를 짝지으면 항상 다른 반끼리 (가장 큰 반 ≤ 절반)
+  const arrange = () => {
+    if (!teamOf) return shuffle([...pool]);
+    const groups = {};
+    for (const id of shuffle([...pool])) (groups[teamOf(id)] = groups[teamOf(id)] || []).push(id);
+    const line = shuffle(Object.values(groups)).sort((x, y) => y.length - x.length).flat();
+    const h = line.length / 2, out = [];
+    for (let i = 0; i < h; i++) out.push(line[i], line[i + h]);
+    return out;
+  };
+  let best = arrange(), bestCost = cost(best);
   for (let t = 0; t < 200 && bestCost > 0; t++) {
-    const arr = shuffle([...pool]); const c = cost(arr);
+    const arr = arrange(); const c = cost(arr);
     if (c < bestCost) { best = arr; bestCost = c; }
   }
   for (let t = 0; t < 2000 && bestCost > 0 && best.length >= 4; t++) {
@@ -555,7 +664,7 @@ function makePairings(uids, statsMap) {
     if (st(a).blackCount > st(b).blackCount || (st(a).blackCount === st(b).blackCount && Math.random() < 0.5)) [a, b] = [b, a];
     pairs.push([a, b]);
   }
-  return { pairs, bye };
+  return { pairs, bye, rests };
 }
 
 /** DB의 경기 정보 + 수 목록 → 화면 표시용 경기 상태 */

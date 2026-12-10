@@ -401,7 +401,9 @@ function buildRoom() {
       .sort((a, b) => (a.name > b.name ? 1 : -1)),
     matches,
     byeId: meta.byeId || null,
-    standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks),
+    standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
+    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
+    restIds: meta.restIds ? Object.keys(meta.restIds) : [],
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
@@ -484,6 +486,30 @@ function render() {
   return renderStand();
 }
 
+/* ---------- 반 대항: 우리 반 고르기 ---------- */
+function myTeam() { return room && me ? teamOfPlayer(R.players[me.playerId], room.settings) : null; }
+/** 반 고르기가 필요한지 (리그 시작 전에는 바꿀 수도 있음) */
+function teamPickHtml() {
+  if (!room || !isTeamMode(room.settings) || !R.players[me.playerId]) return '';
+  const cur = myTeam();
+  if (cur && room.round > 0) return '';
+  return `<div class="tp-title">${cur ? `우리 반: <b>${esc(cur)}</b> <small>(시작 전에는 바꿀 수 있어요)</small>` : '<b>우리 반을 골라 주세요!</b> <small>반 대항전이에요</small>'}</div>
+    <div class="tp-btns">${room.settings.teams.map((t, i) => `<button class="tp-btn ${t === cur ? 'on' : ''}" data-team="${esc(t)}" style="--tc:${TEAM_COLORS[i % TEAM_COLORS.length]}">${esc(t)}</button>`).join('')}</div>`;
+}
+function bindTeamPick(el) {
+  el.querySelectorAll('.tp-btn').forEach((b) => {
+    b.onclick = async () => {
+      if (b.classList.contains('on')) return;
+      sfx('click');
+      try { await F.update(F.r(`rooms/${me.code}/players/${me.playerId}`), { team: b.dataset.team }); } catch (e) { toast(F.friendlyError(e)); }
+    };
+  });
+}
+function renderTeamBoard(el, opts) {
+  el.classList.toggle('hidden', !room.teamStandings);
+  if (room.teamStandings) el.innerHTML = teamBoardHtml(room.teamStandings, { myTeam: myTeam(), ...opts });
+}
+
 function setGameTag(game) {
   $('gameTag').textContent = game ? `${GAME_ICON[game]} ${GAMES[game]}` : '게임 리그';
 }
@@ -502,9 +528,17 @@ function renderLobby() {
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
     + (g === 'spot' ? `<div class="lobby-rule">🖼️ 유명한 <b>명화</b> 두 장을 비교해서 <b>달라진 곳</b>을 찾아 눌러요!<br>
         친구보다 먼저 다 찾으면 승리! 아무 데나 막 누르면 1초 동안 못 눌러요 ✖<br>시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '');
+  const tp = teamPickHtml();
+  $('teamPick').classList.toggle('hidden', !tp);
+  $('teamPick').classList.toggle('need', !!tp && !myTeam());
+  if ($('teamPick').dataset.html !== tp) { $('teamPick').dataset.html = tp; $('teamPick').innerHTML = tp; bindTeamPick($('teamPick')); }
   $('lobbyCount').textContent = `${room.players.length}명`;
+  const tm = isTeamMode(room.settings);
   $('lobbyPlayers').innerHTML = room.players
-    .map((p) => `<span class="chip ${p.id === me.playerId ? 'me' : ''} ${p.connected ? '' : 'off'}">${esc(p.name)}</span>`).join('');
+    .map((p) => {
+      const t = tm ? teamOfPlayer(R.players[p.id], room.settings) : null;
+      return `<span class="chip ${p.id === me.playerId ? 'me' : ''} ${p.connected ? '' : 'off'}">${t ? teamTag(t, room.settings.teams.indexOf(t)) : ''}${esc(p.name)}</span>`;
+    }).join('');
 }
 
 function playerPlate(m, color) {
@@ -558,6 +592,7 @@ function renderGame() {
   const isFinalState = room.state === 'final';
   const mm = myMatchSummary();
   const isBye = room.byeId === me.playerId;
+  const isRest = room.restIds.includes(me.playerId);
   const m = viewMatch();
   const banner = $('gameBanner');
   const roundTimer = room.roundEndsAt && ['omok', 'memory'].includes(room.settings.game)
@@ -621,6 +656,9 @@ function renderGame() {
         : `⏳ ${esc(oppName)}님이 생각 중...${roundTimer}`);
       bannerCls += mine ? ' myturn' : '';
     }
+  } else if (isRest) {
+    bannerHtml = `☕ 이번 라운드는 <b>쉬어요</b> — 다른 반 친구 수가 모자라서 짝이 없어요. 다음 라운드에 꼭 경기해요! 친구들 경기를 응원해 주세요.${roundTimer}`;
+    bannerCls += ' bye';
   } else if (isBye) {
     bannerHtml = `☕ 이번 라운드는 <b>부전승</b>이에요 (+${room.settings.byePts}점)! 친구들 경기를 관전해 보세요.${roundTimer}`;
     bannerCls += ' bye';
@@ -629,9 +667,11 @@ function renderGame() {
     bannerCls += ' bye';
   } else {
     bannerHtml = `🙋 이번 라운드가 끝나면 다음 라운드부터 참여해요. 지금은 관전할 수 있어요.${roundTimer}`;
+    const tp = isFinalState ? '' : teamPickHtml();
+    if (tp) bannerHtml += `<div class="team-pick need">${tp}</div>`;
   }
   banner.className = bannerCls;
-  banner.innerHTML = bannerHtml;
+  if (banner.dataset.html !== bannerHtml) { banner.dataset.html = bannerHtml; banner.innerHTML = bannerHtml; bindTeamPick(banner); }
 
   const typing = !!m && m.game === 'typing';
   const other = !!m && ['memory', 'chosung', 'spot'].includes(m.game);
@@ -704,6 +744,7 @@ function renderGame() {
   $('bracketBox').classList.toggle('hidden', !(isFinalState && room.bracket));
   if (isFinalState && room.bracket) $('bracketBox').innerHTML = `<h3>4강 토너먼트</h3>${bracketHtml(room.bracket, room.final, me.playerId)}`;
   $('liveStandings').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showResults: false, compact: true });
+  renderTeamBoard($('teamBoard'), { title: isFinalState ? '반 대항 최종 점수' : '반 대항 점수' });
   tickDeadlines();
 }
 
@@ -714,14 +755,18 @@ function renderStand() {
   const fin = room.final;
   const lastRes = st && st.results.length ? st.results[st.results.length - 1] : null;
   const resText = lastRes && lastRes.round === room.round
-    ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
+    ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, R: `☕ ${room.round}라운드는 쉬었어요 (짝 없음)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
     : '';
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
     soundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const myFinal = fin && fin.championId === me.playerId ? ' · 👑 <b>최종 우승!</b>'
       : fin && fin.runnerUpId === me.playerId ? ' · 🥈 <b>준우승</b>' : '';
-    $('standHead').innerHTML = `${fin ? championHtml(fin) : '<h1>🏁 리그 종료!</h1>'}
+    const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
+    const mt = myTeam();
+    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
+      ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>` : ''}
       ${fin ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
@@ -732,12 +777,15 @@ function renderStand() {
     $('standHead').innerHTML = `<h1>${room.round}라운드 종료</h1>
       <p class="round-res">${resText}</p>
       ${st ? `<p class="my-rank">현재 <b>${st.rank}위</b> · ${st.score}점 ${rankDelta(st, room.round)}</p>` : ''}
-      <p class="muted">선생님이 ${room.round + 1}라운드를 시작할 때까지 기다려 주세요 (총 ${room.settings.rounds}라운드)</p>`;
+      <p class="muted">선생님이 ${room.round + 1}라운드를 시작할 때까지 기다려 주세요 (총 ${room.settings.rounds}라운드)</p>
+      ${teamPickHtml() ? `<div class="team-pick need">${teamPickHtml()}</div>` : ''}`;
+    bindTeamPick($('standHead'));
   }
+  renderTeamBoard($('teamBoardStand'), { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished });
   $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished });
   const hist = st ? st.results : [];
   $('myHistory').innerHTML = `<h3>내 경기 기록</h3>` + (hist.length
-    ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
+    ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : r.type === 'R' ? '쉼 (짝 없음)' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
     : '<p class="muted">아직 기록이 없어요.</p>');
 }
 
