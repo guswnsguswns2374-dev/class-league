@@ -180,6 +180,9 @@ $('btnCreate').onclick = async () => {
         const list = JSON.parse(localStorage.getItem('omok.myRooms') || '[]');
         list.push({ code: c, at: Date.now() });
         localStorage.setItem('omok.myRooms', JSON.stringify(list));
+        const prev = localStorage.getItem('omok.prevRoom');
+        localStorage.removeItem('omok.prevRoom');
+        if (prev && prev !== c) F.update(F.r(`rooms/${prev}/meta`), { nextCode: c }).catch(() => {});
         return enterHost(c);
       }
     }
@@ -232,6 +235,8 @@ $('btnTakeOver').onclick = claim;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && active) tick(); });
 
 function leaveHost(msg) {
+  // 학생들이 새 방으로 따라올 수 있게 예전 방 코드를 기억 (새 방을 만들 때 예전 방에 새 코드를 남겨요)
+  if (code && !msg) localStorage.setItem('omok.prevRoom', code);
   unsubs.forEach((u) => u()); unsubs = [];
   closeManage();
   $('rejoinBar').classList.add('hidden');

@@ -51,7 +51,9 @@ async function init() {
   const params = new URLSearchParams(location.search);
   if (params.get('code')) { $('inCode').value = params.get('code'); checkJoinHall(); }
   const saved = store.getItem('omok.room');
-  if (saved) {
+  // 주소에 다른 방 코드가 있으면 예전 방으로 자동 입장하지 않아요
+  if (saved && params.get('code') && params.get('code') !== saved) store.removeItem('omok.room');
+  else if (saved) {
     try {
       const snap = await F.get(F.r(`rooms/${saved}/players/${uid}`));
       if (snap.exists()) return enterRoom(saved, snap.val().name);
@@ -62,9 +64,9 @@ async function init() {
 }
 
 /* ---------- 입장 ---------- */
-$('btnJoin').onclick = async () => {
-  const code = $('inCode').value.trim();
-  const name = $('inName').value.replace(/\s+/g, ' ').trim().slice(0, 12);
+$('btnJoin').onclick = () => joinRoom($('inCode').value.trim(), $('inName').value);
+async function joinRoom(code, rawName) {
+  const name = String(rawName || '').replace(/\s+/g, ' ').trim().slice(0, 12);
   if (!code || !name) { $('joinErr').textContent = '참가 코드와 이름을 모두 입력해 주세요.'; return; }
   if (!/^\d{4}$/.test(code)) { $('joinErr').textContent = '참가 코드는 숫자 4자리예요.'; return; }
   $('btnJoin').disabled = true;
@@ -90,7 +92,31 @@ $('btnJoin').onclick = async () => {
   } finally {
     $('btnJoin').disabled = false;
   }
-};
+}
+/** 선생님이 새 방을 만들면 같은 이름으로 새 방에 자동 입장 */
+let movingTo = null;
+function followNextRoom(next) {
+  if (!me || movingTo || !/^\d{4}$/.test(String(next)) || next === me.code) return;
+  movingTo = next;
+  const name = me.name;
+  toast(`선생님이 새 방(${next})을 열었어요. 새 방으로 이동해요!`, 3000);
+  setTimeout(async () => {
+    if (!me) { movingTo = null; return; }
+    leaveRoom('');
+    $('inCode').value = next;
+    $('inName').value = name;
+    await joinRoom(next, name);
+    movingTo = null;
+  }, 1800);
+}
+/** 끝난 리그 화면 등에서 나가서 다른 방 코드를 입력 */
+function exitToJoin() {
+  const name = me ? me.name : '';
+  leaveRoom('');
+  $('inCode').value = '';
+  $('inName').value = name;
+  $('inCode').focus();
+}
 $('inName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
 
 /* ---------- 🏛 명예의 전당 ---------- */
@@ -327,6 +353,7 @@ function onData() {
   if (R.metaLoaded && !R.meta) return leaveRoom('리그가 삭제됐어요.');
   if (!R.meta) return;
   if (me.leaving) return;
+  if (R.meta.nextCode) followNextRoom(String(R.meta.nextCode));
   if (!R.players[uid] && R.metaLoaded && R.loadedPlayersOnce) {
     // 내보내졌는지, 다른 기기로 옮겨졌는지 확인 후 안내
     // (내보내기/기기 이동 표시가 곧 도착하므로 잠깐 기다렸다가 알맞은 안내)
@@ -697,7 +724,10 @@ function renderStand() {
     $('standHead').innerHTML = `${fin ? championHtml(fin) : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>` : ''}
-      ${fin ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}`;
+      ${fin ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
+      <p class="muted small">선생님이 새 방을 만들면 자동으로 새 방으로 이동해요.</p>
+      <button id="btnExitRoom" class="btn ghost small">다른 방 코드로 들어가기</button>`;
+    $('btnExitRoom').onclick = exitToJoin;
   } else {
     $('standHead').innerHTML = `<h1>${room.round}라운드 종료</h1>
       <p class="round-res">${resText}</p>
