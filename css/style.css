@@ -390,7 +390,6 @@ body.host .standings { font-size: 1.08rem; }
 .gi-typing { --gc: #2a74d1; --gt: #e5f0fd; }
 .gi-memory { --gc: #d4453b; --gt: #fdeceb; }
 .gi-chosung { --gc: #0f8a65; --gt: #e2f6ef; }
-.gi-spot { --gc: #b27a00; --gt: #fff3d1; }
 .form-grid select { padding: 7px 8px; border: 1.5px solid var(--line-2); border-radius: 9px; font-size: .95rem; font-family: var(--font-body); font-weight: 600; color: var(--ink); background: #fff; }
 .lobby-game { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; text-align: left; margin: 8px auto 14px; padding: 14px; border-radius: 14px; background: var(--tint); border: 1px solid var(--line); }
 .lobby-game .gc-txt { gap: 2px; }
@@ -540,15 +539,12 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 }
 
 /* ===========================================================
-   짝맞추기 · 초성퀴즈 · 틀린그림찾기 공용
+   짝맞추기 · 초성퀴즈 · 국기 퀴즈 공용
    =========================================================== */
 .game-col { min-width: 0; background: #fff; border-radius: var(--radius); padding: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
 .gc-body { position: relative; }
 .tg-pl.turn { border-color: var(--mint); box-shadow: 0 0 0 4px rgba(95, 212, 180, .25); }
 .watch-game { margin-top: 8px; }
-.game-layout.wide-game { grid-template-columns: minmax(0, 1fr); }
-.game-layout.wide-game .side-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
-.game-layout.wide-game .sp-pair { --sp-maxh: calc(100vh - 330px); }
 @keyframes ringPop { from { scale: .4; opacity: 0; } 70% { scale: 1.12; } }
 
 /* ---------- 짝맞추기 🃏 ---------- */
@@ -605,66 +601,6 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .qz-log li.opp { background: #ffeef4; }
 .qz-log li small { color: var(--muted); }
 
-/* ---------- 틀린그림찾기 🖼️ ---------- */
-.sp-title { text-align: center; margin: 0 0 8px; font-family: var(--font-cute); font-weight: 700; font-size: 1.1rem; }
-.sp-title small { color: var(--muted); font-family: var(--font-body); }
-.sp-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; position: relative; }
-.sp-pair { --sp-maxh: 70vh; }
-.sp-pic { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #f5f6f9; line-height: 0;
-  touch-action: manipulation; -webkit-user-select: none; user-select: none; width: fit-content; max-width: 100%; justify-self: center; }
-/* 그림 크기 = 화면에 두 그림이 다 들어오게 (표시·누른 위치 계산 모두 캔버스 크기 기준) */
-.sp-pic canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--sp-maxh); }
-.sp-tag { position: absolute; top: 6px; left: 6px; z-index: 2; background: rgba(255, 255, 255, .85); border-radius: 999px; padding: 2px 10px;
-  font-size: .78rem; line-height: 1.5; pointer-events: none; }
-.sp-marks { position: absolute; inset: 0; pointer-events: none; }
-.sp-ring { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 4px solid var(--mint);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, .8); animation: ringPop .35s ease-out; }
-.sp-ring.pa { border-color: var(--sky); }
-.sp-ring.pb { border-color: var(--pink); }
-.sp-ring.pb.off { transform: translate(-50%, -50%) scale(1.25); }
-.sp-ring.left { border-color: var(--butter-d); border-style: dashed; }
-.sp-pop, .sp-miss { position: absolute; transform: translate(-50%, -50%); font-size: 2rem; line-height: 1; pointer-events: none; }
-.sp-pop { animation: ringPop .5s ease-out; }
-.sp-miss { color: var(--red); font-family: var(--font-cute); font-weight: 700; text-shadow: 0 0 4px #fff, 0 0 8px #fff; animation: ringPop .3s ease-out; }
-.sp-pair.can .sp-pic { cursor: crosshair; border-color: #d8cffb; }
-.sp-pair.locked .sp-pic { filter: grayscale(.5); cursor: not-allowed; }
-.sp-pair.veil .sp-pic canvas { filter: blur(14px); }
-.sp-countdown { display: none; position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
-  font-family: var(--font-cute); font-weight: 700; font-size: 4rem; color: var(--primary-d); text-shadow: 0 0 10px #fff, 0 0 20px #fff; white-space: nowrap; }
-.sp-countdown.show { display: block; animation: ringPop .35s ease-out; }
-.sp-countdown.end { font-size: 2.2rem; color: var(--ink); background: rgba(255, 255, 255, .85); padding: 10px 22px; border-radius: 20px; }
-.gc-body { position: relative; }
-.sp-legend { text-align: center; margin-top: 8px; font-size: .9rem; color: var(--muted); }
-.sp-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--mint); margin: 0 4px 0 10px; vertical-align: -1px; }
-.sp-legend .dot.pa { border-color: var(--sky); }
-.sp-legend .dot.pb { border-color: var(--pink); }
-.sp-legend .dot.left { border-color: var(--butter-d); border-style: dashed; }
-/* 선생님 화면: 명화 불러오기 확인 */
-.spot-gallery { margin-top: 10px; }
-.sg-head { font-family: var(--font-cute); font-weight: 700; color: var(--ink); margin-bottom: 6px; }
-.sg-sum { font-family: var(--font-body); color: var(--muted); font-size: .88rem; margin-left: 6px; }
-.sg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.sg-list figure { margin: 0; position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #f5f6f9; }
-.sg-list img { width: 100%; height: 64px; object-fit: cover; display: block; }
-.sg-list figcaption { font-size: .7rem; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.sg-list figure.ok { border-color: #b6eedb; }
-.sg-list figure.bad { opacity: .45; border-color: #ffc9d3; }
-.sg-list figure.bad::after { content: '❌'; position: absolute; top: 4px; right: 4px; }
-.sg-list figure.ok::after { content: '✅'; position: absolute; top: 4px; right: 4px; font-size: .8rem; }
-
-@media (max-width: 700px) {
-  /* 가로로 넓은 그림은 폰에서 위아래로, 두 그림이 한 화면에 */
-  .sp-pair.wide { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .game-layout.wide-game .sp-pair.wide, .sp-pair.wide { --sp-maxh: max(140px, calc((100vh - 300px) / 2)); }
-  #gameCol[data-game=spot] .match-title { display: none; }
-  #gameCol[data-game=spot] .tg-panels { margin: 0 0 6px; }
-  #gameCol[data-game=spot] .tg-pl { padding: 3px 8px; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-  #gameCol[data-game=spot] .tg-score { font-size: 1.25rem; }
-  #gameCol[data-game=spot] .tg-sub { display: none; }
-  .sp-title { font-size: .95rem; margin-bottom: 4px; }
-  .sp-title small { display: none; }
-  .sp-legend { font-size: .8rem; }
-}
 @media (max-width: 520px) {
   .game-col { padding: 8px; }
   .mem-card, .mem-card > span { border-radius: 10px; }
@@ -760,7 +696,7 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .pv-hud b { color: var(--primary-d); }
 .pv-sky { position: relative; width: 100%; flex: 1; border-radius: 12px; background: linear-gradient(#e3f3ff, #f8fbff); }
 .pv-ground { width: 100%; height: 8px; border-radius: 6px; background: var(--mint); margin-top: -6px; }
-.pv-ground.shake, .pv-pic.shake { animation: pvShake .35s ease 2; }
+.pv-ground.shake { animation: pvShake .35s ease 2; }
 @keyframes pvShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .pv-word { position: absolute; top: -30px; padding: 3px 10px; border-radius: 10px; background: #fff; border: 2px solid var(--sky);
   font-family: var(--font-cute); font-weight: 700; font-size: 1.05rem; transition-property: top; transition-timing-function: linear; white-space: nowrap; }
@@ -795,16 +731,6 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .pv-qrow .nm { font-size: .85rem; white-space: nowrap; }
 .pv-qrow .sc { font-family: var(--font-cute); font-weight: 700; font-size: 1.2rem; color: var(--primary-d); min-width: 1.2em; text-align: center; }
 .pv-qrow.ok { border-color: var(--mint-d); background: #eafbf5; transform: scale(1.03); }
-
-/* 틀린그림찾기 */
-.pv-spothead { font-size: .9rem; color: var(--muted); }
-.pv-spothead b { color: var(--pink-d); font-size: 1.1rem; }
-.pv-pics { display: flex; gap: 10px; width: 100%; justify-content: center; }
-.pv-pic { position: relative; width: min(150px, calc(50% - 5px)); aspect-ratio: 15 / 14; border-radius: 6px; overflow: hidden;
-  background: linear-gradient(#cfeaff 0 55%, #bfe8a8 55%); border: 6px solid #d9a441; box-shadow: inset 0 0 0 2px #a87a22, 0 3px 6px rgba(0,0,0,.15); }
-.pv-em { position: absolute; font-size: 1.6rem; transform: translate(-50%, -50%); line-height: 1; }
-.pv-ring { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 3.5px solid var(--red); border-radius: 50%; animation: ringPop .3s ease; }
-.pv-x { position: absolute; transform: translate(-50%, -50%); font-size: 1.4rem; animation: pvFade .9s ease .4s forwards; }
 
 /* ===========================================================
    소개 화면 (선생님 첫 화면)

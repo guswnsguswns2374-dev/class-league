@@ -7,7 +7,7 @@ let me = null;                 // { playerId, name, code }
 let R = null;                  // DB 원본 데이터 { meta, players, presence, stats, matches }
 let room = null;               // 화면용으로 가공한 방 상태
 let unsubs = [];
-const matchSubs = new Map();   // matchId -> unsubscribe (종목별 진행 기록: moves, typing, flips, quiz, spot)
+const matchSubs = new Map();   // matchId -> unsubscribe (종목별 진행 기록: moves, typing, flips, quiz)
 const dataCache = {};          // matchId -> 진행 기록
 const subLoaded = new Set();   // 첫 데이터가 도착한 경기
 let spectatingId = null;
@@ -313,7 +313,7 @@ function stopEngine() {
   if (ge) { ge.inst.destroy(); ge = null; }
 }
 function syncEngine(m) {
-  if (!m || !['memory', 'chosung', 'flag', 'spot'].includes(m.game)) { stopEngine(); return; }
+  if (!m || !['memory', 'chosung', 'flag'].includes(m.game)) { stopEngine(); return; }
   const mine = !spectatingId && (m.black.id === me.playerId || m.white.id === me.playerId);
   const key = `${m.id}|${mine ? 'play' : 'watch'}`;
   if (ge && ge.key !== key) stopEngine();
@@ -321,8 +321,7 @@ function syncEngine(m) {
     const el = $('gcBody');
     let inst;
     if (m.game === 'memory') inst = new MemoryBoard(el, { onFlip: (c, n) => sendFlip(m.id, c, n), onWake: () => renderGame() });
-    else if (m.game === 'chosung' || m.game === 'flag') inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
-    else inst = new SpotGame(el, { mode: mine ? 'play' : 'watch', onReport: (st, found) => sendSpot(m.id, st, found) });
+    else inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
     ge = { key, inst, id: m.id };
     const wait = m.startAt - serverNow();
     if (wait > 0) setTimeout(() => renderGame(), wait + 60);   // "곧 시작" 안내 바꾸기
@@ -342,10 +341,6 @@ async function sendAnswer(mid, w, it) {
   } catch (e) { return false; }
 }
 /* 찾았을 때만 저장 (헛손질 수는 다음에 찾을 때 같이). t = 마지막으로 찾은 서버 시각 */
-function sendSpot(mid, st, found) {
-  if (!found) return;
-  F.set(F.r(`rooms/${me.code}/spot/${mid}/${uid}`), { ...st, t: F.serverTimestamp() }).catch(() => toast('저장하지 못했어요. 인터넷을 확인해 주세요.'));
-}
 
 /* ---------- 데이터 처리 ---------- */
 function onData() {
@@ -529,8 +524,7 @@ function renderLobby() {
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
     + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 띄어쓰기는 상관없어요.<br>대륙과 글자 수를 알려 주고, 시간이 반쯤 지나면 💡초성 힌트가 나와요.</div>` : '')
-    + (g === 'spot' ? `<div class="lobby-rule">🖼️ 유명한 <b>명화</b> 두 장을 비교해서 <b>달라진 곳</b>을 찾아 눌러요!<br>
-        친구보다 먼저 다 찾으면 승리! 아무 데나 막 누르면 1초 동안 못 눌러요 ✖<br>시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '');
+;
   const tp = teamPickHtml();
   $('teamPick').classList.toggle('hidden', !tp);
   $('teamPick').classList.toggle('need', !!tp && !myTeam());
@@ -652,11 +646,6 @@ function renderGame() {
     } else if (full.game === 'chosung' || full.game === 'flag') {
       bannerHtml = `${pre}${full.game === 'flag' ? '🏳️ <b>국기 퀴즈!</b> 나라 이름을' : 'ㄱㄴ <b>초성퀴즈!</b> 낱말을'} 먼저 쓰고 Enter · 맞힌 개수 ${myColor(full) === 1 ? full.sa : full.sb} : ${myColor(full) === 1 ? full.sb : full.sa}`;
       bannerCls += ' myturn';
-    } else if (full.game === 'spot') {
-      const mine = myColor(full) === 1 ? full.a : full.b;
-      bannerHtml = mine.n >= full.count ? `${pre}🎉 다 찾았어요! 판정 중...`
-        : `${pre}🔍 <b>달라진 곳 ${full.count - mine.n}곳</b> 남았어요! <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
-      bannerCls += ' myturn';
     } else if (full.pendingWin) {
       bannerHtml = `${pre}🎯 오목 완성! 판정 중...`;
     } else {
@@ -685,13 +674,11 @@ function renderGame() {
   if (banner.dataset.html !== bannerHtml) { banner.dataset.html = bannerHtml; banner.innerHTML = bannerHtml; bindTeamPick(banner); }
 
   const typing = !!m && m.game === 'typing';
-  const other = !!m && ['memory', 'chosung', 'flag', 'spot'].includes(m.game);
+  const other = !!m && ['memory', 'chosung', 'flag'].includes(m.game);
   $('boardCol').classList.toggle('hidden', !m || typing || other);
   $('typingCol').classList.toggle('hidden', !typing);
   $('gameCol').classList.toggle('hidden', !other);
   $('gameCol').dataset.game = other ? m.game : '';
-  // 틀린그림찾기는 그림을 크게 (순위표는 아래로)
-  document.querySelector('#vGame .game-layout').classList.toggle('wide-game', !!m && m.game === 'spot');
   const title = m ? `${m.isFinal ? matchLabel(m) : `${m.round}라운드 · ${m.no}경기`}${spectatingId ? ' (관전)' : ''}` : '';
   const canLeaveWatch = !!spectatingId && !isFinalState;
   if (other) {

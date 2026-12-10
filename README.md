@@ -1,10 +1,10 @@
-# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 · 틀린그림찾기 리그 (Firebase 버전)
+# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 리그 (Firebase 버전)
 
 서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 게임 리그입니다.
 설치 방법은 **[설치안내.md](설치안내.md)** 를 보세요.
 
 - 학생: `index.html` / 선생님: `host.html`
-- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈**, **명화 틀린그림찾기** (방을 만들 때 선택)
+- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈** (방을 만들 때 선택)
 - **🏛 명예의 전당**: 라운드가 끝날 때마다 리그 점수를 반(선생님 컴퓨터)별로 누적, 종목별 순위
 - **🎬 종목 미리보기**: 선생님이 리그를 만들 때 종목을 고르면 옆(휴대폰은 아래)에 그 게임 장면이 짧게 자동 재생돼요
 - **✨ 소개 화면**: 선생님 주소(host.html)에 처음 들어가면 별별리그 소개 페이지가 먼저 나오고, "리그 시작하기"로 방 만들기 화면으로 가요
@@ -21,8 +21,8 @@
   **서로 다른 반 친구끼리만** 매칭돼요(같은 상대 반복 최소화·흑백 균형은 그대로). 반 인원이 달라 짝이 없는 학생은 그 라운드를 **쉬어요(0점)**,
   쉬는 학생은 돌아가며 정해져요. 승부는 **경기당 평균 점수**(반 총점 ÷ 그 반이 치른 경기 수, 쉼은 빼고)로 가려서 반 인원이 달라도 공평하고, 점수판(막대)이 선생님·학생 화면에 나와요. 결승·4강은 개인전이에요.
 - 선생님 화면이 심판 역할(매칭, 승패 판정, 시간 초과, 점수)을 합니다.
-- 보안 규칙(`database.rules.json`): 학생은 자기 이름, 접속 상태, 자기 경기의 수·카드·정답·찾은 곳, 기권, 자기 타자 점수만 쓸 수 있어요.
-  (짝맞추기 차례 어기기, 초성퀴즈 엉터리 정답은 선생님 화면이 검사해서 지워요. 틀린그림찾기는 한 번에 1곳씩만 늘릴 수 있어요)
+- 보안 규칙(`database.rules.json`): 학생은 자기 이름, 접속 상태, 자기 경기의 수·카드·정답, 기권, 자기 타자 점수만 쓸 수 있어요.
+  (짝맞추기 차례 어기기, 초성퀴즈 엉터리 정답은 선생님 화면이 검사해서 지워요)
   타자 점수는 하트가 늘어나거나 점수가 줄어드는 쓰기가 막혀 있어요. 점수표와 경기 결과는 방을 만든 선생님만 쓸 수 있어요.
 
 ## 파일
@@ -41,7 +41,6 @@ img/flags/                국기 그림 SVG 192개 + LICENSE (flag-icons, MIT)
 js/hall.js                명예의 전당 (누적 순위 계산·화면)
 js/preview.js             종목 미리보기 (움직이는 예시 장면, 소개 화면·리그 만들기)
 js/sfx.js                 효과음 (소리 파일 없이 브라우저에서 합성, 스피커 버튼으로 켜고 끄기)
-js/spot.js                틀린그림찾기 (명화 목록 SPOT_ARTS, 달라진 곳 만들기, 대신 그림)
 js/student.js, js/host.js
 database.rules.json       Realtime Database 보안 규칙
 ```
@@ -57,12 +56,11 @@ rooms/{코드}/matches/{id}  이번 라운드 경기 (선생님만 기록, 4강�
 rooms/{코드}/meta/bracket   4강 토너먼트 대진 (seeds: 1~4위, sf1·sf2: 4강 결과)
 rooms/{코드}/meta/autoNextAt 다음 라운드 자동 시작 시각 (settings.autoNext 켜짐, settings.autoDelay 초)
 rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생 (settings.teamMode, settings.teams = 반 이름 목록)
-                           오목 외 종목은 seed(같은 문제·카드·그림), startAt 포함 (+ limit, level, pairs, qcount, qtime, count, art)
+                           오목 외 종목은 seed(같은 문제·카드), startAt 포함 (+ limit, level, pairs, qcount, qtime)
 rooms/{코드}/moves/{id}/{000..} 오목 수 기록 (자기 차례인 학생만 기록, 덮어쓰기 불가)
 rooms/{코드}/typing/{id}/{uid}  타자 점수·하트·콤보·공격 수 (본인만 기록)
 rooms/{코드}/flips/{id}/{000..}  짝맞추기 뒤집은 카드 {c, t, by} (c=-1: 시간 초과로 선생님 화면이 차례 넘김)
 rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
-rooms/{코드}/spot/{id}/{uid}     틀린그림찾기 찾은 개수·번호·헛손질 {n, f, x, t}
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
 halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산)
@@ -77,7 +75,6 @@ hallJoin/{hid}/{uid}       연결 코드 입력 (쓰기만 가능, 키와 같으
 
 ## 출처
 - 국기 그림: [flag-icons](https://github.com/lipis/flag-icons) — MIT License, © 2013 Panayiotis Lipiridis (`img/flags/LICENSE`)
-- 틀린그림찾기 명화: 위키미디어 공용(Wikimedia Commons)의 퍼블릭 도메인 그림 (고흐·호쿠사이·다빈치·페르메이르·쇠라·브뤼헐·모네·르누아르, 모두 저작권 보호기간이 끝난 작품). 사이트에 저장하지 않고 위키미디어에서 바로 불러오며, 경기 화면에 제목과 화가를 표시해요.
 - 글꼴: [Pretendard](https://github.com/orioncactus/pretendard) — SIL Open Font License 1.1, jsDelivr CDN에서 불러옴
 - Firebase JavaScript SDK — Apache License 2.0, Google CDN(gstatic)에서 불러옴
 - 효과음은 Web Audio로 직접 합성(파일 없음), 로고·아이콘·낱말 목록은 이 프로젝트에서 직접 만든 것이에요.

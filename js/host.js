@@ -30,8 +30,6 @@ const FIELDS = [
   { k: 'memoryPairs', games: 'memory', label: '카드 수', options: [[6, '6쌍 (12장) 쉬움'], [8, '8쌍 (16장)'], [10, '10쌍 (20장)'], [12, '12쌍 (24장)'], [15, '15쌍 (30장) 어려움']] },
   { k: 'quizCount', games: 'chosung flag', label: '문제 수', unit: '문제 (3~20)' },
   { k: 'quizTime', games: 'chosung flag', label: '한 문제 시간', unit: '초 (10~60)' },
-  { k: 'spotCount', games: 'spot', label: '달라진 곳 개수', options: [[3, '3곳 (쉬움)'], [4, '4곳'], [5, '5곳'], [6, '6곳'], [7, '7곳'], [8, '8곳 (어려움)']] },
-  { k: 'spotTime', games: 'spot', label: '한 판 시간', unit: '초 (30~300)' },
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
   { k: 'autoDelay', label: '자동 시작까지 쉬는 시간', options: [[5, '5초'], [10, '10초'], [15, '15초'], [20, '20초'], [30, '30초'], [60, '1분']] },
   { k: 'winPts', label: '승리 점수', unit: '점' },
@@ -71,17 +69,13 @@ function formHtml(prefix, settings) {
     시간의 절반이 지나면 첫 글자 힌트가 나와요. 문제가 다 끝나면 많이 맞힌 사람이 이겨요. 보너스 = 맞힌 개수 차이가 클수록 커요.</p>
   <p class="muted small" data-game="flag">🏳️ <b>국기 퀴즈</b>: 두 사람에게 같은 국기가 동시에 나와요. 나라 이름을 <b>먼저</b> 입력하면 1점! (띄어쓰기 상관없고, 터키·튀르키예처럼 다른 이름도 정답)
     쉬운 나라·보통·어려운 나라가 섞여서 나오고, 대륙과 글자 수를 알려 줘요. 시간의 절반이 지나면 초성 힌트가 나와요.
-    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>
-  <div class="muted small" data-game="spot">🖼️ <b>명화 틀린그림찾기</b>: 두 사람에게 같은 명화와 같은 '달라진 곳'이 나와요. 달라진 곳을 <b>먼저 다 찾으면</b> 승리!
-    아무 데나 누르면 1초 동안 못 눌러요. 시간이 끝나면 많이 찾은 사람(같으면 먼저 찾은 사람)이 이겨요. 보너스 = 빨리 다 찾을수록 커요.
-    <div class="spot-gallery" data-gallery></div></div>`;
+    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>`;
 }
 /** 종목에 따라 필요한 칸만 보이기 */
 function bindForm(prefix, box) {
   const apply = () => {
     const g = (box.querySelector(`input[name="${prefix}_game"]:checked`) || {}).value || 'omok';
     box.querySelectorAll('[data-game]').forEach((el) => el.classList.toggle('hidden', !el.dataset.game.split(' ').includes(g)));
-    if (g === 'spot') renderSpotGallery(box.querySelector('[data-gallery]'));
 
     if (prefix === 's') showPreview(g);
   };
@@ -109,21 +103,6 @@ function showPreview(game) {
   if (!gamePreview) gamePreview = new GamePreview($('pvBox'));
   placePreview();
   gamePreview.show(game);
-}
-/** 명화 목록 미리보기 (이 컴퓨터에서 불러와지는 그림만 경기에 써요) */
-function renderSpotGallery(el) {
-  if (!el || el.dataset.done) return;
-  el.dataset.done = '1';
-  el.innerHTML = `<div class="sg-head">명화 불러오기 확인 <span class="sg-sum">확인 중...</span></div><div class="sg-list">${SPOT_ARTS.map((a, i) => `<figure data-i="${i}" class="wait"><img alt="" src="${esc(a.src)}" loading="lazy"><figcaption>${esc(a.title)}</figcaption></figure>`).join('')}</div>`;
-  let ok = 0, bad = 0;
-  probeSpotArts((i, good) => {
-    const f = el.querySelector(`figure[data-i="${i}"]`);
-    if (f) { f.className = good ? 'ok' : 'bad'; }
-    good ? ok++ : bad++;
-    el.querySelector('.sg-sum').textContent = ok + bad < SPOT_ARTS.length ? `확인 중... (${ok}개 OK)`
-      : ok ? `✅ ${ok}개 사용 가능${bad ? ` · ❌ ${bad}개는 이 인터넷에서 안 열려서 빼고 해요` : ''}`
-        : '❌ 명화를 불러오지 못했어요 (학교 인터넷 차단?). 대신 그린 그림으로 해요.';
-  });
 }
 function readForm(prefix) {
   const out = {};
@@ -280,7 +259,6 @@ function enterHost(c) {
     if (s.val() === true && active) markOnline();
   }));
   if (!boardMode) claim();
-  probeSpotArts();
   clearInterval(tickTimer);
   tickTimer = setInterval(tick, 500);
 }
@@ -377,7 +355,7 @@ function buildRoom() {
   };
 }
 function isLive(state) { return state === 'playing' || state === 'final'; }
-/** 경기 종목의 진행 기록 (moves / typing / flips / quiz / spot) */
+/** 경기 종목의 진행 기록 (moves / typing / flips / quiz) */
 function gameData(m) { return R[GAME_PATH[m.game || 'omok']] || {}; }
 const delKeys = (path, obj, fromKey) => {
   const up = {};
@@ -402,7 +380,6 @@ function process() {
     if (m.game === 'typing') { processTyping(id, m); continue; }
     if (m.game === 'memory') { processMemory(id, m); continue; }
     if (m.game === 'chosung' || m.game === 'flag') { processQuiz(id, m); continue; }
-    if (m.game === 'spot') { processSpot(id, m); continue; }
     const rp = replayMoves(R.moves[id]);
     if (rp.badKey) {
       const up = {};
@@ -496,32 +473,6 @@ function processQuiz(id, m) {
   }
 }
 
-/* 틀린그림찾기: 먼저 다 찾으면 승리, 시간이 끝나면 개수 비교 */
-function processSpot(id, m, timeUp = false) {
-  const v = matchCache[id];
-  if (!v) return;
-  const A = v.a, B = v.b, N = v.count;
-  const lim = (m.limit || room.settings.spotTime);
-  if (A.n >= N || B.n >= N) {
-    let w;
-    if (A.n >= N && B.n >= N) w = (A.t || Infinity) <= (B.t || Infinity) ? m.black : m.white;
-    else w = A.n >= N ? m.black : m.white;
-    const t = (w === m.black ? A.t : B.t) || serverNow();
-    const dur = Math.max(0, (t - m.startAt) / 1000);
-    const bonus = Math.round(room.settings.speedBonus * Math.max(0, 1 - dur / lim));
-    endMatch(id, w, `${N}곳 다 찾음! 🔍`, { bonus, recordTime: true, endedAt: Math.min(t, m.startAt + lim * 1000) });
-    return;
-  }
-  if (!timeUp) return;
-  let w = null;
-  if (A.n !== B.n) w = A.n > B.n ? m.black : m.white;
-  else if (A.n > 0 && A.t !== B.t) w = (A.t || Infinity) < (B.t || Infinity) ? m.black : m.white;
-  const hi = Math.max(A.n, B.n), lo = Math.min(A.n, B.n);
-  const bonus = w ? Math.round(room.settings.speedBonus * Math.min(1, (hi - lo) / N)) : 0;
-  endMatch(id, w, w ? `시간 종료 · ${hi} : ${lo}곳${hi === lo ? ' (먼저 찾은 사람 승)' : ''}` : `시간 종료 · ${hi} : ${lo} (무승부)`,
-    { bonus, endedAt: m.startAt + lim * 1000 });
-}
-
 /* 시간 검사 (0.5초마다) */
 let autoStarting = false;
 function tick() {
@@ -545,10 +496,6 @@ function tick() {
       continue;
     }
     if (m.game === 'chosung' || m.game === 'flag') continue;      // process()에서 판정
-    if (m.game === 'spot') {
-      if (now >= m.startAt + (m.limit || s.spotTime) * 1000 + 1500) processSpot(id, m, true);
-      continue;
-    }
     if (m.game === 'memory') {
       const v = matchCache[id];
       if (!v) continue;
@@ -689,24 +636,10 @@ function newMatch(no, round, b, w, now, s, extra = {}) {
   if (s.game === 'typing') { m.limit = s.typingTime; m.level = s.typingLevel; }
   if (s.game === 'memory') m.pairs = s.memoryPairs;
   if (s.game === 'chosung' || s.game === 'flag') { m.qcount = s.quizCount; m.qtime = s.quizTime; }
-  if (s.game === 'spot') { m.count = s.spotCount; m.limit = s.spotTime; m.art = extra.art ?? pickArt(); }
   return m;
-}
-/** 틀린그림찾기 명화 고르기 (최근에 안 쓴 그림 먼저) */
-const usedArts = [];
-function pickArt() {
-  const ok = [...spotOk];
-  if (!ok.length) return -1;
-  const fresh = ok.filter((i) => !usedArts.includes(i));
-  const pool = fresh.length ? fresh : ok;
-  const a = pool[Math.floor(Math.random() * pool.length)];
-  usedArts.push(a);
-  if (usedArts.length > Math.max(1, ok.length - 1)) usedArts.shift();
-  return a;
 }
 function roundEndsAtFor(s, now) {
   if (s.game === 'typing') return now + 4000 + s.typingTime * 1000;
-  if (s.game === 'spot') return now + 4000 + s.spotTime * 1000;
   if (s.game === 'chosung' || s.game === 'flag') return now + 4000 + s.quizCount * (s.quizTime * 1000 + QUIZ_GAP_MS);
   if (s.game === 'memory') return s.roundTime > 0 ? now + 4000 + s.roundTime * 1000 : null;
   return s.roundTime > 0 ? now + s.roundTime * 1000 : null;
@@ -731,9 +664,7 @@ async function startRound() {
   const now = Math.round(serverNow());
   const { pairs, bye, rests } = makePairings(connected, statsMap, teamMode ? teamOf : null);
   const matches = {};
-  // 틀린그림찾기는 한 라운드의 모든 경기가 같은 명화 (관전·비교가 재미있게)
-  const shared = s.game === 'spot' ? { art: pickArt() } : {};
-  pairs.forEach(([b, w], i) => { matches[`r${round}m${i + 1}`] = newMatch(i + 1, round, b, w, now, s, shared); });
+  pairs.forEach(([b, w], i) => { matches[`r${round}m${i + 1}`] = newMatch(i + 1, round, b, w, now, s); });
   const up = {
     ...clearedGameData(), matches,
     'meta/round': round, 'meta/state': 'playing', 'meta/roundStartedAt': now,
@@ -806,8 +737,7 @@ async function startSemis() {
   if (!confirm(`🏅 4강 토너먼트\n4강 1경기: ${S[0].rank}위 ${S[0].name} vs ${S[3].rank}위 ${S[3].name}\n4강 2경기: ${S[1].rank}위 ${S[1].name} vs ${S[2].rank}위 ${S[2].name}\n\n이긴 두 사람이 결승전에서 만나요. 시작할까요?\n(비기면 리그 순위가 높은 학생이 올라가요)${note}`)) return;
   const s = room.settings;
   const now = Math.round(serverNow());
-  const shared = s.game === 'spot' ? { art: pickArt() } : {};
-  const extra = { ...shared, isFinal: true, stage: 'semi' };
+  const extra = { isFinal: true, stage: 'semi' };
   ending.clear();
   hostResumedAt = 0;
   closeWatch();
@@ -984,7 +914,7 @@ async function transferPlayer(oldId, newId) {
           up[`matches/${mid}/points/${newId}`] = m.points[oldId];
         }
         // 종목별 진행 기록도 새 접속 것으로
-        for (const k of ['typing', 'spot']) {
+        for (const k of ['typing']) {
           if (R[k][mid] && R[k][mid][oldId]) {
             up[`${k}/${mid}/${newId}`] = R[k][mid][oldId];
             up[`${k}/${mid}/${oldId}`] = null;
@@ -1262,7 +1192,7 @@ function renderHallModal() {
       <h4>저장된 리그 기록 (${leagues.length})</h4>
       <p class="muted small">라운드가 끝날 때마다 자동으로 저장돼요. 연습으로 한 리그는 [삭제]하면 누적 점수에서 빠져요.</p>
       <div class="ha-leagues">${leagues.length ? leagues.map(([lid, L]) => `<div class="ha-league">
-          <span>${fmtDate(L.at)}</span><span>${GAME_ICON[L.game] || ''} ${esc(GAMES[L.game] || L.game)}</span>
+          <span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : esc(GAME_OLD_NAMES[L.game] || L.game)}</span>
           <span class="muted small">코드 ${esc(L.code || '')} · ${L.rounds || 0}라운드 · ${(L.list || []).length}명${L.champ ? ` · 👑 ${esc(L.champ)}` : ''}</span>
           <button class="btn ghost small danger" data-del="${esc(lid)}">삭제</button></div>`).join('') : '<p class="muted small">아직 없어요.</p>'}</div>
       <h4>🔗 다른 컴퓨터에서도 쓰기</h4>
@@ -1523,7 +1453,7 @@ function resultRow(m) {
   const a = typing ? '' : '⚫ ', b = typing ? '' : '⚪ ';
   const v = matchCache[m.id];
   const detail = !typing ? ` · ${m.moves}수 · ${fmtTime(m.duration)}`
-    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제', spot: '곳' }[m.game] || ''}`;
+    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제' }[m.game] || ''}`;
   return `<div class="rr">
       <span class="wno">${matchLabel(m, true)}</span>
       <span class="${m.winner === m.blackId ? 'winner' : ''}">${a}${esc(m.blackName)}</span>
@@ -1639,7 +1569,7 @@ function stopWatchEngine() {
   $('watchGame').classList.add('hidden');
 }
 function syncWatchEngine(m) {
-  const want = ['memory', 'chosung', 'flag', 'spot'].includes(m.game);
+  const want = ['memory', 'chosung', 'flag'].includes(m.game);
   if (!want) { stopWatchEngine(); return; }
   if (watchEng && watchEng.id !== m.id) stopWatchEngine();
   const el = $('watchGame');
@@ -1647,7 +1577,8 @@ function syncWatchEngine(m) {
   if (!watchEng) {
     const inst = m.game === 'memory' ? new MemoryBoard(el, {})
       : m.game === 'chosung' || m.game === 'flag' ? new QuizPlay(el, {})
-        : new SpotGame(el, { mode: 'watch' });
+        : null;
+    if (!inst) return;
     watchEng = { id: m.id, inst };
   }
   watchEng.inst.update(m, null);
