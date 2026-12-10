@@ -16,6 +16,9 @@ let gridKey = '';
 let watchId = null;
 let watchBoard = null;
 let tickTimer = null;
+/* 📺 보기 전용 화면 (다른 반 전자칠판): host.html?board=코드 → 판정·조작 없이 화면만 */
+const BOARD = (() => { const v = new URLSearchParams(location.search).get('board'); return v && /^\d{4}$/.test(v) ? v : null; })();
+let boardMode = false;
 
 /* ---------- 설정 폼 ---------- */
 const FIELDS = [
@@ -147,9 +150,10 @@ async function init() {
     $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
     return;
   }
-  ensureHall().catch(() => {});
+  if (!BOARD) ensureHall().catch(() => {});
   $('setupForm').innerHTML = formHtml('s', null);
   bindForm('s', $('setupForm'));
+  if (BOARD) return enterBoard(BOARD);
   const saved = localStorage.getItem('omok.hostRoom');
   if (saved) {
     try {
@@ -214,9 +218,51 @@ $('btnCreate').onclick = async () => {
   }
 };
 
+async function enterBoard(c) {
+  try {
+    const meta = (await F.get(F.r(`rooms/${c}/meta`))).val();
+    if (!meta) throw new Error(`참가 코드 ${c} 방을 찾을 수 없어요. 코드를 확인해 주세요.`);
+  } catch (e) {
+    introSeen = true;
+    render();
+    toast(e.message || F.friendlyError(e), 5000);
+    return;
+  }
+  boardMode = true;
+  introSeen = true;
+  document.body.classList.add('board-mode');
+  enterHost(c);
+}
+/** 보기 전용 화면: 선생님이 새 방을 만들면 따라가기 */
+function followBoard(next) {
+  unsubs.forEach((u) => u()); unsubs = [];
+  closeWatch();
+  history.replaceState(null, '', location.pathname + `?board=${next}` + (F.EMU ? '&emu' : ''));
+  toast(`선생님이 새 방(${next})을 만들어서 화면을 옮겼어요`, 4000);
+  lobbyFormFor = null; gridKey = '';
+  enterHost(next);
+}
+$('btnBoardGo').onclick = () => {
+  const c = $('inBoardCode').value.trim();
+  if (!/^\d{4}$/.test(c)) return toast('참가 코드 4자리를 입력해 주세요.');
+  location.href = location.pathname + `?board=${c}` + (F.EMU ? '&emu' : '');
+};
+function boardLink() { return location.origin + location.pathname + `?board=${code}` + (F.EMU ? '&emu' : ''); }
+function openShare() {
+  $('shareLink').value = boardLink();
+  $('shareCode').textContent = code;
+  $('shareModal').classList.remove('hidden');
+}
+$('btnCloseShare').onclick = () => $('shareModal').classList.add('hidden');
+$('shareModal').onclick = (e) => { if (e.target.id === 'shareModal') $('shareModal').classList.add('hidden'); };
+$('btnCopyShare').onclick = async () => {
+  try { await navigator.clipboard.writeText($('shareLink').value); toast('주소를 복사했어요. 다른 반 선생님께 보내 주세요'); }
+  catch (e) { $('shareLink').select(); toast('주소를 길게 누르거나 Ctrl+C로 복사해 주세요'); }
+};
+
 function enterHost(c) {
   code = c;
-  localStorage.setItem('omok.hostRoom', c);
+  if (!boardMode) localStorage.setItem('omok.hostRoom', c);
   R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {} };
   for (const k of GAME_DATA_KEYS) R[k] = {};
   const base = `rooms/${c}`;
@@ -230,7 +276,7 @@ function enterHost(c) {
   unsubs.push(F.onValue(F.r('.info/connected'), (s) => {
     if (s.val() === true && active) markOnline();
   }));
-  claim();
+  if (!boardMode) claim();
   probeSpotArts();
   clearInterval(tickTimer);
   tickTimer = setInterval(tick, 500);
@@ -261,7 +307,12 @@ function leaveHost(msg) {
   closeManage();
   $('rejoinBar').classList.add('hidden');
   clearInterval(tickTimer);
-  localStorage.removeItem('omok.hostRoom');
+  if (!boardMode) localStorage.removeItem('omok.hostRoom');
+  if (boardMode) {
+    boardMode = false;
+    document.body.classList.remove('board-mode');
+    history.replaceState(null, '', location.pathname + (F.EMU ? '?emu' : ''));
+  }
   code = null; R = null; room = null; active = false;
   closeWatch();
   render();
@@ -273,8 +324,9 @@ function onData() {
   if (!R) return;
   if (R.metaLoaded && !R.meta) return leaveHost('리그가 삭제됐어요.');
   if (!R.meta) return;
+  if (boardMode && R.meta.nextCode && R.meta.nextCode !== code) return followBoard(R.meta.nextCode);
   const wasActive = active;
-  active = R.meta.hostSession === mySession;
+  active = !boardMode && R.meta.hostSession === mySession;
   if (wasActive && !active) F.onDisconnect(F.r(`rooms/${code}/meta/hostOnline`)).cancel().catch(() => {});
   room = buildRoom();
   // 예전 접속이 이미 사라진 이어하기 요청은 정리
@@ -1288,14 +1340,23 @@ function render() {
     return;
   }
   if (!room) { show('vLoading'); return; }
-  $('passiveNotice').classList.toggle('hidden', active);
+  $('passiveNotice').classList.toggle('hidden', active || boardMode);
   setGameTag(room.settings.game);
+  if (boardMode) {
+    $('topInfo').innerHTML = `<span class="pill board-pill">📺 보기 전용</span><span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
+      <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? '<span class="pill team-pill">반 대항</span>' : ''}`;
+    if (room.state === 'lobby') return renderLobby();
+    if (isLive(room.state)) return renderPlay();
+    return renderStand();
+  }
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? '<span class="pill team-pill">반 대항</span>' : ''}
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
+    <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">📺 화면 공유</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>
     <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
   $('btnManage').onclick = openManage;
+  $('btnShare').onclick = openShare;
   $('btnHallTop').onclick = openHall;
   $('btnNewRoom').onclick = () => {
     if (!confirm('지금 방에서 나가 새 방을 만들까요?\n(지금 리그 기록은 12시간 뒤 자동 삭제돼요. 필요하면 먼저 CSV로 저장하세요.)')) return;

@@ -1048,3 +1048,25 @@ select.need { border-color: var(--pink); }
 
 .tb-title small { font-weight: 500; color: var(--muted); font-size: .8rem; }
 .tb-total small:first-child { margin: 0 2px 0 0; font-weight: 600; }
+
+/* 📺 보기 전용 화면 (다른 반 전자칠판) */
+.board-pill { background: var(--star); color: var(--primary); font-weight: 700; }
+.board-mode #btnStart, .board-mode #lobbyForm, .board-mode #btnSaveSettings, .board-mode .lobby-grid > .card:last-child,
+.board-mode .play-tools .btn, .board-mode #autoSlot, .board-mode #standHead .btn-row, .board-mode .final-call,
+.board-mode .kick, .board-mode #watchActions, .board-mode #rejoinBar, .board-mode #passiveNotice { display: none !important; }
+.board-mode .lobby-grid { grid-template-columns: minmax(0, 1fr); max-width: 900px; margin: 0 auto; }
+.board-mode .match-card { cursor: pointer; }
+.board-join { margin: 18px 0 4px; padding: 14px; border: 1px dashed var(--line-2); border-radius: 14px; text-align: left; }
+.bj-title { font-weight: 700; margin-bottom: 8px; }
+.bj-title small { color: var(--muted); font-weight: 500; }
+.bj-row { display: flex; gap: 8px; }
+.bj-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 700; letter-spacing: .1em; }
+.share-box { max-width: 620px; }
+.share-steps { padding-left: 20px; line-height: 1.6; }
+.share-steps li + li { margin-top: 12px; }
+.share-row { display: flex; gap: 8px; margin-top: 6px; }
+.share-row input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-size: .9rem; background: var(--tint); }
+.share-code { font-size: 1.2rem; color: var(--primary); letter-spacing: .08em; }
+
+.board-mode .host-only { display: none !important; }
+#lobbyPlayers .team-cols, #lobbyPlayers .team-none { width: 100%; }

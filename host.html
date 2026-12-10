@@ -6,10 +6,10 @@
   <title>별별리그 (선생님)</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261214">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261214">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261215">
   <meta name="theme-color" content="#1f2b5e">
-  <link rel="stylesheet" href="css/style.css?v=20261214">
+  <link rel="stylesheet" href="css/style.css?v=20261215">
 </head>
 <body class="host">
   <header class="topbar">
@@ -87,6 +87,10 @@
       <div id="setupForm"></div>
       <button id="btnCreate" class="btn primary big">방 만들기</button>
       <button id="btnHallSetup" class="btn ghost hall-btn">명예의 전당 보기</button>
+      <div class="board-join">
+        <div class="bj-title">📺 다른 선생님이 만든 방을 이 화면에 띄우기 <small>(보기 전용 · 다른 반 전자칠판용)</small></div>
+        <div class="bj-row"><input id="inBoardCode" inputmode="numeric" maxlength="4" placeholder="참가 코드 4자리"><button id="btnBoardGo" class="btn">화면 띄우기</button></div>
+      </div>
       <p class="muted small">방을 만들면 4자리 참가 코드가 생겨요. 학생들은 이 사이트 첫 화면에서 코드를 입력하고 들어옵니다.</p>
      </div>
      <aside id="setupSide" class="setup-side"><div id="pvBox" class="card pv-box"></div></aside>
@@ -99,7 +103,7 @@
           <div class="muted">참가 코드</div>
           <div id="bigCode" class="big-code"></div>
           <div class="join-url">접속 주소: <b id="joinUrl"></b></div>
-          <div class="muted small">이 화면(선생님 화면)은 리그가 끝날 때까지 닫지 마세요. 승패 판정과 시간 계산을 이 화면이 해요.</div>
+          <div class="muted small host-only">이 화면(선생님 화면)은 리그가 끝날 때까지 닫지 마세요. 승패 판정과 시간 계산을 이 화면이 해요.</div>
           <h3 class="mt">입장한 학생 <span id="lobbyCount" class="badge"></span></h3>
           <div id="lobbyPlayers" class="chips big-chips"></div>
           <div class="rejoin-help host-help">
@@ -169,6 +173,21 @@
     </div>
   </div>
 
+  <!-- 화면 공유 창 -->
+  <div id="shareModal" class="modal hidden">
+    <div class="modal-box share-box">
+      <button id="btnCloseShare" class="modal-close" aria-label="닫기">✕</button>
+      <h2>📺 다른 반 전자칠판에 띄우기</h2>
+      <p class="muted">다른 반 선생님이 아래 방법 중 하나로 열면, 이 화면이 <b>보기 전용</b>으로 똑같이 나와요. (대기실 코드·경기 현황·순위·반 대항 점수)</p>
+      <ol class="share-steps">
+        <li><b>주소 보내기:</b> 이 주소를 복사해서 메신저로 보내고, 전자칠판에서 열어요.
+          <div class="share-row"><input id="shareLink" readonly><button id="btnCopyShare" class="btn primary">복사</button></div></li>
+        <li><b>코드로 열기:</b> 전자칠판에서 선생님 화면 주소를 열고 [방 만들기] 화면 아래 <b>"다른 선생님이 만든 방을 이 화면에 띄우기"</b>에 코드 <b id="shareCode" class="share-code"></b> 입력</li>
+      </ol>
+      <p class="muted small">진행(라운드 시작, 판정, 학생 관리)은 지금 이 화면에서만 해요. 보기 전용 화면은 몇 개를 열어도 괜찮고, 이 화면에서 새 방을 만들면 자동으로 따라가요.</p>
+    </div>
+  </div>
+
   <!-- 학생 관리 창 -->
   <div id="manageModal" class="modal hidden">
     <div class="modal-box">
@@ -191,14 +210,14 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20261214"></script>
-  <script src="js/common.js?v=20261214"></script>
-  <script src="js/typing.js?v=20261214"></script>
-  <script src="js/memory.js?v=20261214"></script>
-  <script src="js/quiz.js?v=20261214"></script>
-  <script src="js/spot.js?v=20261214"></script>
-  <script src="js/hall.js?v=20261214"></script>
-  <script src="js/preview.js?v=20261214"></script>
-  <script type="module" src="js/host.js?v=20261214"></script>
+  <script src="js/sfx.js?v=20261215"></script>
+  <script src="js/common.js?v=20261215"></script>
+  <script src="js/typing.js?v=20261215"></script>
+  <script src="js/memory.js?v=20261215"></script>
+  <script src="js/quiz.js?v=20261215"></script>
+  <script src="js/spot.js?v=20261215"></script>
+  <script src="js/hall.js?v=20261215"></script>
+  <script src="js/preview.js?v=20261215"></script>
+  <script type="module" src="js/host.js?v=20261215"></script>
 </body>
 </html>
