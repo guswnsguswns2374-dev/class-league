@@ -6,11 +6,14 @@
    학생 이름 기준으로 합산해요 (같은 이름 = 같은 학생)
    =========================================================== */
 
+/** 지금 있는 종목의 기록만 (없어진 종목 기록은 순위·개수에서 빼요) */
+function hallLeagueOk(L) { return !!L && (!L.game || !!GAMES[L.game]); }
+
 /** 종목별(또는 'all') 누적 순위 */
 function hallTotals(hall, game) {
   const map = new Map();
   for (const L of Object.values((hall && hall.leagues) || {})) {
-    if (!L || (game !== 'all' && L.game !== game)) continue;
+    if (!hallLeagueOk(L) || (game !== 'all' && L.game !== game)) continue;
     const list = Array.isArray(L.list) ? L.list : Object.values(L.list || {});
     for (const p of list) {
       if (!p || !p.n) continue;
@@ -28,7 +31,7 @@ function hallTotals(hall, game) {
 }
 
 function hallLeagueCount(hall, game) {
-  return Object.values((hall && hall.leagues) || {}).filter((L) => L && (game === 'all' || L.game === game)).length;
+  return Object.values((hall && hall.leagues) || {}).filter((L) => hallLeagueOk(L) && (game === 'all' || L.game === game)).length;
 }
 
 /**

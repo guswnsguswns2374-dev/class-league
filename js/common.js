@@ -321,8 +321,8 @@ const GAME_SVG = (() => {
 /* 종목별로 경기 진행 기록이 저장되는 곳 (rooms/코드/아래) */
 const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', flag: 'quiz' };
 const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz'];
-/** 지금은 없어진 종목 (예전 명예의 전당 기록 이름 표시용) */
-const GAME_OLD_NAMES = { spot: '🖼️ 틀린그림찾기' };
+/** 없어진 종목 (명예의 전당에 남은 기록은 선생님 화면이 지워요) */
+const GAME_REMOVED = ['spot'];
 /** 라운드를 새로 시작할 때 지울 경기 기록 */
 function clearedGameData() {
   const o = { matches: null, resign: null };

@@ -1127,7 +1127,7 @@ async function openHall() {
   renderHallModal();
   if (hallUnsub) hallUnsub();
   if (!hallId) return;
-  hallUnsub = F.onValue(F.r(`halls/${hallId}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; renderHallModal(); });
+  hallUnsub = F.onValue(F.r(`halls/${hallId}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; purgeRemovedGames(); renderHallModal(); });
   if (hallOwner) F.get(F.r(`hallKeys/${hallId}`)).then((sn) => { hallKey = sn.val() || ''; renderHallModal(); }).catch(() => {});
 }
 function closeHall() {
@@ -1172,6 +1172,14 @@ $('btnIntroStart2').onclick = () => startFromIntro();
 $('btnIntroHall').onclick = openHall;
 $('btnBackIntro').onclick = () => { introSeen = false; sessionStorage.removeItem('byeol.intro'); render(); window.scrollTo(0, 0); };
 
+/** 없어진 종목(틀린그림찾기)의 명예의 전당 기록 지우기 (방장 컴퓨터만) */
+function purgeRemovedGames() {
+  if (!hallOwner || !hallId || !hallData) return;
+  const up = {};
+  for (const [lid, L] of Object.entries(hallData.leagues || {})) if (L && GAME_REMOVED.includes(L.game)) up[lid] = null;
+  if (Object.keys(up).length) F.update(F.r(`halls/${hallId}/leagues`), up).catch(() => {});
+}
+
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;
   renderHall($('hallBody'), hallData, {
@@ -1181,7 +1189,7 @@ function renderHallModal() {
   });
   const adm = $('hallAdmin');
   if (!hallData) { adm.innerHTML = ''; return; }
-  const leagues = Object.entries(hallData.leagues || {}).filter(([, L]) => L).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  const leagues = Object.entries(hallData.leagues || {}).filter(([, L]) => hallLeagueOk(L)).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   const fmtDate = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const connectCode = hallKey ? `${hallId}-${hallKey}` : '';
   adm.innerHTML = `<details class="hall-admin" ${hallOwner ? '' : 'open'}>
@@ -1192,7 +1200,7 @@ function renderHallModal() {
       <h4>저장된 리그 기록 (${leagues.length})</h4>
       <p class="muted small">라운드가 끝날 때마다 자동으로 저장돼요. 연습으로 한 리그는 [삭제]하면 누적 점수에서 빠져요.</p>
       <div class="ha-leagues">${leagues.length ? leagues.map(([lid, L]) => `<div class="ha-league">
-          <span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : esc(GAME_OLD_NAMES[L.game] || L.game)}</span>
+          <span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : esc(L.game || '')}</span>
           <span class="muted small">코드 ${esc(L.code || '')} · ${L.rounds || 0}라운드 · ${(L.list || []).length}명${L.champ ? ` · 👑 ${esc(L.champ)}` : ''}</span>
           <button class="btn ghost small danger" data-del="${esc(lid)}">삭제</button></div>`).join('') : '<p class="muted small">아직 없어요.</p>'}</div>
       <h4>🔗 다른 컴퓨터에서도 쓰기</h4>
