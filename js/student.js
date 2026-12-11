@@ -42,19 +42,20 @@ const MSG_MOVED = '다른 기기(새 접속)에서 이어서 하고 있어요. �
 /* ---------- 시작 ---------- */
 async function init() {
   if (!F.isConfigured()) return F.showConfigError();
-  try {
-    uid = await F.signIn(F.TEST);
-    F.trackOnline(uid);
-  } catch (e) {
-    $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
-    return;
-  }
+  // 서버(Firebase)에는 참가 코드를 알고 나서 연결해요 (코드 첫 자리로 서버가 정해져요)
+  F.setSessionOnly(F.TEST);
   const params = new URLSearchParams(location.search);
   if (params.get('code')) { $('inCode').value = params.get('code'); checkJoinHall(); }
   const saved = store.getItem('omok.room');
   // 주소에 다른 방 코드가 있으면 예전 방으로 자동 입장하지 않아요
   if (saved && params.get('code') && params.get('code') !== saved) store.removeItem('omok.room');
   else if (saved) {
+    try {
+      uid = await F.use(F.serverOfCode(saved));
+    } catch (e) {
+      $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
+      return;
+    }
     try {
       const snap = await F.get(F.r(`rooms/${saved}/players/${uid}`));
       if (snap.exists()) return enterRoom(saved, snap.val().name);
@@ -72,6 +73,8 @@ async function joinRoom(code, rawName) {
   if (!/^\d{4}$/.test(code)) { $('joinErr').textContent = '참가 코드는 숫자 4자리예요.'; return; }
   $('btnJoin').disabled = true;
   try {
+    const sv = F.serverOfCode(code);
+    uid = await F.use(sv);
     const meta = (await F.get(F.r(`rooms/${code}/meta`))).val();
     if (!meta) throw new Error('참가 코드를 찾을 수 없어요. 다시 확인해 주세요.');
     if (meta.state === 'finished') throw new Error('이미 끝난 리그예요.');
@@ -87,6 +90,7 @@ async function joinRoom(code, rawName) {
     if (same) data.rejoinOf = same[0];
     await F.set(F.r(`rooms/${code}/players/${uid}`), data);
     $('joinErr').textContent = '';
+    F.keepOnly([sv]);      // 예전 방이 다른 서버였으면 그 연결은 끊어요
     enterRoom(code, name);
   } catch (e) {
     $('joinErr').textContent = e.code ? F.friendlyError(e) : e.message;
@@ -129,8 +133,10 @@ async function checkJoinHall() {
   const seq = ++codeCheckSeq;
   joinHallId = null;
   $('btnHallJoin').classList.add('hidden');
-  if (!/^\d{4}$/.test(c) || !uid) return;
+  if (!/^\d{4}$/.test(c) || me) return;
   try {
+    uid = await F.use(F.serverOfCode(c));
+    if (seq !== codeCheckSeq) return;
     const hid = (await F.get(F.r(`rooms/${c}/meta/hallId`))).val();
     if (seq !== codeCheckSeq || !hid) return;
     joinHallId = hid;
@@ -141,17 +147,21 @@ $('inCode').addEventListener('input', checkJoinHall);
 $('btnHallJoin').onclick = () => { if (joinHallId) openHall(joinHallId, 'all'); };
 $('btnHallLobby').onclick = () => { if (R && R.meta && R.meta.hallId) openHall(R.meta.hallId, room ? room.settings.game : 'all'); };
 
-function openHall(hid, game) {
+async function openHall(hid, game) {
   hallOpenId = hid; hallGame = game || 'all'; hallData = null;
   $('hallModal').classList.remove('hidden');
   renderHallModal();
-  if (hallUnsub) hallUnsub();
+  if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+  // 명예의 전당은 서버 1에 있어요
+  try { await F.ready(0); F.setServerOnline(0, true); } catch (e) { /* 아래에서 오류 표시 */ }
+  if (hallOpenId !== hid || $('hallModal').classList.contains('hidden')) return;
   hallUnsub = F.onValue(F.r(`halls/${hid}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; renderHallModal(); },
     () => { $('hallBody').innerHTML = '<p class="muted center">명예의 전당을 불러오지 못했어요.</p>'; });
 }
 function closeHall() {
   $('hallModal').classList.add('hidden');
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+  if (me) F.keepOnly([F.serverOfCode(me.code)]);   // 서버 1 연결은 다시 끊어요 (방이 다른 서버일 때)
 }
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;

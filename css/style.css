@@ -87,6 +87,18 @@ h3 { font-size: 1.05rem; margin: .2em 0 .6em; letter-spacing: -0.02em; }
 .online-pill.warn { background: #fff6da; border-color: #f6e2a0; color: #8a6100; }
 .online-pill.danger { background: #ffe8ec; border-color: #ffc9d3; color: var(--red); }
 .online-pill.danger b { color: var(--red); }
+.online-pill .sv.warn b { color: #8a6100; }
+.online-pill .sv.danger b { color: var(--red); }
+.server-pick { margin: 14px 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.server-pick .sp-head { font-weight: 700; margin-bottom: 8px; }
+.server-pick .sp-head .muted { font-weight: 500; margin-left: 4px; }
+.server-pick .sp-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.server-pick .sp-opt { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--tint); }
+.server-pick .sp-opt:has(input:checked) { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(31, 43, 94, .12); }
+.server-pick .sp-opt span { display: flex; flex-direction: column; line-height: 1.25; font-weight: 700; }
+.server-pick .sp-opt small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+.server-pick .sp-opt.warn small { color: #8a6100; }
+.server-pick .sp-opt.danger small { color: var(--red); font-weight: 700; }
 .pill.gold { background: #fff6da; border-color: #f6e2a0; color: #8a6100; }
 .badge { background: var(--primary); color: #fff; border-radius: 999px; padding: 2px 9px; font-size: .78rem; vertical-align: middle; }
 

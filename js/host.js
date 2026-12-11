@@ -123,41 +123,99 @@ function setGameTag(game) {
   if (t) t.textContent = `${GAME_ICON[game] || ''} ${GAMES[game] || ''}`.trim();
 }
 
-/* ---------- 전체 동시 접속 수 (모든 반 합계) ---------- */
-const ONLINE_LIMIT = 100;   // Firebase 무료(Spark) 요금제 동시 접속 한도
-let onlineCount;
+/* ---------- 동시 접속 수 (서버별, 모든 반 합계) ---------- */
+const ONLINE_LIMIT = 100;   // Firebase 무료(Spark) 요금제 동시 접속 한도 (서버마다)
+const onlineCounts = {};    // 서버 번호 → 접속 수 (null: 규칙 게시 전)
+const onlineWatching = new Set();
+const MULTI = F.SERVERS.length > 1;
+/** 방 만들기 화면: 모든 서버를 연결해서 접속 수를 봐요 */
 function watchOnlineCount() {
+  if (boardMode || BOARD) return;
+  F.keepOnly(F.SERVERS);
+  for (const i of F.SERVERS) {
+    if (onlineWatching.has(i)) continue;
+    onlineWatching.add(i);
+    F.ready(i).then(() => F.watchOnline(i, (n) => { onlineCounts[i] = n; updateOnlinePill(); }))
+      .catch(() => { onlineCounts[i] = undefined; updateOnlinePill(); });
+  }
+  updateOnlinePill();
+}
+const levelOf = (n) => (n == null ? '' : n >= ONLINE_LIMIT * 0.9 ? 'danger' : n >= ONLINE_LIMIT * 0.7 ? 'warn' : '');
+function updateOnlinePill() {
   const el = $('onlinePill');
+  if (boardMode || BOARD) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
-  el.onclick = () => toast(onlineCount === null
-    ? 'Firebase 보안 규칙을 새 버전으로 다시 게시하면 접속 수가 보여요. (설치안내 3단계)'
-    : `지금 별별리그에 접속한 화면 수예요. 모든 반의 선생님 화면·학생·전자칠판을 합친 수이고, 무료 요금제는 ${ONLINE_LIMIT}까지 동시에 쓸 수 있어요.`, 5000);
-  F.watchOnline((n) => {
-    onlineCount = n;
-    el.classList.toggle('warn', n !== null && n >= ONLINE_LIMIT * 0.7 && n < ONLINE_LIMIT * 0.9);
-    el.classList.toggle('danger', n !== null && n >= ONLINE_LIMIT * 0.9);
-    el.innerHTML = n === null ? '🌐 접속 수 <b>?</b>' : `🌐<span class="lbl"> 전체 접속</span> <b>${n}</b><small>/${ONLINE_LIMIT}</small>`;
-  });
+  const inRoom = code ? F.serverOfCode(code) : null;
+  const show = inRoom !== null ? [inRoom] : F.SERVERS;
+  const worst = show.map((i) => onlineCounts[i]).reduce((w, n) => (n == null ? w : Math.max(w, n)), -1);
+  el.classList.toggle('warn', levelOf(worst) === 'warn');
+  el.classList.toggle('danger', levelOf(worst) === 'danger');
+  const num = (i) => (onlineCounts[i] == null ? '?' : onlineCounts[i]);
+  if (!MULTI) {
+    el.innerHTML = onlineCounts[0] === null ? '🌐 접속 수 <b>?</b>' : `🌐<span class="lbl"> 전체 접속</span> <b>${num(0)}</b><small>/${ONLINE_LIMIT}</small>`;
+  } else if (inRoom !== null) {
+    el.innerHTML = `🌐<span class="lbl"> ${F.serverName(inRoom)} 접속</span> <b>${num(inRoom)}</b><small>/${ONLINE_LIMIT}</small>`;
+  } else {
+    el.innerHTML = '🌐 ' + F.SERVERS.map((i) => `<span class="sv ${levelOf(onlineCounts[i])}"><span class="lbl">서버</span>${i + 1} <b>${num(i)}</b></span>`).join(' · ');
+  }
+  renderServerPick();
+}
+$('onlinePill').onclick = () => {
+  const vals = F.SERVERS.map((i) => onlineCounts[i]);
+  if (vals.some((n) => n === null)) return toast('Firebase 보안 규칙을 새 버전으로 다시 게시하면 접속 수가 보여요. (서버마다 따로 게시, 설치안내 3단계)', 5000);
+  toast(MULTI
+    ? `서버마다 따로 세요. 모든 반의 선생님 화면·학생·전자칠판을 합친 수이고, 서버 하나에 ${ONLINE_LIMIT}까지 동시에 쓸 수 있어요. 방을 만들 때 여유 있는 서버를 고르세요.`
+    : `지금 별별리그에 접속한 화면 수예요. 모든 반의 선생님 화면·학생·전자칠판을 합친 수이고, 무료 요금제는 ${ONLINE_LIMIT}까지 동시에 쓸 수 있어요.`, 6000);
+};
+
+/** 방 만들기 화면의 서버 고르기 (서버가 2개 이상일 때만) */
+let serverChoice = 'auto';
+function autoServer() {
+  // 접속 수를 아는 서버 중 가장 여유 있는 곳 (같으면 앞 번호)
+  let best = F.SERVERS[0], bestN = Infinity;
+  for (const i of F.SERVERS) { const n = onlineCounts[i]; if (typeof n === 'number' && n < bestN) { best = i; bestN = n; } }
+  return best;
+}
+function chosenServer() {
+  if (!MULTI) return 0;
+  const i = Number(serverChoice);
+  return serverChoice !== 'auto' && F.SERVERS.includes(i) ? i : autoServer();
+}
+function renderServerPick() {
+  const box = $('serverPick');
+  if (!MULTI) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const opt = (v, label, sub, lv) => `<label class="sp-opt ${lv}"><input type="radio" name="server" value="${v}" ${String(serverChoice) === String(v) ? 'checked' : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+  const key = JSON.stringify([serverChoice, F.SERVERS.map((i) => onlineCounts[i])]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const a = autoServer();
+  box.innerHTML = `<div class="sp-head">🌐 서버 고르기 <span class="muted small">서버마다 동시 접속 ${ONLINE_LIMIT}까지 · 학생은 참가 코드만 쓰면 알아서 맞는 서버로 들어가요</span></div>
+    <div class="sp-opts">${opt('auto', '자동', `여유 있는 ${F.serverName(a)}`, '')}${F.SERVERS.map((i) => {
+      const n = onlineCounts[i];
+      return opt(i, F.serverName(i), n == null ? '접속 수 ?' : `지금 ${n}/${ONLINE_LIMIT}`, levelOf(n));
+    }).join('')}</div>`;
+  box.querySelectorAll('input[name=server]').forEach((inp) => { inp.onchange = () => { serverChoice = inp.value; renderServerPick(); }; });
 }
 
 /* ---------- 시작 ---------- */
 async function init() {
   if (!F.isConfigured()) return F.showConfigError();
   try {
-    uid = await F.signIn(false);
+    uid = await F.use(BOARD ? F.serverOfCode(BOARD) : 0);
   } catch (e) {
     $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
     return;
   }
-  F.trackOnline(uid);
-  if (!BOARD) watchOnlineCount();
   if (!BOARD) ensureHall().catch(() => {});
   $('setupForm').innerHTML = formHtml('s', null);
   bindForm('s', $('setupForm'));
   if (BOARD) return enterBoard(BOARD);
+  watchOnlineCount();
   const saved = localStorage.getItem('omok.hostRoom');
   if (saved) {
     try {
+      uid = await F.use(F.serverOfCode(saved));
       const meta = (await F.get(F.r(`rooms/${saved}/meta`))).val();
       if (meta && meta.hostUid === uid) return enterHost(saved);
     } catch (e) { /* 무시 */ }
@@ -174,8 +232,9 @@ async function cleanupOldRooms() {
   for (const it of list) {
     if (Date.now() - it.at > 12 * 3600 * 1000) {
       try {
+        const me = await F.ready(F.serverOfCode(it.code));
         const meta = (await F.get(F.r(`rooms/${it.code}/meta`))).val();
-        if (meta && meta.hostUid === uid) await F.remove(F.r(`rooms/${it.code}`));
+        if (meta && meta.hostUid === me) await F.remove(F.r(`rooms/${it.code}`));
       } catch (e) { /* 무시 */ }
     } else keep.push(it);
   }
@@ -189,8 +248,10 @@ $('btnCreate').onclick = async () => {
     const input = readForm('s');
     if (input.teamMode && parseTeams(input.teams).length < 2) { toast('반 대항전은 반 이름을 2개 이상 써 주세요. (예: 1반, 2반)'); return; }
     const settings = sanitizeSettings(input);
+    const sv = chosenServer();
+    uid = await F.use(sv);
     for (let t = 0; t < 30; t++) {
-      const c = String(1000 + Math.floor(Math.random() * 9000));
+      const c = F.randomCodeFor(sv);
       const metaRef = F.r(`rooms/${c}/meta`);
       const old = (await F.get(metaRef)).val();
       if (old) {
@@ -207,7 +268,13 @@ $('btnCreate').onclick = async () => {
         localStorage.setItem('omok.myRooms', JSON.stringify(list));
         const prev = localStorage.getItem('omok.prevRoom');
         localStorage.removeItem('omok.prevRoom');
-        if (prev && prev !== c) F.update(F.r(`rooms/${prev}/meta`), { nextCode: c }).catch(() => {});
+        // 예전 방에 새 코드를 남겨 학생들이 따라오게 해요 (예전 방이 다른 서버면 연결을 끊기 전에 꼭 보내요)
+        if (prev && prev !== c) {
+          await Promise.race([
+            F.ready(F.serverOfCode(prev)).then(() => F.update(F.r(`rooms/${prev}/meta`), { nextCode: c })).catch(() => {}),
+            new Promise((res) => setTimeout(res, 5000)),
+          ]);
+        }
         return enterHost(c);
       }
     }
@@ -235,9 +302,11 @@ async function enterBoard(c) {
   enterHost(c);
 }
 /** 보기 전용 화면: 선생님이 새 방을 만들면 따라가기 */
-function followBoard(next) {
+async function followBoard(next) {
   unsubs.forEach((u) => u()); unsubs = [];
   closeWatch();
+  try { await F.use(F.serverOfCode(next)); } catch (e) { /* 무시 */ }
+  F.keepOnly([F.serverOfCode(next)]);
   history.replaceState(null, '', location.pathname + `?board=${next}` + (F.EMU ? '&emu' : ''));
   toast(`선생님이 새 방(${next})을 만들어서 화면을 옮겼어요`, 4000);
   lobbyFormFor = null; gridKey = '';
@@ -263,6 +332,9 @@ $('btnCopyShare').onclick = async () => {
 
 function enterHost(c) {
   code = c;
+  // 방에 들어가면 이 방의 서버(+ 명예의 전당이 있는 서버 1)만 연결해 둬요
+  F.keepOnly(boardMode ? [F.serverOfCode(c)] : [0, F.serverOfCode(c)]);
+  updateOnlinePill();
   if (!boardMode) localStorage.setItem('omok.hostRoom', c);
   R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {} };
   for (const k of GAME_DATA_KEYS) R[k] = {};
@@ -315,6 +387,7 @@ function leaveHost(msg) {
   }
   code = null; R = null; room = null; active = false;
   closeWatch();
+  watchOnlineCount();
   render();
   if (msg) toast(msg, 4000);
 }
@@ -1097,7 +1170,7 @@ let hallLinkTried = '';
 async function ensureHall() {
   if (hallId) {
     try {
-      hallOwner = (await F.get(F.r(`halls/${hallId}/owners/${uid}`))).val() === true;
+      hallOwner = (await F.get(F.r(`halls/${hallId}/owners/${F.uidOf(0)}`))).val() === true;
     } catch (e) { hallOwner = false; }
     return;
   }
@@ -1107,7 +1180,7 @@ async function createHall() {
   for (let t = 0; t < 8; t++) {
     const id = hallRandom(6), key = hallRandom(8);
     try {
-      await F.set(F.r(`halls/${id}`), { info: { name: '우리 반', createdAt: F.serverTimestamp() }, owners: { [uid]: true } });
+      await F.set(F.r(`halls/${id}`), { info: { name: '우리 반', createdAt: F.serverTimestamp() }, owners: { [F.uidOf(0)]: true } });
     } catch (e) { continue; }   // 이미 있는 번호면 다시
     await F.set(F.r(`hallKeys/${id}`), key);
     hallId = id; hallOwner = true;
@@ -1255,8 +1328,8 @@ async function connectHall(raw) {
   const [, id, key] = m;
   if (id === hallId && hallOwner) return toast('이미 연결된 명예의 전당이에요.');
   try {
-    await F.set(F.r(`hallJoin/${id}/${uid}`), key);
-    await F.set(F.r(`halls/${id}/owners/${uid}`), true);
+    await F.set(F.r(`hallJoin/${id}/${F.uidOf(0)}`), key);
+    await F.set(F.r(`halls/${id}/owners/${F.uidOf(0)}`), true);
   } catch (e) { return toast('연결 코드가 맞지 않아요. 다시 확인해 주세요.', 4000); }
   hallId = id; hallOwner = true; lastHallSig = '';
   localStorage.setItem('league.hall', id);
