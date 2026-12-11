@@ -297,14 +297,16 @@ function stateLabel(state) {
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
-const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈' };
-const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️' };
+const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐' };
+const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧' };
 const GAME_DESC = {
   omok: '15×15 판에서 다섯 줄 먼저!',
   typing: '떨어지는 단어를 빨리 쳐서 막기!',
   memory: '같은 그림 카드 짝을 더 많이 찾기!',
   chosung: '초성만 보고 낱말을 먼저 맞히기!',
   flag: '국기를 보고 나라 이름 먼저 맞히기!',
+  order: '1부터 순서대로 빨리 누르기!',
+  ten: '물방울을 이어 합 10 만들기!',
 };
 /* 종목 아이콘 (선 그림) — 카드·소개 화면용. 글자 사이에 쓰는 곳은 GAME_ICON(이모지) */
 const GAME_SVG = (() => {
@@ -315,11 +317,13 @@ const GAME_SVG = (() => {
     memory: w('<rect x="3.5" y="5.5" width="10" height="14" rx="2" transform="rotate(-9 8.5 12.5)"/><rect x="10.5" y="4" width="10" height="14" rx="2" fill="#fff"/><path d="m15.5 8.2.9 1.9 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="currentColor" stroke="none"/>'),
     chosung: w('<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M7 9h4.2v6.5M13.5 8.5v6.5H18"/>'),
     flag: w('<path d="M5 21V4"/><path d="M5 4.5c2.2-1.3 4.4-1.3 6.6 0s4.4 1.3 6.9 0v9c-2.5 1.3-4.7 1.3-6.9 0s-4.4-1.3-6.6 0"/><circle cx="11.8" cy="9" r="1.9" fill="currentColor" stroke="none"/>'),
+    order: w('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-opacity=".35"/><path d="M5.4 5.1 6.4 4.6v3" stroke-width="1.4"/><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><circle cx="18" cy="18" r="1.3" fill="currentColor" stroke="none" opacity=".45"/>'),
+    ten: w('<circle cx="7.5" cy="15.5" r="4.5"/><circle cx="16.5" cy="8.5" r="4.5"/><path d="M10.6 12.4l2.8-2.8" stroke-dasharray="1.6 1.6"/><path d="M5.6 14a2 2 0 0 1 1.6-1.6M14.6 7a2 2 0 0 1 1.6-1.6" stroke-width="1.4"/>'),
   };
 })();
 
 /* 종목별로 경기 진행 기록이 저장되는 곳 (rooms/코드/아래) */
-const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', flag: 'quiz' };
+const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', flag: 'quiz', order: 'typing', ten: 'typing' };
 const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz'];
 /** 없어진 종목 (명예의 전당에 남은 기록은 선생님 화면이 지워요) */
 const GAME_REMOVED = ['spot'];
@@ -334,6 +338,8 @@ const DEFAULT_SETTINGS = {
   rounds: 10, moveTime: 30, roundTime: 300,
   typingTime: 90, typingLevel: 2,
   memoryPairs: 10, quizCount: 10, quizTime: 20,
+  orderSize: 5, orderBoards: 3, orderTime: 180,
+  tenCount: 30, tenTime: 120,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], school: '', grade: 0,
   autoNext: 0, autoDelay: 15,
@@ -342,6 +348,8 @@ const LIMITS = {
   rounds: [1, 30], moveTime: [0, 300], roundTime: [0, 3600],
   typingTime: [30, 300], typingLevel: [1, 3],
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60],
+  orderSize: [3, 6], orderBoards: [1, 5], orderTime: [30, 600],
+  tenCount: [10, 80], tenTime: [30, 600],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
   teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
@@ -484,6 +492,8 @@ function gamePanelsHtml(v, meId) {
     case 'typing': return typingPanelsHtml(v, meId);
     case 'memory': return memoryPanelsHtml(v, meId);
     case 'chosung': case 'flag': return quizPanelsHtml(v, meId);
+    case 'order': return orderPanelsHtml(v, meId);
+    case 'ten': return tenPanelsHtml(v, meId);
     default: return '';
   }
 }
@@ -495,6 +505,8 @@ function gameStatusHtml(v) {
   const t = (d) => `<span class="timer" data-deadline="${d}" data-format="sec"></span>`;
   switch (v.game) {
     case 'typing': return `☔ 남은 ${t(v.endAt)}`;
+    case 'order': return `🔢 남은 ${t(v.endAt)}`;
+    case 'ten': return `💧 남은 ${t(v.endAt)}`;
     case 'chosung': case 'flag': {
       const st = quizNow(v, now);
       return st.phase === 'end' ? '판정 중' : `${GAME_ICON[v.game]} ${Math.min(st.idx + 1, v.tl.list.length)}/${v.tl.list.length}번 문제`;
@@ -526,6 +538,8 @@ function buildGameView(id, m, data, players, presence, settings) {
     case 'typing': return buildTypingView(id, m, data, players, presence, settings);
     case 'memory': return buildMemoryView(id, m, data, players, presence, settings);
     case 'chosung': case 'flag': return buildQuizView(id, m, data, players, presence, settings);
+    case 'order': return buildOrderView(id, m, data, players, presence, settings);
+    case 'ten': return buildTenView(id, m, data, players, presence, settings);
     default: return buildMatchView(id, m, data, players, presence, settings);
   }
 }

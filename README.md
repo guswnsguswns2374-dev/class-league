@@ -1,10 +1,10 @@
-# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 리그 (Firebase 버전)
+# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 · 넘버러쉬 · 버블텐 리그 (Firebase 버전)
 
 서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 게임 리그입니다.
 설치 방법은 **[설치안내.md](설치안내.md)** 를 보세요.
 
 - 학생: `index.html` / 선생님: `host.html`
-- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈** (방을 만들 때 선택)
+- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈**, **넘버러쉬**, **버블텐** (방을 만들 때 선택)
 - **🏛 명예의 전당**: 라운드가 끝날 때마다 리그 점수를 반(선생님 컴퓨터)별로 누적, 종목별 순위
 - **🎬 종목 미리보기**: 선생님이 리그를 만들 때 종목을 고르면 옆(휴대폰은 아래)에 그 게임 장면이 짧게 자동 재생돼요
 - **✨ 소개 화면**: 선생님 주소(host.html)에 처음 들어가면 별별리그 소개 페이지가 먼저 나오고, "리그 시작하기"로 방 만들기 화면으로 가요
@@ -37,6 +37,8 @@ js/typing.js              타자 대결 게임(단어 목록, 떨어지는 단�
 js/memory.js              짝맞추기 (카드판, 기록 다시 따라가기)
 js/quiz.js                초성퀴즈 (낱말 목록 QUIZ_BANK, 문제 시간표) — 국기 퀴즈도 같은 엔진
 js/flags.js               국기 퀴즈 나라 목록 (이름·다른 이름·난이도·대륙), 문제 뽑기
+js/order.js               넘버러쉬 (같은 숫자판 만들기, 누르기·멈춤, 관전용 작은 판)
+js/ten.js                 버블텐 (물방울 순서, 끌어서/눌러서 잇기, 터지는 효과)
 img/flags/                국기 그림 SVG 192개 + LICENSE (flag-icons, MIT)
 js/hall.js                명예의 전당 (누적 순위 계산·화면)
 js/preview.js             종목 미리보기 (움직이는 예시 장면, 소개 화면·리그 만들기)
@@ -56,9 +58,10 @@ rooms/{코드}/matches/{id}  이번 라운드 경기 (선생님만 기록, 4강�
 rooms/{코드}/meta/bracket   4강 토너먼트 대진 (seeds: 1~4위, sf1·sf2: 4강 결과)
 rooms/{코드}/meta/autoNextAt 다음 라운드 자동 시작 시각 (settings.autoNext 켜짐, settings.autoDelay 초)
 rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생 (settings.teamMode, settings.teams = 반 이름 목록, settings.school·grade = 학교·학년)
-                           오목 외 종목은 seed(같은 문제·카드), startAt 포함 (+ limit, level, pairs, qcount, qtime)
+                           오목 외 종목은 seed(같은 문제·카드), startAt 포함 (+ limit, level, pairs, qcount, qtime, size·boards = 넘버러쉬, tpairs = 버블텐)
 rooms/{코드}/moves/{id}/{000..} 오목 수 기록 (자기 차례인 학생만 기록, 덮어쓰기 불가)
 rooms/{코드}/typing/{id}/{uid}  타자 점수·하트·콤보·공격 수 (본인만 기록)
+                           넘버러쉬·버블텐도 같은 자리 {score: 찾은 개수/터뜨린 쌍, hp: 5, miss, done: 다 끝낸 서버 시각}
 rooms/{코드}/flips/{id}/{000..}  짝맞추기 뒤집은 카드 {c, t, by} (c=-1: 시간 초과로 선생님 화면이 차례 넘김)
 rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
 rooms/{코드}/resign/{id}   기권

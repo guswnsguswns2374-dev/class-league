@@ -349,7 +349,7 @@ function stopEngine() {
   if (ge) { ge.inst.destroy(); ge = null; }
 }
 function syncEngine(m) {
-  if (!m || !['memory', 'chosung', 'flag'].includes(m.game)) { stopEngine(); return; }
+  if (!m || !['memory', 'chosung', 'flag', 'order', 'ten'].includes(m.game)) { stopEngine(); return; }
   const mine = !spectatingId && (m.black.id === me.playerId || m.white.id === me.playerId);
   const key = `${m.id}|${mine ? 'play' : 'watch'}`;
   if (ge && ge.key !== key) stopEngine();
@@ -357,6 +357,10 @@ function syncEngine(m) {
     const el = $('gcBody');
     let inst;
     if (m.game === 'memory') inst = new MemoryBoard(el, { onFlip: (c, n) => sendFlip(m.id, c, n), onWake: () => renderGame() });
+    else if (m.game === 'order' || m.game === 'ten') {
+      const onReport = (st, done) => F.set(F.r(`rooms/${me.code}/typing/${m.id}/${uid}`), done ? { ...st, done: F.serverTimestamp() } : st).catch(() => {});
+      inst = m.game === 'ten' ? new TenPlay(el, { onReport }) : new OrderPlay(el, { onReport });
+    }
     else inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
     ge = { key, inst, id: m.id };
     const wait = m.startAt - serverNow();
@@ -556,6 +560,10 @@ function renderLobby() {
         💖 놓치면 하트가 줄어요 · 🔥 5콤보마다 상대에게 ⚡공격 단어!<br>하트가 먼저 다 떨어지면 지고, 시간이 끝나면 점수가 높은 사람이 이겨요.</div>` : '')
     + (g === 'memory' ? `<div class="lobby-rule">🃏 친구와 번갈아 카드 <b>2장</b>을 뒤집어요.<br>
         같은 그림이면 1점 + <b>한 번 더!</b> 다르면 친구 차례예요.<br>카드가 다 맞춰지면 짝을 더 많이 찾은 사람이 이겨요. 친구가 뒤집는 카드도 잘 기억해 두세요 🧠</div>` : '')
+    + (g === 'order' ? `<div class="lobby-rule">🔢 섞여 있는 숫자를 <b>1부터 순서대로</b> 빨리 눌러요! (1 → 2 → 3 …)<br>
+        틀린 숫자를 누르면 잠깐 멈춰요 ⏸ 서두르기보다 <b>정확하게!</b><br>${room.settings.orderBoards}판을 먼저 다 끝내면 승리! 시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '')
+    + (g === 'ten' ? `<div class="lobby-rule">💧 둥둥 떠 있는 물방울을 손가락·마우스로 <b>끌어서 이어요</b>. 합이 <b>10</b>이 되면 펑! 터져요.<br>
+        2개(3+7)든 3개(2+3+5)든 4개든 괜찮아요! 되돌아가면 마지막 물방울이 빠져요.<br>합이 10이 아니면 잠깐 멈춰요 · 물방울을 먼저 다 터뜨리면 승리!</div>` : '')
     + (g === 'chosung' ? `<div class="lobby-rule">ㄱㄴ 초성을 보고 낱말을 맞혀요! (예: <b>ㄱㅇㅇ</b> → 고양이)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
     + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
@@ -679,6 +687,16 @@ function renderGame() {
         bannerHtml = `${pre}🟢 <b>내 차례!</b> ${wait ? '잠깐만요...' : '카드 2장을 뒤집어요'} ${full.turnDeadline ? `<span class="timer big" data-deadline="${full.turnDeadline}" data-format="sec"></span>` : ''}${roundTimer}`;
         bannerCls += ' myturn';
       } else bannerHtml = `${pre}⏳ ${esc(full.turnId === full.black.id ? full.black.name : full.white.name)}님 차례 · 뒤집는 카드를 잘 기억해 두세요 🧠${roundTimer}`;
+    } else if (full.game === 'order') {
+      const mineSt = myColor(full) === 1 ? full.a : full.b;
+      if (mineSt.score >= full.total) bannerHtml = `${pre}🏁 다 찾았어요! 판정 중이에요...`;
+      else bannerHtml = `${pre}🔢 <b>1부터 순서대로!</b> 틀리면 잠깐 멈춰요 · 정확하게 빨리 <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
+      bannerCls += ' myturn';
+    } else if (full.game === 'ten') {
+      const mineSt = myColor(full) === 1 ? full.a : full.b;
+      if (mineSt.score >= full.total) bannerHtml = `${pre}🏁 물방울을 다 터뜨렸어요! 판정 중이에요...`;
+      else bannerHtml = `${pre}💧 <b>버블텐!</b> 물방울을 끌어서 이어 합 10을 만들어요 <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
+      bannerCls += ' myturn';
     } else if (full.game === 'chosung' || full.game === 'flag') {
       bannerHtml = `${pre}${full.game === 'flag' ? '🏳️ <b>국기 퀴즈!</b> 나라 이름을' : 'ㄱㄴ <b>초성퀴즈!</b> 낱말을'} 먼저 쓰고 Enter · 맞힌 개수 ${myColor(full) === 1 ? full.sa : full.sb} : ${myColor(full) === 1 ? full.sb : full.sa}`;
       bannerCls += ' myturn';
@@ -710,7 +728,7 @@ function renderGame() {
   if (banner.dataset.html !== bannerHtml) { banner.dataset.html = bannerHtml; banner.innerHTML = bannerHtml; bindTeamPick(banner); }
 
   const typing = !!m && m.game === 'typing';
-  const other = !!m && ['memory', 'chosung', 'flag'].includes(m.game);
+  const other = !!m && ['memory', 'chosung', 'flag', 'order', 'ten'].includes(m.game);
   $('boardCol').classList.toggle('hidden', !m || typing || other);
   $('typingCol').classList.toggle('hidden', !typing);
   $('gameCol').classList.toggle('hidden', !other);

@@ -321,4 +321,104 @@ const PREVIEW_DEMOS = {
     p.cap('쉬운 나라부터 어려운 나라까지 <b>섞여서</b> 나와요');
     await p.sleep(1800);
   },
+
+  /* ---------- 넘버러쉬 ---------- */
+  async order(p) {
+    const got = [0, 0];
+    const bar = p.add('pv-turn');
+    const drawBar = () => {
+      bar.innerHTML = [PV_A, PV_B].map((n, i) => `<span class="${i === 0 ? 'on' : ''}">${n} <b>${got[i] >= 9 ? '🏁' : `${got[i]}/9`}</b></span>`).join('');
+    };
+    drawBar();
+    const next = p.add('pv-onext');
+    const grid = p.add('pv-ogrid');
+    const nums = [7, 2, 9, 4, 1, 6, 3, 8, 5];
+    const cells = {};
+    nums.forEach((n) => { cells[n] = p.add('pv-ocell', String(n), grid); });
+    const setNext = (n) => { next.innerHTML = n > 9 ? '🏁 다 찾았어요!' : `찾을 숫자 <b>${n}</b>`; };
+    const press = async (n) => {
+      await p.tap(cells[n]);
+      cells[n].classList.add('got');
+      got[0] = n;
+      if (Math.random() < 0.8 && got[1] < 8) got[1] += 1;
+      drawBar(); setNext(n + 1);
+    };
+    setNext(1);
+    p.cap('섞여 있는 숫자를 <b>1부터 순서대로</b> 눌러요');
+    await p.sleep(700);
+    for (const n of [1, 2, 3]) await press(n);
+    p.cap('친구와 <b>같은 숫자판</b>으로 누가 빠른지 겨뤄요');
+    await p.tap(cells[5]);
+    cells[5].classList.add('bad');
+    grid.classList.add('frozen');
+    p.cap('틀린 숫자를 누르면 <b>잠깐 멈춰요</b> ⏸ 정확하게!');
+    await p.sleep(1100);
+    cells[5].classList.remove('bad');
+    grid.classList.remove('frozen');
+    for (const n of [4, 5, 6, 7, 8, 9]) await press(n);
+    got[0] = 9; drawBar();
+    p.cap('정한 판 수를 <b>먼저 다 끝내면</b> 승리! 🎉');
+    await p.sleep(2400);
+  },
+
+  /* ---------- 버블텐 ---------- */
+  async ten(p) {
+    const got = [0, 0];
+    const bar = p.add('pv-turn');
+    const drawBar = () => { bar.innerHTML = [PV_A, PV_B].map((n, i) => `<span class="${i === 0 ? 'on' : ''}">${n} <b>${got[i]}</b>개</span>`).join(''); };
+    drawBar();
+    const pond = p.add('pv-pond', '<svg class="tn-line"><polyline points=""/></svg>');
+    const svg = pond.querySelector('svg'), line = pond.querySelector('polyline');
+    const spots = [[3, 14, 28, 'a'], [3, 38, 70, 'b'], [4, 62, 30, 'c'], [7, 86, 66, 'd'], [2, 86, 22, 'e'], [8, 14, 74, 'f'], [5, 62, 76, 'g']];
+    const b = {};
+    spots.forEach(([n, x, y, id], i) => {
+      const el = p.add(`tn-bub c${n}`, `<span>${n}</span>`, pond);
+      el.style.left = x + '%'; el.style.top = y + '%';
+      el.style.setProperty('--bob', 2.4 + (i % 3) * 0.5 + 's'); el.style.setProperty('--dl', -i * 0.7 + 's');
+      b[id] = { el, n };
+    });
+    const ctr = (el) => {
+      const r = pond.getBoundingClientRect(), k = r.width / (pond.offsetWidth || r.width) || 1, q = el.getBoundingClientRect();
+      return [(q.left - r.left + q.width / 2) / k, (q.top - r.top + q.height / 2) / k];
+    };
+    /** 손가락으로 물방울을 차례로 지나가며 잇기 */
+    const chain = async (ids) => {
+      const list = ids.map((id) => b[id]);
+      const pts = [];
+      for (let i = 0; i < list.length; i++) {
+        await p.tap(list[i].el);
+        list[i].el.classList.add('sel'); list[i].el.dataset.k = i + 1;
+        pts.push(ctr(list[i].el));
+        line.setAttribute('points', pts.map((q) => q.join(',')).join(' '));
+        svg.classList.toggle('on', pts.length >= 2);
+      }
+      const s = list.reduce((a, x) => a + x.n, 0), ok = s === 10;
+      svg.classList.toggle('bad', !ok);
+      const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length, my = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      const f = p.add(`tn-float ${ok ? 'good' : 'bad'}`, `${list.map((x) => x.n).join(' + ')} = ${s}`, pond);
+      f.style.left = mx + 'px'; f.style.top = my + 'px';
+      list.forEach((x) => { x.el.classList.remove('sel'); delete x.el.dataset.k; x.el.classList.add(ok ? 'pop' : 'bad'); });
+      if (ok) { got[0] += list.length; drawBar(); }
+      await p.sleep(650);
+      if (ok) list.forEach((x) => x.el.remove()); else list.forEach((x) => x.el.classList.remove('bad'));
+      svg.classList.remove('on');
+      await p.sleep(350);
+      f.remove();
+    };
+    p.cap('둥둥 떠 있는 물방울을 <b>끌어서 이어요</b>');
+    await p.sleep(700);
+    await chain(['a', 'd']);
+    p.cap('합이 <b>10</b>이 되면 펑! 터져요 💦');
+    got[1] = 2; drawBar();
+    await p.sleep(400);
+    await chain(['b', 'e', 'g']);
+    p.cap('<b>3개, 4개</b>를 이어도 10이면 OK!');
+    got[1] = 4; drawBar();
+    await p.sleep(400);
+    await chain(['c', 'f']);
+    p.cap('10이 아니면 <b>잠깐 멈춰요</b>');
+    await p.sleep(900);
+    p.cap('물방울을 <b>먼저 다 터뜨리면</b> 승리! 🎉');
+    await p.sleep(2000);
+  },
 };

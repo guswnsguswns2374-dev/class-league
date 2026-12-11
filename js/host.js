@@ -28,6 +28,11 @@ const FIELDS = [
   { k: 'typingTime', games: 'typing', label: '한 판 시간', unit: '초 (30~300)' },
   { k: 'typingLevel', games: 'typing', label: '난이도', options: [[1, '🐢 쉬움 (천천히)'], [2, '🐰 보통'], [3, '🐆 어려움 (빠르게)']] },
   { k: 'memoryPairs', games: 'memory', label: '카드 수', options: [[6, '6쌍 (12장) 쉬움'], [8, '8쌍 (16장)'], [10, '10쌍 (20장)'], [12, '12쌍 (24장)'], [15, '15쌍 (30장) 어려움']] },
+  { k: 'orderSize', games: 'order', label: '숫자판 크기', options: [[3, '3×3 (1~9) 아주 쉬움'], [4, '4×4 (1~16) 쉬움'], [5, '5×5 (1~25) 보통'], [6, '6×6 (1~36) 어려움']] },
+  { k: 'orderBoards', games: 'order', label: '판 수', options: [[1, '1판'], [2, '2판'], [3, '3판'], [4, '4판'], [5, '5판']] },
+  { k: 'orderTime', games: 'order', label: '제한시간', unit: '초 (30~600)' },
+  { k: 'tenCount', games: 'ten', label: '물방울 수', options: [[10, '10개 (연습)'], [20, '20개'], [30, '30개'], [40, '40개'], [60, '60개'], [80, '80개']] },
+  { k: 'tenTime', games: 'ten', label: '제한시간', unit: '초 (30~600)' },
   { k: 'quizCount', games: 'chosung flag', label: '문제 수', unit: '문제 (3~20)' },
   { k: 'quizTime', games: 'chosung flag', label: '한 문제 시간', unit: '초 (10~60)' },
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
@@ -76,7 +81,11 @@ function formHtml(prefix, settings) {
     시간의 절반이 지나면 첫 글자 힌트가 나와요. 문제가 다 끝나면 많이 맞힌 사람이 이겨요. 보너스 = 맞힌 개수 차이가 클수록 커요.</p>
   <p class="muted small" data-game="flag">🏳️ <b>국기 퀴즈</b>: 두 사람에게 같은 국기가 동시에 나와요. 나라 이름을 <b>먼저</b> 입력하면 1점! (띄어쓰기 상관없고, 터키·튀르키예처럼 다른 이름도 정답)
     쉬운 나라·보통·어려운 나라가 섞여서 나오고, 대륙과 글자 수를 알려 줘요. 시간의 절반이 지나면 초성 힌트가 나와요.
-    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p></div>`;
+    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>
+  <p class="muted small" data-game="order">🔢 <b>넘버러쉬</b>: 두 사람에게 같은 숫자판이 나와요. <b>1부터 순서대로</b> 빨리 눌러요! 틀린 숫자를 누르면 0.8초 동안 멈춰요.
+    정한 판 수를 <b>먼저 다 끝낸 사람</b>이 이기고, 시간이 끝나면 많이 찾은 사람이 이겨요. 보너스 = 빨리 끝낼수록(시간 종료는 개수 차이가 클수록) 커요.</p>
+  <p class="muted small" data-game="ten">💧 <b>버블텐</b>: 두 사람에게 같은 물방울이 같은 순서로 떠올라요. 물방울을 <b>끌어서 이어</b> 합이 <b>10</b>이 되면 펑! 2개든 3개든 4개든 괜찮아요. (끌기가 어려우면 하나씩 눌러도 돼요)
+    합이 10이 아니면 0.6초 동안 멈춰요. 물방울을 <b>먼저 다 터뜨린 사람</b>이 이기고, 시간이 끝나면 많이 터뜨린 사람이 이겨요.</p></div>`;
 }
 /** 종목에 따라 필요한 칸만 보이기 */
 function bindForm(prefix, box) {
@@ -497,6 +506,7 @@ function process() {
     if (m.game === 'typing') { processTyping(id, m); continue; }
     if (m.game === 'memory') { processMemory(id, m); continue; }
     if (m.game === 'chosung' || m.game === 'flag') { processQuiz(id, m); continue; }
+    if (m.game === 'order' || m.game === 'ten') { processRace(id, m); continue; }
     const rp = replayMoves(R.moves[id]);
     if (rp.badKey) {
       const up = {};
@@ -534,6 +544,28 @@ function finishTypingByTime(id, m) {
   const bonus = w ? Math.round(room.settings.speedBonus * Math.min(1, (hi - lo) / Math.max(1, hi))) : 0;
   endMatch(id, w, w ? `시간 종료 · ${hi} : ${lo}점` : `시간 종료 · ${hi} : ${lo} 동점 (무승부)`,
     { bonus, endedAt: m.startAt + (m.limit || room.settings.typingTime) * 1000 });
+}
+
+/* 넘버러쉬 · 버블텐: 다 끝낸 사람이 나오면 끝 (둘 다면 서버 시각이 빠른 사람) */
+const raceView = (id, m) => buildGameView(id, m, R.typing[id], R.players, R.presence, room.settings);
+function processRace(id, m) {
+  const v = raceView(id, m);
+  const A = v.a, B = v.b;
+  if (!A.done && !B.done) return;
+  const w = A.done && B.done ? (A.done === B.done ? null : (A.done < B.done ? m.black : m.white)) : (A.done ? m.black : m.white);
+  const at = w ? (w === m.black ? A.done : B.done) : A.done;
+  const dur = Math.max(0, (at - v.startAt) / 1000);
+  const bonus = w ? Math.round(room.settings.speedBonus * Math.max(0, 1 - dur / ((v.endAt - v.startAt) / 1000))) : 0;
+  const why = m.game === 'ten' ? '💧 물방울을 먼저 다 터뜨렸어요!' : `🏁 ${v.boards}판 먼저 완주!`;
+  endMatch(id, w, w ? why : '🏁 똑같이 완주 (무승부)', { bonus, recordTime: !!w, endedAt: at });
+}
+function finishRaceByTime(id, m) {
+  const v = raceView(id, m);
+  const u = '개';
+  const w = v.sa === v.sb ? null : (v.sa > v.sb ? m.black : m.white);
+  const hi = Math.max(v.sa, v.sb), lo = Math.min(v.sa, v.sb);
+  const bonus = w ? Math.round(room.settings.speedBonus * Math.min(1, (hi - lo) / Math.max(1, hi))) : 0;
+  endMatch(id, w, w ? `시간 종료 · ${hi} : ${lo}${u}` : `시간 종료 · ${hi} : ${lo}${u} 동점 (무승부)`, { bonus, endedAt: v.endAt });
 }
 
 /** 잘못된 기록이 1.5초 넘게 그대로일 때만 지우기
@@ -613,6 +645,11 @@ function tick() {
       continue;
     }
     if (m.game === 'chosung' || m.game === 'flag') continue;      // process()에서 판정
+    if (m.game === 'order' || m.game === 'ten') {
+      // 학생 화면의 마지막 기록이 도착하도록 2.5초 여유
+      if (now >= m.startAt + (m.limit || (m.game === 'ten' ? s.tenTime : s.orderTime)) * 1000 + 2500) finishRaceByTime(id, m);
+      continue;
+    }
     if (m.game === 'memory') {
       const v = matchCache[id];
       if (!v) continue;
@@ -752,11 +789,15 @@ function newMatch(no, round, b, w, now, s, extra = {}) {
   }
   if (s.game === 'typing') { m.limit = s.typingTime; m.level = s.typingLevel; }
   if (s.game === 'memory') m.pairs = s.memoryPairs;
+  if (s.game === 'order') { m.limit = s.orderTime; m.size = s.orderSize; m.boards = s.orderBoards; }
+  if (s.game === 'ten') { m.limit = s.tenTime; m.tcount = s.tenCount; }
   if (s.game === 'chosung' || s.game === 'flag') { m.qcount = s.quizCount; m.qtime = s.quizTime; }
   return m;
 }
 function roundEndsAtFor(s, now) {
   if (s.game === 'typing') return now + 4000 + s.typingTime * 1000;
+  if (s.game === 'order') return now + 4000 + s.orderTime * 1000;
+  if (s.game === 'ten') return now + 4000 + s.tenTime * 1000;
   if (s.game === 'chosung' || s.game === 'flag') return now + 4000 + s.quizCount * (s.quizTime * 1000 + QUIZ_GAP_MS);
   if (s.game === 'memory') return s.roundTime > 0 ? now + 4000 + s.roundTime * 1000 : null;
   return s.roundTime > 0 ? now + s.roundTime * 1000 : null;
@@ -1625,7 +1666,7 @@ function resultRow(m) {
   const a = typing ? '' : '⚫ ', b = typing ? '' : '⚪ ';
   const v = matchCache[m.id];
   const detail = !typing ? ` · ${m.moves}수 · ${fmtTime(m.duration)}`
-    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제' }[m.game] || ''}`;
+    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제', order: '개', ten: '개' }[m.game] || ''}`;
   return `<div class="rr">
       <span class="wno">${matchLabel(m, true)}</span>
       <span class="${m.winner === m.blackId ? 'winner' : ''}">${a}${esc(m.blackName)}</span>
@@ -1741,7 +1782,7 @@ function stopWatchEngine() {
   $('watchGame').classList.add('hidden');
 }
 function syncWatchEngine(m) {
-  const want = ['memory', 'chosung', 'flag'].includes(m.game);
+  const want = ['memory', 'chosung', 'flag', 'order', 'ten'].includes(m.game);
   if (!want) { stopWatchEngine(); return; }
   if (watchEng && watchEng.id !== m.id) stopWatchEngine();
   const el = $('watchGame');
@@ -1749,6 +1790,8 @@ function syncWatchEngine(m) {
   if (!watchEng) {
     const inst = m.game === 'memory' ? new MemoryBoard(el, {})
       : m.game === 'chosung' || m.game === 'flag' ? new QuizPlay(el, {})
+        : m.game === 'order' ? new OrderPlay(el, {})
+          : m.game === 'ten' ? new TenPlay(el, {})
         : null;
     if (!inst) return;
     watchEng = { id: m.id, inst };
