@@ -82,6 +82,11 @@ h3 { font-size: 1.05rem; margin: .2em 0 .6em; letter-spacing: -0.02em; }
 .who { font-size: 1rem; font-weight: 700; margin-right: 4px; }
 .pill { background: var(--tint); color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: .875rem; white-space: nowrap; font-weight: 600; }
 .pill b { color: var(--ink); }
+.online-pill { cursor: pointer; font-family: inherit; }
+.online-pill small { color: var(--muted); font-weight: 500; margin-left: 1px; }
+.online-pill.warn { background: #fff6da; border-color: #f6e2a0; color: #8a6100; }
+.online-pill.danger { background: #ffe8ec; border-color: #ffc9d3; color: var(--red); }
+.online-pill.danger b { color: var(--red); }
 .pill.gold { background: #fff6da; border-color: #f6e2a0; color: #8a6100; }
 .badge { background: var(--primary); color: #fff; border-radius: 999px; padding: 2px 9px; font-size: .78rem; vertical-align: middle; }
 
@@ -517,6 +522,7 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 @media (max-width: 520px) {
   main { padding: 12px 10px 30px; }
   .topbar { padding: 8px 12px; }
+  .online-pill .lbl { display: none; }
   .brand { font-size: 1.15rem; }
   .card { padding: 16px; }
   .form-grid { grid-template-columns: 1fr; }

@@ -44,6 +44,20 @@ export async function signIn(sessionOnly) {
 
 export function r(path) { return ref(db, path); }
 
+/** 지금 접속 중 표시 (모든 반을 합친 동시 접속 세기용). 창(탭)마다 하나, 연결이 끊기면 서버가 지워요 */
+export function trackOnline(uid) {
+  const me = ref(db, `online/${uid}/${Math.random().toString(36).slice(2, 10)}`);
+  onValue(ref(db, '.info/connected'), (s) => {
+    if (s.val() !== true) return;
+    onDisconnect(me).remove().then(() => set(me, serverTimestamp())).catch(() => {});
+  });
+}
+
+/** 동시 접속 수 지켜보기: cb(숫자) / 읽을 권한이 없으면 cb(null) (보안 규칙을 새로 게시하기 전) */
+export function watchOnline(cb) {
+  return onValue(ref(db, 'online'), (s) => { let n = 0; s.forEach((u) => { n += u.size; }); cb(n); }, () => cb(null));
+}
+
 export function showConfigError() {
   document.body.innerHTML = `<main><section class="card narrow">
     <h1>⚙️ Firebase 설정이 필요해요</h1>

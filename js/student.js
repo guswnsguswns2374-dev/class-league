@@ -44,6 +44,7 @@ async function init() {
   if (!F.isConfigured()) return F.showConfigError();
   try {
     uid = await F.signIn(F.TEST);
+    F.trackOnline(uid);
   } catch (e) {
     $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
     return;

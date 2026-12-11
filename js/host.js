@@ -123,6 +123,23 @@ function setGameTag(game) {
   if (t) t.textContent = `${GAME_ICON[game] || ''} ${GAMES[game] || ''}`.trim();
 }
 
+/* ---------- 전체 동시 접속 수 (모든 반 합계) ---------- */
+const ONLINE_LIMIT = 100;   // Firebase 무료(Spark) 요금제 동시 접속 한도
+let onlineCount;
+function watchOnlineCount() {
+  const el = $('onlinePill');
+  el.classList.remove('hidden');
+  el.onclick = () => toast(onlineCount === null
+    ? 'Firebase 보안 규칙을 새 버전으로 다시 게시하면 접속 수가 보여요. (설치안내 3단계)'
+    : `지금 별별리그에 접속한 화면 수예요. 모든 반의 선생님 화면·학생·전자칠판을 합친 수이고, 무료 요금제는 ${ONLINE_LIMIT}까지 동시에 쓸 수 있어요.`, 5000);
+  F.watchOnline((n) => {
+    onlineCount = n;
+    el.classList.toggle('warn', n !== null && n >= ONLINE_LIMIT * 0.7 && n < ONLINE_LIMIT * 0.9);
+    el.classList.toggle('danger', n !== null && n >= ONLINE_LIMIT * 0.9);
+    el.innerHTML = n === null ? '🌐 접속 수 <b>?</b>' : `🌐<span class="lbl"> 전체 접속</span> <b>${n}</b><small>/${ONLINE_LIMIT}</small>`;
+  });
+}
+
 /* ---------- 시작 ---------- */
 async function init() {
   if (!F.isConfigured()) return F.showConfigError();
@@ -132,6 +149,8 @@ async function init() {
     $('vLoading').textContent = '접속 실패: ' + F.friendlyError(e);
     return;
   }
+  F.trackOnline(uid);
+  if (!BOARD) watchOnlineCount();
   if (!BOARD) ensureHall().catch(() => {});
   $('setupForm').innerHTML = formHtml('s', null);
   bindForm('s', $('setupForm'));

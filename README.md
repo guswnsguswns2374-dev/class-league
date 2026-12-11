@@ -64,6 +64,7 @@ rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
 halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산)
+online/{uid}/{창id}       지금 접속 중인 화면 (창마다 하나, 연결이 끊기면 서버가 자동 삭제) → 선생님 화면 위 "🌐 전체 접속 N/100"
 hallKeys/{hid}             다른 컴퓨터 연결용 비밀 키 (방장만 읽기)
 hallJoin/{hid}/{uid}       연결 코드 입력 (쓰기만 가능, 키와 같으면 owners에 추가 가능)
 ```
