@@ -26,4 +26,13 @@ export const firebaseConfig2 = {
   appId: "1:304613614604:web:89a4ad3e4bd15b0d253a29"
 };
 
-export const firebaseConfig3 = null;
+// 서버 3 (class-league-3)
+export const firebaseConfig3 = {
+  apiKey: "AIzaSyCJQleJOuuSLLD8W8j51TDD0hY45eOe8Jo",
+  authDomain: "class-league-3.firebaseapp.com",
+  databaseURL: "https://class-league-3-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "class-league-3",
+  storageBucket: "class-league-3.firebasestorage.app",
+  messagingSenderId: "189479999503",
+  appId: "1:189479999503:web:a165eb569ecd557cf36b7a"
+};
