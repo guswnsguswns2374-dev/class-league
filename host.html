@@ -6,10 +6,10 @@
   <title>별별리그 (선생님)</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261219">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261220">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261220">
   <meta name="theme-color" content="#1f2b5e">
-  <link rel="stylesheet" href="css/style.css?v=20261219">
+  <link rel="stylesheet" href="css/style.css?v=20261220">
 </head>
 <body class="host">
   <header class="topbar">
@@ -81,20 +81,26 @@
     <!-- 방 만들기 -->
     <section id="vSetup" class="view setup-wrap hidden">
      <div class="card setup-main">
-      <button id="btnBackIntro" class="link-back" type="button">← 소개</button>
-      <h1>새 리그 만들기</h1>
-      <p class="muted">오늘 할 종목을 골라 주세요</p>
-      <div id="setupForm"></div>
-      <div id="serverPick" class="server-pick hidden"></div>
-      <button id="btnCreate" class="btn primary big">방 만들기</button>
-      <button id="btnHallSetup" class="btn ghost hall-btn">명예의 전당 보기</button>
-      <div class="board-join">
-        <div class="bj-title">📺 다른 선생님이 만든 방을 이 화면에 띄우기 <small>(보기 전용 · 다른 반 전자칠판용)</small></div>
-        <div class="bj-row"><input id="inBoardCode" inputmode="numeric" maxlength="4" placeholder="참가 코드 4자리"><button id="btnBoardGo" class="btn">화면 띄우기</button></div>
+      <div class="setup-head">
+        <button id="btnBackIntro" class="link-back" type="button">← 소개</button>
+        <h1>새 리그 만들기</h1>
+        <p class="muted">오늘 할 종목을 골라 주세요</p>
       </div>
-      <p class="muted small">방을 만들면 4자리 참가 코드가 생겨요. 학생들은 이 사이트 첫 화면에서 코드를 입력하고 들어옵니다.</p>
+      <div id="setupForm"></div>
+      <div class="setup-act">
+        <aside id="setupSide" class="setup-side"><div id="pvBox" class="card pv-box"></div></aside>
+        <div id="serverPick" class="server-pick hidden"></div>
+        <button id="btnCreate" class="btn primary big">방 만들기</button>
+        <div class="setup-more">
+          <button id="btnHallSetup" class="btn ghost hall-btn">🏛 명예의 전당 보기</button>
+          <div class="board-join">
+            <div class="bj-title">📺 다른 선생님이 만든 방을 이 화면에 띄우기 <small>(보기 전용 · 다른 반 전자칠판용)</small></div>
+            <div class="bj-row"><input id="inBoardCode" inputmode="numeric" maxlength="4" placeholder="참가 코드 4자리"><button id="btnBoardGo" class="btn">화면 띄우기</button></div>
+          </div>
+        </div>
+        <p class="muted small setup-note">방을 만들면 4자리 참가 코드가 생겨요. 학생들은 이 사이트 첫 화면에서 코드를 입력하고 들어옵니다.</p>
+      </div>
      </div>
-     <aside id="setupSide" class="setup-side"><div id="pvBox" class="card pv-box"></div></aside>
     </section>
 
     <!-- 대기실 -->
@@ -211,14 +217,14 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20261219"></script>
-  <script src="js/common.js?v=20261219"></script>
-  <script src="js/typing.js?v=20261219"></script>
-  <script src="js/memory.js?v=20261219"></script>
-  <script src="js/quiz.js?v=20261219"></script>
-  <script src="js/flags.js?v=20261219"></script>
-  <script src="js/hall.js?v=20261219"></script>
-  <script src="js/preview.js?v=20261219"></script>
-  <script type="module" src="js/host.js?v=20261219"></script>
+  <script src="js/sfx.js?v=20261220"></script>
+  <script src="js/common.js?v=20261220"></script>
+  <script src="js/typing.js?v=20261220"></script>
+  <script src="js/memory.js?v=20261220"></script>
+  <script src="js/quiz.js?v=20261220"></script>
+  <script src="js/flags.js?v=20261220"></script>
+  <script src="js/hall.js?v=20261220"></script>
+  <script src="js/preview.js?v=20261220"></script>
+  <script type="module" src="js/host.js?v=20261220"></script>
 </body>
 </html>

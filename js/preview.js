@@ -71,8 +71,9 @@ class GamePreview {
   async tap(target) {
     if (!this.cursor || !this.cursor.isConnected) this.cursor = this.add('pv-cursor', '👆');
     const s = this.stage.getBoundingClientRect(), t = target.getBoundingClientRect();
-    this.cursor.style.left = (t.left - s.left + t.width / 2) + 'px';
-    this.cursor.style.top = (t.top - s.top + t.height / 2) + 'px';
+    const k = s.width / (this.stage.offsetWidth || s.width) || 1;   // 미리보기를 작게(zoom) 보여 줄 때 보정
+    this.cursor.style.left = (t.left - s.left + t.width / 2) / k + 'px';
+    this.cursor.style.top = (t.top - s.top + t.height / 2) / k + 'px';
     await this.sleep(520);
     this.cursor.classList.remove('tap');
     void this.cursor.offsetWidth;

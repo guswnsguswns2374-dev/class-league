@@ -59,7 +59,7 @@ function formHtml(prefix, settings) {
       <label class="ts-names">반 이름 <span class="inp"><input id="${prefix}_teams" value="${esc(teams.join(', '))}" placeholder="예) 1반, 2반" maxlength="80"></span>
         <small>쉼표로 나눠 2~${MAX_TEAMS}개 · 학생은 들어와서 자기 반을 골라요</small></label>
     </div>`;
-  return `${pick}${teamBox}<div class="form-grid">${fields}</div>
+  return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
@@ -69,7 +69,7 @@ function formHtml(prefix, settings) {
     시간의 절반이 지나면 첫 글자 힌트가 나와요. 문제가 다 끝나면 많이 맞힌 사람이 이겨요. 보너스 = 맞힌 개수 차이가 클수록 커요.</p>
   <p class="muted small" data-game="flag">🏳️ <b>국기 퀴즈</b>: 두 사람에게 같은 국기가 동시에 나와요. 나라 이름을 <b>먼저</b> 입력하면 1점! (띄어쓰기 상관없고, 터키·튀르키예처럼 다른 이름도 정답)
     쉬운 나라·보통·어려운 나라가 섞여서 나오고, 대륙과 글자 수를 알려 줘요. 시간의 절반이 지나면 초성 힌트가 나와요.
-    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>`;
+    <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p></div>`;
 }
 /** 종목에 따라 필요한 칸만 보이기 */
 function bindForm(prefix, box) {
@@ -90,12 +90,24 @@ function bindForm(prefix, box) {
 }
 /** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
 let gamePreview = null;
-const narrowMq = window.matchMedia('(max-width: 940px)');
+const narrowMq = window.matchMedia('(max-width: 1099px)');
 function placePreview() {
   const box = $('pvBox'), pick = $('setupForm').querySelector('.game-pick');
   if (!box) return;
   if (narrowMq.matches && pick) pick.after(box);
   else $('setupSide').appendChild(box);
+  // 넓은 화면: 스크롤 없이 한 화면에 보이게 칸 높이를 맞춰요
+  //   종목 | 설정 + 서버 고르기 | 미리보기 + 방 만들기 + 다른 방 띄우기,  명예의 전당 버튼은 종목 아래
+  const games = $('setupForm').querySelector('.fh-games'), opts = $('setupForm').querySelector('.fh-opts');
+  const act = document.querySelector('#vSetup .setup-act'), more = document.querySelector('#vSetup .setup-more');
+  if (!games || !opts || !act || !more) return;
+  if (narrowMq.matches) {
+    $('btnCreate').before($('serverPick'));
+    more.prepend($('btnHallSetup'));
+  } else {
+    opts.appendChild($('serverPick'));
+    games.appendChild($('btnHallSetup'));
+  }
 }
 narrowMq.addEventListener('change', placePreview);
 function showPreview(game) {

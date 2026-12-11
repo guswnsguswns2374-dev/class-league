@@ -667,10 +667,65 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .setup-main { width: 470px; max-width: 100%; flex: none; }
 .setup-side { width: 380px; flex: none; position: sticky; top: 16px; }
 .setup-side:empty { display: none; }
-@media (max-width: 940px) {
+@media (max-width: 1099px) {
   .setup-wrap { display: block; max-width: 470px; }
   .setup-side { display: none; }
   .setup-main .pv-box { margin: -6px 0 16px; padding: 12px; box-shadow: none; }
+}
+/* 넓은 화면: 한 화면에 다 보이게 3단 (종목 | 설정 | 미리보기·방 만들기) */
+@media (min-width: 1100px) {
+  .setup-wrap { display: block; max-width: 1280px; margin: 8px auto 0; }
+  .setup-main { width: auto; display: grid; grid-template-columns: 268px minmax(0, 1fr) 330px;
+    grid-template-areas: "head head head" "games opts act"; column-gap: 22px; align-items: start; padding: 14px 22px 16px; }
+  .setup-head { grid-area: head; display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .setup-head h1 { margin: 0; font-size: 1.45rem; }
+  .setup-head .link-back { margin: 0; }
+  .setup-head p { margin: 0; }
+  #setupForm { display: contents; }
+  #setupForm .fh-games { grid-area: games; }
+  #setupForm .fh-opts { grid-area: opts; }
+  .setup-act { grid-area: act; }
+  .setup-side { width: auto; position: static; }
+  .setup-act .pv-box { padding: 10px 12px; box-shadow: none; margin: 0; }
+  .setup-act .pv-head { margin-bottom: 6px; }
+  .setup-act .pv-stage { zoom: .62; }
+  .setup-act .pv-cap { min-height: 2.6em; margin-top: 6px; font-size: .86rem; }
+  #setupForm .game-pick { margin: 0 0 10px; gap: 6px; }
+  #setupForm .game-card { padding: 7px 10px 7px 7px; gap: 10px; }
+  #setupForm .game-ico { width: 38px; height: 38px; }
+  #setupForm .game-ico svg { width: 22px; height: 22px; }
+  #setupForm .game-card b { font-size: .98rem; }
+  #setupForm .game-card small { font-size: .76rem; }
+  #setupForm .team-set { margin: 0; padding: 10px 12px; }
+  #setupForm .ts-toggle small { font-size: .76rem; }
+  #setupForm .team-set.on .ts-names { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; font-size: .88rem; }
+  #setupForm .ts-names .inp { flex: 1; min-width: 0; margin: 0; }
+  #setupForm .ts-names input { padding: 6px 10px; }
+  #setupForm .ts-names small { flex-basis: 100%; font-size: .72rem; line-height: 1.35; }
+  #setupForm .form-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; margin-bottom: 6px; }
+  #setupForm .form-grid label { padding: 7px 10px; }
+  #setupForm .form-grid .inp { margin-top: 4px; }
+  #setupForm .form-grid input { padding: 5px 6px; width: 66px; }
+  #setupForm .form-grid select { padding: 5px 6px; }
+  #setupForm .fh-opts > p { margin: 4px 0 0; font-size: .8rem; line-height: 1.5; }
+  #setupForm .form-grid select { max-width: 100%; min-width: 0; }
+  #setupForm .form-grid label { min-width: 0; }
+  #setupForm .server-pick { margin: 10px 0 0; padding: 8px 10px; }
+  #setupForm .server-pick .sp-head { font-size: .9rem; margin-bottom: 6px; }
+  #setupForm .server-pick .sp-head .muted { font-size: .74rem; }
+  #setupForm .server-pick .sp-opts { gap: 6px; }
+  #setupForm .server-pick .sp-opt { padding: 5px 9px; gap: 6px; border-radius: 10px; }
+  #setupForm .server-pick .sp-opt span { font-size: .86rem; }
+  #setupForm .server-pick .sp-opt small { font-size: .72rem; }
+  .setup-act .btn.big { margin-top: 10px; padding: 12px; }
+  .setup-more { margin-top: 10px; }
+  #setupForm .fh-games .hall-btn { width: 100%; margin: 10px 0 0; padding: 9px; }
+  .setup-more .board-join { margin: 0; padding: 8px 10px; }
+  .setup-more .bj-title { font-size: .82rem; margin-bottom: 6px; }
+  .setup-more .bj-title small { display: none; }
+  .setup-more .bj-row input { padding: 7px 10px; }
+  .setup-more .bj-row .btn { padding: 7px 12px; }
+  .setup-note { display: none; }
 }
 .pv-box { padding: 16px; overflow: hidden; }
 .pv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -1035,3 +1090,4 @@ select.need { border-color: var(--pink); }
 .pv-fhint b { color: var(--pink-d); letter-spacing: .1em; }
 .pv-fhint .ans { font-weight: 800; color: var(--mint-d); font-size: 1.15rem; }
 .qz-tile.sm { border-width: 2px; animation: none; }
+@media (min-width: 1100px) { main:has(> #vSetup:not(.hidden)) { padding-bottom: 8px; } }
