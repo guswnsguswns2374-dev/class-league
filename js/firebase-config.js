@@ -15,6 +15,15 @@ export const firebaseConfig = {
 // null 이면 그 서버는 안 써요. 붙여넣는 방법은 설치안내의 "🌐 서버 늘리기" 를 보세요.
 // 참가 코드 첫 자리로 서버가 정해져요: 1~3 → 서버 1, 4~6 → 서버 2, 7~9 → 서버 3
 // ───────────────────────────────────────────────────────────
-export const firebaseConfig2 = null;
+// 서버 2 (class-league-2)
+export const firebaseConfig2 = {
+  apiKey: "AIzaSyDKDn4hVl2NPFp3Q8IDxQjWEAQN0ImETg0",
+  authDomain: "class-league-2.firebaseapp.com",
+  databaseURL: "https://class-league-2-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "class-league-2",
+  storageBucket: "class-league-2.firebasestorage.app",
+  messagingSenderId: "304613614604",
+  appId: "1:304613614604:web:89a4ad3e4bd15b0d253a29"
+};
 
 export const firebaseConfig3 = null;
