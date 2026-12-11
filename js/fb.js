@@ -101,14 +101,14 @@ export async function signIn(only) { setSessionOnly(only); return use(0); }
 
 /**
  * 경로에 맞는 서버의 ref
- *  rooms/{코드}/... → 코드의 서버,  halls·hallKeys·hallJoin → 서버 1,  그 밖(.info 등) → 지금 서버
+ *  rooms/{코드}/... → 코드의 서버,  halls·hallKeys·hallJoin·classHall → 서버 1,  그 밖(.info 등) → 지금 서버
  */
 export function r(path) {
   const p = String(path || '');
   let i = cur;
   const m = /^rooms\/(\d{4})/.exec(p);
   if (m) i = serverOfCode(m[1]);
-  else if (/^hall(s|Keys|Join)(\/|$)/.test(p)) i = 0;
+  else if (/^(hall(s|Keys|Join)|classHall)(\/|$)/.test(p)) i = 0;
   return ref(srv(i).db, path);
 }
 

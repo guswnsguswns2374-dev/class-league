@@ -1091,3 +1091,28 @@ select.need { border-color: var(--pink); }
 .pv-fhint .ans { font-weight: 800; color: var(--mint-d); font-size: 1.15rem; }
 .qz-tile.sm { border-width: 2px; animation: none; }
 @media (min-width: 1100px) { main:has(> #vSetup:not(.hidden)) { padding-bottom: 8px; } }
+
+/* ---------- 🏫 학급 명예의 전당 ---------- */
+.hall-views { display: flex; gap: 6px; justify-content: center; margin: 0 0 10px; padding-right: 30px; flex-wrap: wrap; }
+.hv-btn { border: 1.5px solid var(--line); background: #f5f6f9; color: var(--ink-2); border-radius: 12px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+.hv-btn small { font-weight: 500; color: var(--muted); font-size: .75rem; }
+.hv-btn.on { border-color: var(--primary); background: var(--primary-t); color: var(--primary); }
+.ch-filters { display: flex; gap: 8px; justify-content: center; margin: 10px 0 4px; flex-wrap: wrap; }
+.ch-filters select { padding: 7px 10px; border: 1.5px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
+.hall-table td.name small { color: var(--muted); font-weight: 500; }
+.standings tr.mine-cls td.name::after { content: none; }
+/* 반 대항전: 학교·학년 */
+.ts-sg { display: none; gap: 8px; margin-top: 10px; }
+.team-set.on .ts-sg { display: flex; }
+.ts-sg label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; }
+.ts-school { flex: 1; min-width: 0; }
+.ts-sg input, .ts-sg select { padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); min-width: 0; }
+.ts-school input { flex: 1; width: 100%; }
+@media (min-width: 1100px) {
+  #setupForm .ts-sg { margin-top: 8px; gap: 6px; }
+  #setupForm .team-set.on .ts-toggle small { display: none; }
+  #setupForm .team-set.on .ts-names small { display: none; }
+  #setupForm .team-set.on .ts-names { margin-top: 6px; }
+  #setupForm .ts-sg label { font-size: .85rem; gap: 4px; }
+  #setupForm .ts-sg input, #setupForm .ts-sg select { padding: 5px 8px; }
+}

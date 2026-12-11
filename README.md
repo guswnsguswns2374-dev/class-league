@@ -55,7 +55,7 @@ rooms/{코드}/stats/{uid}   점수와 전적 (선생님만 기록)
 rooms/{코드}/matches/{id}  이번 라운드 경기 (선생님만 기록, 4강전은 id = sf1·sf2, 결승전은 id = final)
 rooms/{코드}/meta/bracket   4강 토너먼트 대진 (seeds: 1~4위, sf1·sf2: 4강 결과)
 rooms/{코드}/meta/autoNextAt 다음 라운드 자동 시작 시각 (settings.autoNext 켜짐, settings.autoDelay 초)
-rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생 (settings.teamMode, settings.teams = 반 이름 목록)
+rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생 (settings.teamMode, settings.teams = 반 이름 목록, settings.school·grade = 학교·학년)
                            오목 외 종목은 seed(같은 문제·카드), startAt 포함 (+ limit, level, pairs, qcount, qtime)
 rooms/{코드}/moves/{id}/{000..} 오목 수 기록 (자기 차례인 학생만 기록, 덮어쓰기 불가)
 rooms/{코드}/typing/{id}/{uid}  타자 점수·하트·콤보·공격 수 (본인만 기록)
@@ -63,7 +63,9 @@ rooms/{코드}/flips/{id}/{000..}  짝맞추기 뒤집은 카드 {c, t, by} (c=-
 rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
-halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산)
+halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산 · 반 대항전은 기록 안 함)
+classHall/{리그id}         🏫 학급 명예의 전당: 반 대항전 결과 {school, grade, game, rounds, teams:[{n, r, pg, s, g, c}], hid, by, at}
+                           (사이트 전체 학급 순위 · 명예의 전당 방장만 쓰기, 쓴 사람만 고치기/지우기 · 늘 서버 1)
 online/{uid}/{창id}       지금 접속 중인 화면 (창마다 하나, 연결이 끊기면 서버가 자동 삭제) → 선생님 화면 위 "🌐 전체 접속 N/100"
 hallKeys/{hid}             다른 컴퓨터 연결용 비밀 키 (방장만 읽기)
 hallJoin/{hid}/{uid}       연결 코드 입력 (쓰기만 가능, 키와 같으면 owners에 추가 가능)

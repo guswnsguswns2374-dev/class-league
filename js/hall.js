@@ -42,7 +42,8 @@ function renderHall(el, hall, opt) {
   const game = opt.game || 'all';
   const name = (hall && hall.info && hall.info.name) || '우리 반';
   if (!hall) {
-    el.innerHTML = `<div class="hall-head"><div class="hall-emoji">🏛</div><h2>명예의 전당</h2></div><p class="muted center">명예의 전당을 불러오는 중이에요...</p>`;
+    el.innerHTML = `${opt.onView ? hallViewSwitch('person') : ''}<div class="hall-head"><div class="hall-emoji">🏛</div><h2>명예의 전당</h2></div><p class="muted center">명예의 전당을 불러오는 중이에요...</p>`;
+    bindHallViewSwitch(el, opt);
     return;
   }
   const tabs = ['all', ...Object.keys(GAMES)].map((g) => {
@@ -65,7 +66,7 @@ function renderHall(el, hall, opt) {
       ${opt.teacher ? `<td><button class="btn ghost small" data-rename="${esc(t.name)}" title="이름 바꾸기 / 합치기">✏️</button></td>` : ''}
     </tr>`).join('');
   const me = opt.meName ? list.find((t) => t.name === opt.meName) : null;
-  el.innerHTML = `<div class="hall-head"><div class="hall-emoji">🏛</div>
+  el.innerHTML = `${opt.onView ? hallViewSwitch('person') : ''}<div class="hall-head"><div class="hall-emoji">🏛</div>
       <h2>${esc(name)} 명예의 전당</h2>
       <p class="muted small">리그에서 얻은 점수가 차곡차곡 쌓여요. 리그가 끝나도 기록은 남아요!</p></div>
     <div class="hall-tabs">${tabs}</div>
@@ -76,6 +77,7 @@ function renderHall(el, hall, opt) {
         <tbody>${rows}</tbody></table></div>`
       : `<p class="muted center hall-empty">아직 ${game === 'all' ? '' : `${GAMES[game]} `}기록이 없어요.<br>리그를 하면 라운드가 끝날 때마다 여기에 점수가 쌓여요 ✨</p>`}`;
   el.querySelectorAll('.hall-tab').forEach((b) => { b.onclick = () => opt.onTab && opt.onTab(b.dataset.g); });
+  bindHallViewSwitch(el, opt);
   el.querySelectorAll('[data-rename]').forEach((b) => { b.onclick = () => opt.onRename && opt.onRename(b.dataset.rename); });
 }
 function podium3(top, pod) {
@@ -99,4 +101,126 @@ function hallRandom(n) {
   crypto.getRandomValues(a);
   for (const x of a) s += HALL_CHARS[x % HALL_CHARS.length];
   return s;
+}
+
+/* ===========================================================
+   🏫 학급 명예의 전당 — 반 대항전 결과만 모아요 (이 사이트를 쓰는 모든 학교·학급)
+   classHall/{리그id} { school, grade, game, code, rounds, at, hid, by,
+                        teams: [{ n: 반 이름, r: 등수, pg: 경기당 평균, s: 합산 점수, g: 경기 수, c: 인원 }] }
+   순위: 🏆 우승 횟수 → 승점(1등 3점 · 2등 2점 · 3등 이하 1점) → 경기당 평균
+   반 대항전 결과는 개인 명예의 전당에는 넣지 않아요.
+   =========================================================== */
+const classPts = (r) => (r === 1 ? 3 : r === 2 ? 2 : 1);
+
+/** 반 대항 리그 상태 → 학급 명예의 전당 기록 (기록할 게 없으면 null) */
+function classHallRecord(meta, settings, teams, code) {
+  if (!settings || !cleanSchool(settings.school) || !(Number(settings.grade) >= 1) || !teams) return null;
+  const list = teams.filter((t) => t.count > 0);
+  if (list.filter((t) => t.games > 0).length < 2) return null;
+  return {
+    school: cleanSchool(settings.school), grade: Number(settings.grade), game: settings.game, code, rounds: meta.round || 0,
+    teams: list.map((t) => ({ n: t.name, r: t.rank, pg: t.perGame, s: t.total, g: t.games, c: t.count })),
+  };
+}
+const classTeamsOf = (L) => (Array.isArray(L.teams) ? L.teams : Object.values(L.teams || {})).filter((t) => t && t.n);
+
+/** 학급별 합계 (filter: { school: 'all' | 학교, grade: 0 | 학년 }) */
+function classHallTotals(data, filter = {}) {
+  const map = new Map();
+  for (const L of Object.values(data || {})) {
+    if (!L || !L.school || !L.grade) continue;
+    if (filter.school && filter.school !== 'all' && L.school !== filter.school) continue;
+    if (filter.grade && Number(L.grade) !== Number(filter.grade)) continue;
+    for (const t of classTeamsOf(L)) {
+      const cls = teamLabel(t.n);
+      const key = `${L.school}|${L.grade}|${cls}`;
+      const o = map.get(key) || { key, school: L.school, grade: Number(L.grade), cls, wins: 0, pts: 0, leagues: 0, pgSum: 0 };
+      if (Number(t.r) === 1) o.wins += 1;
+      o.pts += classPts(Number(t.r));
+      o.leagues += 1;
+      o.pgSum += Number(t.pg) || 0;
+      map.set(key, o);
+    }
+  }
+  const list = [...map.values()];
+  for (const o of list) o.avg = o.leagues ? Math.round(o.pgSum / o.leagues * 10) / 10 : 0;
+  list.sort((a, b) => b.wins - a.wins || b.pts - a.pts || b.avg - a.avg || a.key.localeCompare(b.key, 'ko'));
+  const same = (a, b) => a.wins === b.wins && a.pts === b.pts && a.avg === b.avg;
+  list.forEach((o, i) => { o.rank = i > 0 && same(list[i - 1], o) ? list[i - 1].rank : i + 1; });
+  return list;
+}
+
+/** 명예의 전당 위쪽: 개인 / 학급 보기 바꾸기 */
+function hallViewSwitch(view) {
+  return `<div class="hall-views">
+    <button class="hv-btn ${view !== 'class' ? 'on' : ''}" data-view="person">🙋 우리 반 개인 순위</button>
+    <button class="hv-btn ${view === 'class' ? 'on' : ''}" data-view="class">🏫 학급 순위 <small>반 대항전 · 전체</small></button>
+  </div>`;
+}
+function bindHallViewSwitch(el, opt) {
+  el.querySelectorAll('.hv-btn').forEach((b) => { b.onclick = () => opt.onView && opt.onView(b.dataset.view); });
+}
+
+/**
+ * 🏫 학급 명예의 전당 그리기
+ * opt: { filter: { school, grade }, onFilter(filter), onView(view), myKeys: [학급 key], myLabel, myUid, onDel(리그id) }
+ */
+function renderClassHall(el, data, opt) {
+  const f = { school: 'all', grade: 0, ...(opt.filter || {}) };
+  const head = `${hallViewSwitch('class')}<div class="hall-head"><div class="hall-emoji">🏫</div>
+      <h2>학급 명예의 전당</h2>
+      <p class="muted small">반 대항전 결과만 모여요 · 별별리그를 쓰는 모든 학교·학급 · 🏆 우승 횟수 → 승점(1등 3점 · 2등 2점 · 참가 1점) 순</p></div>`;
+  if (data === null) {
+    el.innerHTML = `${head}<p class="muted center">학급 기록을 불러오는 중이에요...</p>`;
+    bindHallViewSwitch(el, opt);
+    return;
+  }
+  const all = Object.values(data || {}).filter((L) => L && L.school && L.grade);
+  const schools = [...new Set(all.map((L) => L.school))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const grades = [...new Set(all.filter((L) => f.school === 'all' || L.school === f.school).map((L) => Number(L.grade)))].sort((a, b) => a - b);
+  const filters = `<div class="ch-filters">
+      <select data-f="school"><option value="all">🏫 전체 학교</option>${schools.map((s) => `<option value="${esc(s)}" ${s === f.school ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+      <select data-f="grade"><option value="0">전체 학년</option>${grades.map((g) => `<option value="${g}" ${g === Number(f.grade) ? 'selected' : ''}>${g}학년</option>`).join('')}</select>
+    </div>`;
+  const list = classHallTotals(data, f);
+  const mine = new Set(opt.myKeys || []);
+  const short = (o) => (f.school === 'all' ? `${esc(o.school)} ` : '') + (Number(f.grade) ? '' : `${o.grade}학년 `) + esc(o.cls);
+  const top = [1, 2, 3].map((r) => list.filter((o) => o.rank === r));
+  const pod = (r, arr) => arr.length
+    ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((o) => short(o)).join('<br>')}</div><div class="pod-score">🏆 ${arr[0].wins}회 · ${arr[0].pts}점</div><div class="pod-step">${medal(r)}</div></div>`
+    : `<div class="pod pod${r} empty"><div class="pod-step">${medal(r)}</div></div>`;
+  const rows = list.map((o) => `<tr class="${mine.has(o.key) ? 'me mine-cls' : ''} ${o.rank <= 3 ? 'top' + o.rank : ''}">
+      <td class="rank">${medal(o.rank)}</td>
+      <td class="name">${short(o)}${mine.has(o.key) ? ` <small>(${esc(opt.myLabel || '우리 반')})</small>` : ''}</td>
+      <td class="score">${o.wins}</td>
+      <td class="score">${o.pts}</td>
+      <td class="lg">${o.leagues}회</td>
+      <td class="lg">${o.avg}점</td>
+    </tr>`).join('');
+  const myRecs = opt.myUid ? Object.entries(data || {}).filter(([, L]) => L && L.by === opt.myUid).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)) : [];
+  const fmtDate = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const admin = myRecs.length ? `<details class="hall-admin"><summary>⚙️ 내가 기록한 반 대항전 (${myRecs.length})</summary>
+      <p class="muted small">연습으로 한 반 대항전은 [삭제]하면 학급 순위에서 빠져요.</p>
+      <div class="ha-leagues">${myRecs.map(([lid, L]) => {
+        const win = classTeamsOf(L).filter((t) => Number(t.r) === 1).map((t) => teamLabel(t.n)).join('·');
+        return `<div class="ha-league"><span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : ''}</span>
+          <span class="muted small">${esc(L.school)} ${L.grade}학년 · ${classTeamsOf(L).map((t) => esc(teamLabel(t.n))).join(' vs ')} · ${L.rounds || 0}라운드${win ? ` · 🏆 ${esc(win)}` : ''}</span>
+          <button class="btn ghost small danger" data-delc="${esc(lid)}">삭제</button></div>`;
+      }).join('')}</div></details>` : '';
+  el.innerHTML = `${head}${filters}
+    ${list.length ? `${podium3(top, pod)}
+      <div class="hall-table-wrap"><table class="standings hall-table">
+        <thead><tr><th>순위</th><th>학급</th><th title="반 대항전 1등 횟수">🏆 우승</th><th title="1등 3점 · 2등 2점 · 참가 1점">승점</th><th>참가</th><th title="참가한 반 대항전의 경기당 평균 점수">경기당 평균</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`
+      : `<p class="muted center hall-empty">아직 학급 기록이 없어요.<br>반 대항전을 하면 라운드가 끝날 때마다 학급 승리 기록이 여기에 쌓여요 ✨</p>`}
+    ${admin}`;
+  bindHallViewSwitch(el, opt);
+  el.querySelectorAll('.ch-filters select').forEach((s) => {
+    s.onchange = () => {
+      const nf = { ...f, [s.dataset.f]: s.dataset.f === 'grade' ? Number(s.value) : s.value };
+      if (s.dataset.f === 'school') nf.grade = 0;
+      opt.onFilter && opt.onFilter(nf);
+    };
+  });
+  el.querySelectorAll('[data-delc]').forEach((b) => { b.onclick = () => opt.onDel && opt.onDel(b.dataset.delc); });
 }

@@ -147,26 +147,51 @@ $('inCode').addEventListener('input', checkJoinHall);
 $('btnHallJoin').onclick = () => { if (joinHallId) openHall(joinHallId, 'all'); };
 $('btnHallLobby').onclick = () => { if (R && R.meta && R.meta.hallId) openHall(R.meta.hallId, room ? room.settings.game : 'all'); };
 
+/* 🏫 학급 순위 보기 */
+let hallView = 'person', classData = null, classUnsub = null, classFilter = null;
+function setHallView(v) {
+  hallView = v;
+  if (v === 'class' && !classUnsub && F.uidOf(0)) {
+    classData = null;
+    classUnsub = F.onValue(F.r('classHall'), (s) => { classData = s.val() || {}; renderHallModal(); }, () => { classData = {}; renderHallModal(); });
+  }
+  renderHallModal();
+}
 async function openHall(hid, game) {
   hallOpenId = hid; hallGame = game || 'all'; hallData = null;
   $('hallModal').classList.remove('hidden');
+  const s = room && room.settings;
+  hallView = s && isTeamMode(s) ? 'class' : 'person';
+  classFilter = { school: (s && s.school) || 'all', grade: (s && Number(s.grade)) || 0 };
   renderHallModal();
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
   // 명예의 전당은 서버 1에 있어요
   try { await F.ready(0); F.setServerOnline(0, true); } catch (e) { /* 아래에서 오류 표시 */ }
   if (hallOpenId !== hid || $('hallModal').classList.contains('hidden')) return;
+  setHallView(hallView);
   hallUnsub = F.onValue(F.r(`halls/${hid}`), (snap) => { hallData = snap.val() || { info: {}, leagues: {} }; renderHallModal(); },
     () => { $('hallBody').innerHTML = '<p class="muted center">명예의 전당을 불러오지 못했어요.</p>'; });
 }
 function closeHall() {
   $('hallModal').classList.add('hidden');
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+  if (classUnsub) { classUnsub(); classUnsub = null; }
   if (me) F.keepOnly([F.serverOfCode(me.code)]);   // 서버 1 연결은 다시 끊어요 (방이 다른 서버일 때)
 }
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;
+  if (hallView === 'class') {
+    const s = room && room.settings, t = myTeam();
+    const f = { ...classFilter };
+    if (classData && f.school !== 'all' && !Object.values(classData).some((L) => L && L.school === f.school)) f.school = 'all';
+    renderClassHall($('hallBody'), classData, {
+      filter: f, myKeys: s && t && s.school ? [`${s.school}|${s.grade}|${teamLabel(t)}`] : [],
+      onFilter: (nf) => { classFilter = nf; renderHallModal(); }, onView: setHallView,
+    });
+    return;
+  }
   const meName = me ? me.name : ($('inName').value.trim() || null);
-  renderHall($('hallBody'), hallData, { game: hallGame, meName, onTab: (g) => { hallGame = g; renderHallModal(); } });
+  renderHall($('hallBody'), hallData, { game: hallGame, meName, onTab: (g) => { hallGame = g; renderHallModal(); }, onView: setHallView });
 }
 $('btnCloseHall').onclick = closeHall;
 $('hallModal').onclick = (e) => { if (e.target.id === 'hallModal') closeHall(); };

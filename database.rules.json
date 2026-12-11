@@ -101,6 +101,13 @@
         }
       }
     },
+    "classHall": {
+      ".read": "auth != null",
+      "$lid": {
+        ".write": "auth != null && ((data.exists() && data.child('by').val() === auth.uid) || (!data.exists() && newData.child('by').val() === auth.uid && root.child('halls/' + newData.child('hid').val() + '/owners/' + auth.uid).val() === true))",
+        ".validate": "newData.hasChildren(['school', 'grade', 'teams', 'by', 'hid']) && newData.child('by').val() === auth.uid && newData.child('school').isString() && newData.child('school').val().length >= 1 && newData.child('school').val().length <= 20 && newData.child('grade').isNumber() && newData.child('grade').val() >= 1 && newData.child('grade').val() <= 6"
+      }
+    },
     "online": {
       ".read": "auth != null",
       "$uid": {

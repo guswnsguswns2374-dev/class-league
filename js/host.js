@@ -53,11 +53,18 @@ function formHtml(prefix, settings) {
     return `<label ${f.games ? `data-game="${f.games}"` : ''}>${f.label}<span class="inp">${ctrl}</span></label>`;
   }).join('');
   const teams = parseTeams(settings.teams || DEFAULT_SETTINGS.teams);
+  // 학교·학년은 지난번 값을 기억해 둬요 (🏫 학급 명예의 전당에 남는 이름)
+  const school = settings.school || localStorage.getItem('byeol.school') || '';
+  const grade = Number(settings.grade) || Number(localStorage.getItem('byeol.grade')) || 0;
   const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
         <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 경기당 평균 점수로 승부를 가려요</small></span></label>
+      <div class="ts-sg">
+        <label class="ts-school">학교 <input id="${prefix}_school" value="${esc(school)}" placeholder="예) 별빛초" maxlength="20"></label>
+        <label class="ts-grade">학년 <select id="${prefix}_grade"><option value="0" ${grade ? '' : 'selected'}>고르기</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${grade === n ? 'selected' : ''}>${n}학년</option>`).join('')}</select></label>
+      </div>
       <label class="ts-names">반 이름 <span class="inp"><input id="${prefix}_teams" value="${esc(teams.join(', '))}" placeholder="예) 1반, 2반" maxlength="80"></span>
-        <small>쉼표로 나눠 2~${MAX_TEAMS}개 · 학생은 들어와서 자기 반을 골라요</small></label>
+        <small>쉼표로 나눠 2~${MAX_TEAMS}개 · 결과는 개인 기록 대신 🏫 <b>학급 명예의 전당</b>에 학교·학년·반으로 남아요</small></label>
     </div>`;
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
@@ -86,6 +93,7 @@ function bindForm(prefix, box) {
   const saveNow = () => { if (prefix === 'l' && room && room.state === 'lobby' && requireActive()) saveSettings(readForm('l')); };
   if (tm) tm.onchange = () => { tm.closest('.team-set').classList.toggle('on', tm.checked); saveNow(); };
   if (tn) tn.onchange = saveNow;
+  for (const k of ['school', 'grade']) { const el = $(`${prefix}_${k}`); if (el) el.onchange = saveNow; }
   apply();
 }
 /** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
@@ -128,6 +136,9 @@ function readForm(prefix) {
   const tm = $(`${prefix}_teamMode`), tn = $(`${prefix}_teams`);
   if (tm) out.teamMode = tm.checked ? 1 : 0;
   if (tn) out.teams = tn.value;
+  const sc = $(`${prefix}_school`), gr = $(`${prefix}_grade`);
+  if (sc) out.school = sc.value;
+  if (gr) out.grade = Number(gr.value);
   return out;
 }
 function setGameTag(game) {
@@ -258,7 +269,9 @@ $('btnCreate').onclick = async () => {
   try {
     await cleanupOldRooms();
     const input = readForm('s');
-    if (input.teamMode && parseTeams(input.teams).length < 2) { toast('반 대항전은 반 이름을 2개 이상 써 주세요. (예: 1반, 2반)'); return; }
+    const terr = teamSetupError(input);
+    if (terr) { toast(terr, 4000); return; }
+    if (input.teamMode) { localStorage.setItem('byeol.school', cleanSchool(input.school)); localStorage.setItem('byeol.grade', String(input.grade)); }
     const settings = sanitizeSettings(input);
     const sv = chosenServer();
     uid = await F.use(sv);
@@ -758,6 +771,8 @@ async function startRound() {
   const teamMode = isTeamMode(s);
   const teamOf = (id) => teamOfPlayer(R.players[id], s);
   if (teamMode) {
+    const terr = teamSetupError(s);
+    if (terr) return toast(`${terr} (오른쪽 리그 설정에서 고친 뒤 [설정 저장])`, 6000);
     const noTeam = connected.filter((id) => !teamOf(id));
     if (noTeam.length) return toast(`반을 아직 안 고른 학생이 있어요: ${noTeam.map((id) => R.players[id].name).join(', ')} · 학생이 고르거나 "학생 관리"에서 정해 주세요.`, 6000);
     if (new Set(connected.map(teamOf)).size < 2) return toast('반 대항전은 서로 다른 반 학생이 있어야 시작할 수 있어요.');
@@ -1215,6 +1230,8 @@ function maybeSaveHall() {
   if (!hallOwner || !meta.hallId || meta.hallId !== hallId) return;
   if (!['roundEnd', 'finished'].includes(meta.state) || !(meta.round >= 1)) return;
   const lid = meta.leagueId || `${code}-${meta.createdAt}`;
+  // 반 대항전: 개인 기록은 남기지 않고 🏫 학급 명예의 전당에 학급 결과만
+  if (isTeamMode(room.settings)) return saveClassHall(meta, lid);
   const rec = hallLeagueRecord(meta, room.standings, room.settings.game, code);
   if (!rec.list.length) return;
   const sig = lid + JSON.stringify(rec);
@@ -1223,10 +1240,33 @@ function maybeSaveHall() {
   F.set(F.r(`halls/${hallId}/leagues/${lid}`), { ...rec, at: F.serverTimestamp() }).catch(() => { lastHallSig = ''; });
 }
 
+function saveClassHall(meta, lid) {
+  const rec = classHallRecord(meta, room.settings, room.teamStandings, code);
+  if (!rec) return;
+  const sig = 'C' + lid + JSON.stringify(rec);
+  if (sig === lastHallSig) return;
+  lastHallSig = sig;
+  F.set(F.r(`classHall/${lid}`), { ...rec, hid: hallId, by: F.uidOf(0), at: F.serverTimestamp() }).catch(() => { lastHallSig = ''; });
+}
+
 let hallUnsub = null, hallData = null, hallGame = 'all', hallKey = '';
+/* 🏫 학급 순위 보기 */
+let hallView = 'person', classData = null, classUnsub = null, classFilter = null;
+function setHallView(v) {
+  hallView = v;
+  if (v === 'class' && !classUnsub) {
+    classData = null;
+    classUnsub = F.onValue(F.r('classHall'), (s) => { classData = s.val() || {}; renderHallModal(); }, () => { classData = {}; renderHallModal(); });
+  }
+  renderHallModal();
+}
 async function openHall() {
   $('hallModal').classList.remove('hidden');
   hallData = null; hallKey = '';
+  // 반 대항전 방에서는 학급 순위부터 보여 줘요
+  const s = room && room.settings;
+  classFilter = classFilter || { school: (s && s.school) || localStorage.getItem('byeol.school') || 'all', grade: 0 };
+  setHallView(s && isTeamMode(s) ? 'class' : 'person');
   if (!hallId) { try { await createHall(); } catch (e) { toast(F.friendlyError(e)); } }
   renderHallModal();
   if (hallUnsub) hallUnsub();
@@ -1237,6 +1277,7 @@ async function openHall() {
 function closeHall() {
   $('hallModal').classList.add('hidden');
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
+  if (classUnsub) { classUnsub(); classUnsub = null; }
 }
 $('btnCloseHall').onclick = closeHall;
 $('hallModal').onclick = (e) => { if (e.target.id === 'hallModal') closeHall(); };
@@ -1286,12 +1327,31 @@ function purgeRemovedGames() {
 
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;
+  const adm = $('hallAdmin');
+  if (hallView === 'class') {
+    const s = room && room.settings;
+    const myKeys = s && isTeamMode(s) && s.school ? s.teams.map((t) => `${s.school}|${s.grade}|${teamLabel(t)}`) : [];
+    // 학교 이름이 아직 기록에 없으면 전체 학교로
+    const f = { ...classFilter };
+    if (classData && f.school !== 'all' && !Object.values(classData).some((L) => L && L.school === f.school)) f.school = 'all';
+    renderClassHall($('hallBody'), classData, {
+      filter: f, myKeys, myLabel: '이 방', myUid: F.uidOf(0),
+      onFilter: (nf) => { classFilter = nf; renderHallModal(); },
+      onView: setHallView,
+      onDel: async (lid) => {
+        if (!confirm('이 반 대항전 기록을 학급 명예의 전당에서 지울까요?')) return;
+        try { await F.remove(F.r(`classHall/${lid}`)); toast('지웠어요.'); } catch (e) { toast(F.friendlyError(e)); }
+      },
+    });
+    adm.innerHTML = '';
+    return;
+  }
   renderHall($('hallBody'), hallData, {
     game: hallGame, teacher: hallOwner,
     onTab: (g) => { hallGame = g; renderHallModal(); },
     onRename: renameInHall,
+    onView: setHallView,
   });
-  const adm = $('hallAdmin');
   if (!hallData) { adm.innerHTML = ''; return; }
   const leagues = Object.entries(hallData.leagues || {}).filter(([, L]) => hallLeagueOk(L)).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   const fmtDate = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -1389,13 +1449,13 @@ function render() {
   setGameTag(room.settings.game);
   if (boardMode) {
     $('topInfo').innerHTML = `<span class="pill board-pill">📺 보기 전용</span><span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
-      <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? '<span class="pill team-pill">반 대항</span>' : ''}`;
+      <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${room.settings.school ? ` · ${esc(room.settings.school)}${room.settings.grade ? ` ${room.settings.grade}학년` : ''}` : ''}</span>` : ''}`;
     if (room.state === 'lobby') return renderLobby();
     if (isLive(room.state)) return renderPlay();
     return renderStand();
   }
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
-    <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? '<span class="pill team-pill">반 대항</span>' : ''}
+    <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${room.settings.school ? ` · ${esc(room.settings.school)}${room.settings.grade ? ` ${room.settings.grade}학년` : ''}` : ''}</span>` : ''}
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
     <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">📺 화면 공유</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>

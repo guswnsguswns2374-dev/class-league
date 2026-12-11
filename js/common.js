@@ -335,7 +335,7 @@ const DEFAULT_SETTINGS = {
   typingTime: 90, typingLevel: 2,
   memoryPairs: 10, quizCount: 10, quizTime: 20,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
-  teamMode: 0, teams: ['1반', '2반'],
+  teamMode: 0, teams: ['1반', '2반'], school: '', grade: 0,
   autoNext: 0, autoDelay: 15,
 };
 const LIMITS = {
@@ -343,7 +343,7 @@ const LIMITS = {
   typingTime: [30, 300], typingLevel: [1, 3],
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
-  teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120],
+  teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
 const MAX_TEAMS = 6;
 /** 반 이름 목록 정리: "1반, 2반" 또는 배열 → 겹치지 않는 2~6개 */
@@ -351,7 +351,8 @@ function parseTeams(v) {
   const raw = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : String(v || '').split(/[,，\n]/);
   const out = [];
   for (const t of raw) {
-    const n = String(t == null ? '' : t).trim().slice(0, 10);
+    let n = String(t == null ? '' : t).trim().slice(0, 10);
+    if (/^\d+$/.test(n)) n += '반';      // '3' → '3반'
     if (n && !out.includes(n)) out.push(n);
   }
   return out.slice(0, MAX_TEAMS);
@@ -373,7 +374,23 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   }
   out.teams = parseTeams(out.teams);
   if (out.teams.length < 2) out.teams = [...DEFAULT_SETTINGS.teams];
+  if (input && input.school !== undefined) out.school = cleanSchool(input.school);
+  out.school = cleanSchool(out.school);
   return out;
+}
+/** 학교 이름 정리 (반 대항전 학급 명예의 전당용) */
+function cleanSchool(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 20); }
+/** 반 이름 보기 좋게: '3' → '3반' */
+function teamLabel(t) { const s = String(t || '').trim(); return /^\d+$/.test(s) ? `${s}반` : s; }
+/** 학급 이름: '별빛초 5학년 3반' */
+function classLabel(school, grade, team) { return `${school} ${grade}학년 ${teamLabel(team)}`; }
+/** 반 대항전 설정이 덜 됐으면 안내 문구 */
+function teamSetupError(input) {
+  if (!input || !Number(input.teamMode)) return '';
+  if (parseTeams(input.teams).length < 2) return '반 대항전은 반 이름을 2개 이상 써 주세요. (예: 1반, 2반)';
+  if (!cleanSchool(input.school)) return '반 대항전은 학교 이름을 꼭 써 주세요. (🏫 학급 명예의 전당에 남아요)';
+  if (!(Number(input.grade) >= 1 && Number(input.grade) <= 6)) return '반 대항전은 학년을 꼭 골라 주세요.';
+  return '';
 }
 
 /* ---------------- 반 대항 ---------------- */
