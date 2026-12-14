@@ -30,7 +30,7 @@ const FIELDS = [
   { k: 'typingLevel', games: 'typing', label: '난이도', options: [[1, '🐢 쉬움 (천천히)'], [2, '🐰 보통'], [3, '🐆 어려움 (빠르게)']] },
   { k: 'memoryPairs', games: 'memory', label: '카드 수', options: [[6, '6쌍 (12장) 쉬움'], [8, '8쌍 (16장)'], [10, '10쌍 (20장)'], [12, '12쌍 (24장)'], [15, '15쌍 (30장) 어려움']] },
   { k: 'orderSize', games: 'order', label: '숫자판 크기', options: [[3, '3×3 (1~9) 아주 쉬움'], [4, '4×4 (1~16) 쉬움'], [5, '5×5 (1~25) 보통'], [6, '6×6 (1~36) 어려움']] },
-  { k: 'orderBoards', games: 'order', label: '판 수', options: [[1, '1판'], [2, '2판'], [3, '3판'], [4, '4판'], [5, '5판']] },
+  { k: 'orderBoards', games: 'order', label: '판 수', options: [[1, '1판 (한 판 승부)'], [3, '3판 2선승'], [5, '5판 3선승']] },
   { k: 'orderTime', games: 'order', label: '제한시간', unit: '초 (30~600)' },
   { k: 'tenCount', games: 'ten', label: '물방울 수', options: [[10, '10개 (연습)'], [20, '20개'], [30, '30개'], [40, '40개'], [60, '60개'], [80, '80개']] },
   { k: 'tenTime', games: 'ten', label: '제한시간', unit: '초 (30~600)' },
@@ -93,7 +93,8 @@ function formHtml(prefix, settings) {
     쉬운 나라·보통·어려운 나라가 섞여서 나오고, 대륙과 글자 수를 알려 줘요. 시간의 절반이 지나면 초성 힌트가 나와요.
     <br><span class="credit">국기 그림: flag-icons (MIT License, © 2013 Panayiotis Lipiridis)</span></p>
   <p class="muted small" data-game="order">🔢 <b>넘버러쉬</b>: 두 사람에게 같은 숫자판이 나와요. <b>1부터 순서대로</b> 빨리 눌러요! 틀린 숫자를 누르면 0.8초 동안 멈춰요.
-    정한 판 수를 <b>먼저 다 끝낸 사람</b>이 이기고, 시간이 끝나면 많이 찾은 사람이 이겨요. 보너스 = 빨리 끝낼수록(시간 종료는 개수 차이가 클수록) 커요.</p>
+    <b>판마다 먼저 다 찾은 사람이 1승</b>, 두 사람 모두 다음 판으로 넘어가요. 3판이면 <b>2선승</b>, 5판이면 3선승! 시간이 끝나면 이긴 판 수(같으면 지금 판에서 더 많이 찾은 사람)로 정해요.
+    보너스 = 판 차이가 클수록 커요 (2:0 승리는 보너스 전부, 2:1은 절반).</p>
   <p class="muted small" data-game="ten">💧 <b>버블텐</b>: 두 사람에게 같은 물방울이 같은 순서로 떠올라요. 물방울을 <b>끌어서 이어</b> 합이 <b>10</b>이 되면 펑! 2개든 3개든 4개든 괜찮아요. (끌기가 어려우면 하나씩 눌러도 돼요)
     합이 10이 아니면 0.6초 동안 멈춰요. 물방울을 <b>먼저 다 터뜨린 사람</b>이 이기고, 시간이 끝나면 많이 터뜨린 사람이 이겨요.</p></div>`;
 }
@@ -654,6 +655,7 @@ function finishTypingByTime(id, m) {
 const raceView = (id, m) => buildGameView(id, m, R.typing[id], R.players, R.presence, room.settings);
 function processRace(id, m) {
   const v = raceView(id, m);
+  if (m.game === 'order') return processOrder(id, m, v);
   const A = v.a, B = v.b;
   if (!A.done && !B.done) return;
   const w = A.done && B.done ? (A.done === B.done ? null : (A.done < B.done ? m.black : m.white)) : (A.done ? m.black : m.white);
@@ -663,7 +665,31 @@ function processRace(id, m) {
   const why = m.game === 'ten' ? '💧 물방울을 먼저 다 터뜨렸어요!' : `🏁 ${v.boards}판 먼저 완주!`;
   endMatch(id, w, w ? why : '🏁 똑같이 완주 (무승부)', { bonus, recordTime: !!w, endedAt: at });
 }
+/** 넘버러쉬: 판마다 먼저 다 찾은 사람이 1승 → 필요한 판 수(3판 2선승)를 먼저 이기면 승리 */
+function orderBonus(v, w) {
+  if (!w) return 0;
+  const my = w === v.black.id ? v.sa : v.sb, op = w === v.black.id ? v.sb : v.sa;
+  return Math.round(room.settings.speedBonus * Math.max(0, Math.min(1, (my - op) / v.need)));
+}
+function processOrder(id, m, v) {
+  if (!v.over) return;
+  const w = v.sa === v.sb ? null : (v.sa > v.sb ? m.black : m.white);
+  const hi = Math.max(v.sa, v.sb), lo = Math.min(v.sa, v.sb);
+  const why = v.boards === 1 ? '🏁 숫자판을 먼저 다 찾았어요!' : `🏁 ${hi} : ${lo}판 승리!`;
+  endMatch(id, w, w ? why : `🏁 ${hi} : ${lo}판 (무승부)`, { bonus: orderBonus(v, w), recordTime: !!w, endedAt: v.overAt });
+}
+function finishOrderByTime(id, m) {
+  const v = raceView(id, m);
+  let w = v.sa === v.sb ? null : (v.sa > v.sb ? m.black : m.white);
+  let tie = '';
+  // 이긴 판 수가 같으면 지금 판에서 더 많이 찾은 사람
+  if (!w && v.a.c !== v.b.c) { w = v.a.c > v.b.c ? m.black : m.white; tie = ` · ${v.cur + 1}판째 ${Math.max(v.a.c, v.b.c)} : ${Math.min(v.a.c, v.b.c)}개`; }
+  const hi = Math.max(v.sa, v.sb), lo = Math.min(v.sa, v.sb);
+  const bonus = w && !tie ? orderBonus(v, w) : 0;
+  endMatch(id, w, `시간 종료 · ${hi} : ${lo}판${tie}${w ? '' : ' 동점 (무승부)'}`, { bonus, endedAt: v.endAt });
+}
 function finishRaceByTime(id, m) {
+  if (m.game === 'order') return finishOrderByTime(id, m);
   const v = raceView(id, m);
   const u = '개';
   const w = v.sa === v.sb ? null : (v.sa > v.sb ? m.black : m.white);
@@ -1796,7 +1822,7 @@ function resultRow(m) {
   const a = typing ? '' : '⚫ ', b = typing ? '' : '⚪ ';
   const v = matchCache[m.id];
   const detail = !typing ? ` · ${m.moves}수 · ${fmtTime(m.duration)}`
-    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제', order: '개', ten: '개' }[m.game] || ''}`;
+    : m.reason.includes(' : ') || !v ? '' : ` · ${v.sa ?? v.a.score} : ${v.sb ?? v.b.score}${{ typing: '점', memory: '쌍', chosung: '문제', flag: '문제', order: '판', ten: '개' }[m.game] || ''}`;
   return `<div class="rr">
       <span class="wno">${matchLabel(m, true)}</span>
       <span class="${m.winner === m.blackId ? 'winner' : ''}">${a}${esc(m.blackName)}</span>

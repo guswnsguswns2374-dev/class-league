@@ -357,7 +357,8 @@ const PREVIEW_DEMOS = {
     grid.classList.remove('frozen');
     for (const n of [4, 5, 6, 7, 8, 9]) await press(n);
     got[0] = 9; drawBar();
-    p.cap('정한 판 수를 <b>먼저 다 끝내면</b> 승리! 🎉');
+    bar.innerHTML = `<span class="on">${PV_A} <b>🟢 1승</b></span><span>${PV_B} <b>0승</b></span>`;
+    p.cap('판마다 <b>먼저 다 찾으면 1승!</b> 3판이면 <b>2판</b>을 먼저 이겨요 🏆');
     await p.sleep(2400);
   },
 

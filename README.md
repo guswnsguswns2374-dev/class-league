@@ -62,7 +62,8 @@ rooms/{코드}/meta/restIds   반 대항전에서 이번 라운드 쉬는 학생
                            오목 외 종목은 seed(같은 문제·카드), startAt 포함 (+ limit, level, pairs, qcount, qtime, size·boards = 넘버러쉬, tpairs = 버블텐)
 rooms/{코드}/moves/{id}/{000..} 오목 수 기록 (자기 차례인 학생만 기록, 덮어쓰기 불가)
 rooms/{코드}/typing/{id}/{uid}  타자 점수·하트·콤보·공격 수 (본인만 기록)
-                           넘버러쉬·버블텐도 같은 자리 {score: 찾은 개수/터뜨린 쌍, hp: 5, miss, done: 다 끝낸 서버 시각}
+                           넘버러쉬도 같은 자리 {score: 맞게 누른 수, hp: 5, miss, bd: 지금 판, c: 그 판에서 찾은 개수, f: {판: 다 찾은 서버 시각}} → 판마다 먼저 다 찾은 사람 1승 (3판 2선승)
+                           버블텐도 같은 자리 {score: 터뜨린 쌍, hp: 5, miss, done: 다 끝낸 서버 시각}
 rooms/{코드}/flips/{id}/{000..}  짝맞추기 뒤집은 카드 {c, t, by} (c=-1: 시간 초과로 선생님 화면이 차례 넘김)
 rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기록 {by, t, w} (먼저 쓴 사람만, 덮어쓰기 불가)
 rooms/{코드}/resign/{id}   기권

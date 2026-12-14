@@ -105,6 +105,14 @@ const SFX = (() => {
       last[name] = now;
       try { SOUNDS[name](); } catch (e) { /* 소리는 실패해도 괜찮아요 */ }
     },
+    /** 넘버러쉬 누르기: 누를수록 음이 한 칸씩 올라가요 (도레미솔라 → 한 옥타브 위 …) */
+    step(i) {
+      if (!on || document.hidden) return;
+      const scale = [0, 2, 4, 7, 9];
+      const st = scale[i % 5] + 12 * Math.min(2, Math.floor(i / 5));
+      const f = 392 * Math.pow(2, st / 12);
+      try { tone(f, 0.11, 'triangle', 0.2); tone(f * 2, 0.06, 'sine', 0.06, 0.01); } catch (e) { /* 무시 */ }
+    },
     get on() { return on; },
     toggle() {
       on = !on;

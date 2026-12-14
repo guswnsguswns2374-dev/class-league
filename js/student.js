@@ -375,7 +375,7 @@ function syncEngine(m) {
     if (m.game === 'memory') inst = new MemoryBoard(el, { onFlip: (c, n) => sendFlip(m.id, c, n), onWake: () => renderGame() });
     else if (m.game === 'order' || m.game === 'ten') {
       const onReport = (st, done) => F.set(F.r(`rooms/${me.code}/typing/${m.id}/${uid}`), done ? { ...st, done: F.serverTimestamp() } : st).catch(() => {});
-      inst = m.game === 'ten' ? new TenPlay(el, { onReport }) : new OrderPlay(el, { onReport });
+      inst = m.game === 'ten' ? new TenPlay(el, { onReport }) : new OrderPlay(el, { onReport, stamp: () => F.serverTimestamp() });
     }
     else inst = new QuizPlay(el, { onAnswer: (w, it) => sendAnswer(m.id, w, it) });
     ge = { key, inst, id: m.id };
@@ -383,6 +383,11 @@ function syncEngine(m) {
     if (wait > 0) setTimeout(() => renderGame(), wait + 60);   // "곧 시작" 안내 바꾸기
   }
   ge.inst.update(m, mine ? me.playerId : null);
+  // 넘버러쉬: 판 사이 쉬는 시간이 끝나면 위쪽 안내도 바꿔요
+  if (m.game === 'order' && m.curStart > serverNow() && ge.nextAt !== m.curStart) {
+    ge.nextAt = m.curStart;
+    setTimeout(() => { if (room && isLive(room.state)) renderGame(); }, m.curStart - serverNow() + 60);
+  }
 }
 async function sendFlip(mid, c, n) {
   try {
@@ -598,7 +603,7 @@ function renderLobby() {
     + (g === 'memory' ? `<div class="lobby-rule">🃏 친구와 번갈아 카드 <b>2장</b>을 뒤집어요.<br>
         같은 그림이면 1점 + <b>한 번 더!</b> 다르면 친구 차례예요.<br>카드가 다 맞춰지면 짝을 더 많이 찾은 사람이 이겨요. 친구가 뒤집는 카드도 잘 기억해 두세요 🧠</div>` : '')
     + (g === 'order' ? `<div class="lobby-rule">🔢 섞여 있는 숫자를 <b>1부터 순서대로</b> 빨리 눌러요! (1 → 2 → 3 …)<br>
-        틀린 숫자를 누르면 잠깐 멈춰요 ⏸ 서두르기보다 <b>정확하게!</b><br>${room.settings.orderBoards}판을 먼저 다 끝내면 승리! 시간이 끝나면 더 많이 찾은 사람이 이겨요.</div>` : '')
+        틀린 숫자를 누르면 잠깐 멈춰요 ⏸ 서두르기보다 <b>정확하게!</b><br>${room.settings.orderBoards > 1 ? `판마다 먼저 다 찾은 사람이 <b>1승</b>! ${room.settings.orderBoards}판 중 <b>${Math.floor(room.settings.orderBoards / 2) + 1}판을 먼저 이기면</b> 승리 🏆<br>시간이 끝나면 이긴 판 수가 많은 사람이 이겨요.` : '숫자판을 먼저 다 찾으면 승리! 시간이 끝나면 더 많이 찾은 사람이 이겨요.'}</div>` : '')
     + (g === 'ten' ? `<div class="lobby-rule">💧 둥둥 떠 있는 물방울을 손가락·마우스로 <b>끌어서 이어요</b>. 합이 <b>10</b>이 되면 펑! 터져요.<br>
         2개(3+7)든 3개(2+3+5)든 4개든 괜찮아요! 되돌아가면 마지막 물방울이 빠져요.<br>합이 10이 아니면 잠깐 멈춰요 · 물방울을 먼저 다 터뜨리면 승리!</div>` : '')
     + (g === 'chosung' ? `<div class="lobby-rule">ㄱㄴ 초성을 보고 낱말을 맞혀요! (예: <b>ㄱㅇㅇ</b> → 고양이)<br>
@@ -728,9 +733,11 @@ function renderGame() {
         bannerCls += ' myturn';
       } else bannerHtml = `${pre}⏳ ${esc(full.turnId === full.black.id ? full.black.name : full.white.name)}님 차례 · 뒤집는 카드를 잘 기억해 두세요 🧠${roundTimer}`;
     } else if (full.game === 'order') {
-      const mineSt = myColor(full) === 1 ? full.a : full.b;
-      if (mineSt.score >= full.total) bannerHtml = `${pre}🏁 다 찾았어요! 판정 중이에요...`;
-      else bannerHtml = `${pre}🔢 <b>1부터 순서대로!</b> 틀리면 잠깐 멈춰요 · 정확하게 빨리 <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
+      const me1 = myColor(full) === 1, my = me1 ? full.sa : full.sb, op = me1 ? full.sb : full.sa;
+      const sc = full.boards > 1 ? ` · <b>${my} : ${op}</b> (${full.need}선승)` : '';
+      if (full.over) bannerHtml = `${pre}🏁 승부가 났어요! 판정 중이에요...${sc}`;
+      else if (serverNow() < full.curStart) bannerHtml = `${pre}✨ ${full.cur + 1}판째 곧 시작해요! 준비하세요${sc}`;
+      else bannerHtml = `${pre}🔢 <b>1부터 순서대로!</b> ${full.boards > 1 ? `${full.cur + 1}판째` : '틀리면 잠깐 멈춰요'}${sc} <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`;
       bannerCls += ' myturn';
     } else if (full.game === 'ten') {
       const mineSt = myColor(full) === 1 ? full.a : full.b;

@@ -1353,3 +1353,25 @@ select.need { border-color: var(--pink); }
 .pv-dpad path.on { stroke-dashoffset: 0; }
 .pv-dfeed { display: flex; flex-direction: column; gap: 3px; width: 220px; font-size: .82rem; min-height: 66px; }
 .gi-draw { --gc: #db2777; --gt: #fde7f3; }
+
+/* 넘버러쉬 누르는 맛 */
+.od-grid { position: relative; }
+.od-cell.hit { animation: odHit .32s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes odHit {
+  0% { transform: scale(.82); background: #fff3b0; border-color: var(--butter); color: var(--ink); box-shadow: 0 0 0 0 rgba(255, 194, 26, .7); }
+  55% { transform: scale(1.12); background: #c9f5e4; box-shadow: 0 0 0 10px rgba(255, 194, 26, 0); }
+  100% { transform: scale(1); }
+}
+.od-spark { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--c); pointer-events: none; z-index: 3;
+  animation: odSpark .55s ease-out forwards; }
+@keyframes odSpark { from { transform: translate(0, 0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.od-float { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 4; white-space: nowrap;
+  font-family: var(--font-cute); font-weight: 800; font-size: 1.5rem; color: var(--mint-d); text-shadow: 0 2px 0 #fff, 0 0 8px #fff;
+  animation: odFloat .65s ease-out forwards; }
+.od-float small { font-size: .8rem; color: var(--pink-d); }
+@keyframes odFloat { from { opacity: 1; transform: translate(-50%, -50%) scale(.7); } 30% { transform: translate(-50%, -90%) scale(1.15); } to { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
+.od-grid.cleared { animation: odClear .7s ease-out; }
+@keyframes odClear { 0% { filter: brightness(1.25) saturate(1.4); transform: scale(1.03); } 100% { filter: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .od-cell.hit, .od-spark, .od-float, .od-grid.cleared { animation-duration: .01s; } }
+.od-wrap { position: relative; }
+.od-msg.top { top: 16%; }
