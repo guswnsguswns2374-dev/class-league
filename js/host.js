@@ -355,7 +355,7 @@ $('btnCreate').onclick = async () => {
           try { await F.remove(F.r(`rooms/${c}`)); } catch (e) { continue; }
         } else continue;
       }
-      const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true, leagueId: hallRandom(10) };
+      const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true, leagueId: hallRandom(10), appVer: APP_VER };
       if (hallOwner && hallId) newMeta.hallId = hallId;
       const res = await F.runTransaction(metaRef, (cur) => (cur === null ? newMeta : undefined));
       if (res.committed && res.snapshot.val().hostUid === uid) {
@@ -460,7 +460,7 @@ async function markOnline() {
 async function claim() {
   hostResumedAt = serverNow();
   try {
-    await F.update(F.r(`rooms/${code}/meta`), { hostSession: mySession, hostOnline: true });
+    await F.update(F.r(`rooms/${code}/meta`), { hostSession: mySession, hostOnline: true, appVer: APP_VER });
     await markOnline();
   } catch (e) { toast(F.friendlyError(e)); }
 }

@@ -2,6 +2,8 @@
 
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
+/** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
+const APP_VER = 20261225;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';

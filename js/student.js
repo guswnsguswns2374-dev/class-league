@@ -81,6 +81,11 @@ async function joinRoom(code, rawName) {
     const kicked = (await F.get(F.r(`rooms/${code}/kicked/${uid}`))).val();
     if (kicked) throw new Error(kicked === 'moved' ? MSG_MOVED : '선생님이 내보낸 상태예요.');
     const players = (await F.get(F.r(`rooms/${code}/players`))).val() || {};
+    // 이 브라우저(같은 접속)가 이미 이 방에 들어와 있으면: 같은 이름은 그대로 이어서, 다른 이름은 막아요
+    // (덮어쓰면 고른 반·기록이 지워지고, 다른 탭의 학생과 한 사람으로 섞여요)
+    const mine = players[uid];
+    if (mine && mine.name === name) { $('joinErr').textContent = ''; F.keepOnly([sv]); return enterRoom(code, name); }
+    if (mine && !F.TEST) throw new Error(`이 기기(브라우저)는 이미 '${mine.name}'(으)로 들어와 있어요. 한 기기에서는 한 학생만 들어갈 수 있어요. (혼자서 여러 학생을 시험해 보려면 주소 끝에 ?test 를 붙여 새 탭을 여세요)`);
     const same = Object.entries(players).find(([id, p]) => id !== uid && p.name === name && !p.rejoinOf);
     if (Object.entries(players).some(([id, p]) => id !== uid && p.name === name && p.rejoinOf)) throw new Error('같은 이름으로 이미 다시 들어온 친구가 있어요. 선생님께 말씀드리세요.');
     // 같은 이름이 이미 있으면 '다시 들어온 학생'으로 입장 → 선생님이 [예전 기록 이어 주기] 또는 [다른 학생이에요]를 골라요.
@@ -384,12 +389,31 @@ async function sendAnswer(mid, w, it) {
 }
 /* 찾았을 때만 저장 (헛손질 수는 다음에 찾을 때 같이). t = 마지막으로 찾은 서버 시각 */
 
+/* ---------- 새 버전이면 새로고침 ----------
+   선생님 화면이 더 새 버전이면(학생 창을 오래 열어 둔 경우 등) 옛 화면은 반 이름 등을 다르게 처리할 수 있어요.
+   주소에 _r 을 붙여 캐시를 피해서 한 번만 새로고침해요 (같은 버전으로 두 번 넘게는 안 해요) */
+function reloadForNewVersion(v) {
+  const key = 'byeol.reloadFor';
+  let n = 0;
+  try { const o = JSON.parse(sessionStorage.getItem(key) || '{}'); n = o.v === v ? o.n || 0 : 0; } catch (e) { /* 무시 */ }
+  if (n >= 2) {
+    if (!reloadForNewVersion.warned) { reloadForNewVersion.warned = true; toast('새 버전이 나왔어요. 화면을 새로고침(⟳)해 주세요.', 8000); }
+    return false;
+  }
+  try { sessionStorage.setItem(key, JSON.stringify({ v, n: n + 1 })); } catch (e) { /* 무시 */ }
+  const u = new URL(location.href);
+  u.searchParams.set('_r', String(Date.now()).slice(-6));
+  location.replace(u.toString());
+  return true;
+}
+
 /* ---------- 데이터 처리 ---------- */
 function onData() {
   if (!me || !R) return;
   if (R.metaLoaded && !R.meta) return leaveRoom('리그가 삭제됐어요.');
   if (!R.meta) return;
   if (me.leaving) return;
+  if (Number(R.meta.appVer) > APP_VER && reloadForNewVersion(Number(R.meta.appVer))) return;
   if (R.meta.nextCode) followNextRoom(String(R.meta.nextCode));
   if (!R.players[uid] && R.metaLoaded && R.loadedPlayersOnce) {
     // 내보내졌는지, 다른 기기로 옮겨졌는지 확인 후 안내
