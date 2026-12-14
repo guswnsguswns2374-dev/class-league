@@ -57,24 +57,14 @@ function formHtml(prefix, settings) {
       : `<input type="number" min="0" step="${f.step || 1}" id="${prefix}_${f.k}" value="${v}"><small>${f.unit}</small>`;
     return `<label ${f.games ? `data-game="${f.games}"` : ''}>${f.label}<span class="inp">${ctrl}</span></label>`;
   }).join('');
-  const teams = parseTeams(settings.teams || DEFAULT_SETTINGS.teams);
-  // 학교·학년은 지난번 값을 기억해 둬요 (🏫 학급 명예의 전당에 남는 이름)
-  const school = settings.school || localStorage.getItem('byeol.school') || '';
-  const school2 = settings.school2 || '';
-  const grade = Number(settings.grade) || Number(localStorage.getItem('byeol.grade')) || 0;
-  const rows = teams.map((t) => teamRowOf(t, { ...settings, school, school2 }));
-  const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''} ${school2 ? 'two' : ''}">
+  const rows = teamRowsFor(settings);
+  const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
         <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 경기당 평균 점수로 승부를 가려요</small></span></label>
-      <div class="ts-sg">
-        <label class="ts-school">학교 <input id="${prefix}_school" value="${esc(school)}" placeholder="예) 별빛초" maxlength="20"></label>
-        <label class="ts-school ts-school2"><span>상대 학교</span><input id="${prefix}_school2" value="${esc(school2)}" placeholder="다른 학교와 할 때만" maxlength="20"></label>
-        <label class="ts-grade">학년 <select id="${prefix}_grade"><option value="0" ${grade ? '' : 'selected'}>고르기</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${grade === n ? 'selected' : ''}>${n}학년</option>`).join('')}</select></label>
-      </div>
-      <div class="ts-names"><span class="ts-lbl">반</span>
-        <div class="ts-rows" id="${prefix}_teamRows">${rows.map((r) => teamRowHtml(r, school, school2)).join('')}</div>
-        <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 반</button>
-        <small>2~${MAX_TEAMS}개 반 · 다른 학교와 겨룰 땐 <b>상대 학교</b>를 쓰고 반마다 학교를 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 학교·학년·반으로 남아요</small></div>
+      <div class="ts-names"><div class="ts-head"><b>겨룰 학급</b><small>학교 · 학년 · 반</small></div>
+        <div class="ts-rows" id="${prefix}_teamRows">${rows.map(teamRowHtml).join('')}</div>
+        <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 학급 추가</button>
+        <small class="ts-hint">2~${MAX_TEAMS}개 학급 · 다른 학교·다른 학년끼리도 돼요 · 학생은 이 학급들 중에서 자기 반만 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 남아요</small></div>
     </div>`;
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
@@ -92,95 +82,73 @@ function formHtml(prefix, settings) {
   <p class="muted small" data-game="ten">💧 <b>버블텐</b>: 두 사람에게 같은 물방울이 같은 순서로 떠올라요. 물방울을 <b>끌어서 이어</b> 합이 <b>10</b>이 되면 펑! 2개든 3개든 4개든 괜찮아요. (끌기가 어려우면 하나씩 눌러도 돼요)
     합이 10이 아니면 0.6초 동안 멈춰요. 물방울을 <b>먼저 다 터뜨린 사람</b>이 이기고, 시간이 끝나면 많이 터뜨린 사람이 이겨요.</p></div>`;
 }
-/** 반 이름 → 고르기 칸 값 { si: 1|2 학교, c: 반 번호(1~10) 또는 0, raw: 직접 쓴 반 이름 } */
-const CLASS_MAX = 10;
-function teamRowOf(t, settings) {
-  const { sc, n } = splitTeam(t, settings);
-  const si = twoSchools(settings) && sc === cleanSchool(settings.school2) ? 2 : 1;
-  const m = /^(\d{1,2})반$/.exec(n);
-  const c = m && Number(m[1]) >= 1 && Number(m[1]) <= CLASS_MAX ? Number(m[1]) : 0;
-  return { si, c, raw: c ? '' : n };
+/** 처음 보여 줄 학급 칸: 방 설정 → 지난번에 쓴 학급 → 지난번 학교·학년의 1반·2반 */
+function teamRowsFor(settings) {
+  let info = cleanTeamInfo(settings.teamInfo);
+  if (info.length < 2 && settings.teamMode) info = (settings.teams || []).map((t, i) => {
+    const x = teamInfoOf(t, settings);
+    const m = /^(\d{1,2})반$/.exec(x.n);
+    return { sc: x.sc, g: x.g, c: m ? Number(m[1]) : i + 1 };
+  });
+  if (info.length < 2) { try { info = cleanTeamInfo(JSON.parse(localStorage.getItem('byeol.teamInfo') || '[]')); } catch (e) { info = []; } }
+  if (info.length < 2) {
+    const sc = cleanSchool(localStorage.getItem('byeol.school')), g = Number(localStorage.getItem('byeol.grade')) || 0;
+    info = [{ sc, g, c: 1 }, { sc, g, c: 2 }];
+  }
+  return info;
 }
-function teamRowHtml(r, school, school2) {
-  const opts = Array.from({ length: CLASS_MAX }, (_, i) => i + 1).map((n) => `<option value="${n}" ${r.c === n ? 'selected' : ''}>${n}반</option>`).join('');
-  return `<span class="ts-row">
-      <select class="ts-sc" aria-label="학교"><option value="1" ${r.si !== 2 ? 'selected' : ''}>${esc(school || '우리 학교')}</option><option value="2" ${r.si === 2 ? 'selected' : ''}>${esc(school2 || '상대 학교')}</option></select>
-      <select class="ts-cls" aria-label="반">${r.raw ? `<option value="raw" data-raw="${esc(r.raw)}" selected>${esc(r.raw)}</option>` : ''}${opts}</select>
-      <button type="button" class="ts-del" title="이 반 빼기" aria-label="이 반 빼기">×</button></span>`;
+function teamRowHtml(r) {
+  const gr = `<option value="0" ${r.g ? '' : 'selected'}>학년</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${r.g === n ? 'selected' : ''}>${n}학년</option>`).join('')}`;
+  const cls = Array.from({ length: CLASS_MAX }, (_, i) => i + 1).map((n) => `<option value="${n}" ${r.c === n ? 'selected' : ''}>${n}반</option>`).join('');
+  return `<div class="ts-row">
+      <input class="ts-scin" value="${esc(r.sc)}" placeholder="학교 이름" maxlength="20" aria-label="학교">
+      <select class="ts-gr" aria-label="학년">${gr}</select>
+      <select class="ts-cls" aria-label="반">${cls}</select>
+      <button type="button" class="ts-del" title="이 학급 빼기" aria-label="이 학급 빼기">×</button></div>`;
 }
-/** 반 고르기 칸 → 반 이름 목록 (두 학교면 '별빛초 3반') */
+/** 학급 칸 → [{ sc, g, c }] */
 function readTeamRows(prefix) {
   const box = $(`${prefix}_teamRows`);
   if (!box) return null;
-  const school = cleanSchool(($(`${prefix}_school`) || {}).value);
-  const school2 = cleanSchool(($(`${prefix}_school2`) || {}).value);
-  const two = !!(school && school2 && school2 !== school);
-  return [...box.querySelectorAll('.ts-row')].map((row) => {
-    const cs = row.querySelector('.ts-cls');
-    const n = cs.value === 'raw' ? cs.selectedOptions[0].dataset.raw : `${cs.value}반`;
-    if (!two) return n;
-    return `${row.querySelector('.ts-sc').value === '2' ? school2 : school} ${n}`;
-  });
+  return [...box.querySelectorAll('.ts-row')].map((row) => ({
+    sc: cleanSchool(row.querySelector('.ts-scin').value),
+    g: Number(row.querySelector('.ts-gr').value) || 0,
+    c: Number(row.querySelector('.ts-cls').value) || 1,
+  }));
 }
-/** 반 고르기 칸 움직이기: 추가·빼기·학교 이름 바뀜·겹친 반 표시 */
+/** 학급 칸 움직이기: 추가·빼기·겹친 학급 표시 */
 function bindTeamRows(prefix, onChange) {
   const box = $(`${prefix}_teamRows`);
   if (!box) return;
-  const set = box.closest('.team-set');
-  const sc1 = $(`${prefix}_school`), sc2 = $(`${prefix}_school2`), add = $(`${prefix}_teamAdd`);
+  const add = $(`${prefix}_teamAdd`);
   const refresh = () => {
-    const school = cleanSchool(sc1.value), school2 = cleanSchool(sc2.value);
-    const two = !!(school && school2 && school2 !== school);
-    set.classList.toggle('two', two);
-    box.querySelectorAll('.ts-sc').forEach((sel) => {
-      sel.options[0].textContent = school || '우리 학교';
-      sel.options[1].textContent = school2 || '상대 학교';
-    });
     const rows = [...box.querySelectorAll('.ts-row')];
-    const names = readTeamRows(prefix);
-    rows.forEach((row, i) => row.classList.toggle('dup', names.indexOf(names[i]) !== i));
-    rows.forEach((row) => { row.querySelector('.ts-del').disabled = rows.length <= 2; });
+    const keys = readTeamRows(prefix).map((x) => `${x.sc}|${x.g}|${x.c}`);
+    rows.forEach((row, i) => {
+      row.classList.toggle('dup', keys.indexOf(keys[i]) !== i);
+      row.querySelector('.ts-del').disabled = rows.length <= 2;
+    });
     add.disabled = rows.length >= MAX_TEAMS;
   };
-  const changed = () => { refresh(); onChange(); };
   add.onclick = () => {
-    const rows = [...box.querySelectorAll('.ts-row')];
-    if (rows.length >= MAX_TEAMS) return;
-    // 두 학교면 학교를 번갈아, 반은 아직 안 쓴 번호로
-    const two = set.classList.contains('two');
-    const si = two ? (rows.filter((r) => r.querySelector('.ts-sc').value === '1').length > rows.length / 2 ? 2 : 1) : 1;
-    const used = new Set(rows.filter((r) => !two || r.querySelector('.ts-sc').value === String(si)).map((r) => r.querySelector('.ts-cls').value));
+    const cur = readTeamRows(prefix);
+    if (cur.length >= MAX_TEAMS) return;
+    // 마지막 학급의 학교·학년을 그대로, 반은 아직 안 쓴 번호로
+    const last = cur[cur.length - 1] || { sc: '', g: 0 };
+    const used = new Set(cur.filter((x) => x.sc === last.sc && x.g === last.g).map((x) => x.c));
     let c = 1;
-    while (used.has(String(c)) && c < CLASS_MAX) c += 1;
-    box.insertAdjacentHTML('beforeend', teamRowHtml({ si, c, raw: '' }, cleanSchool(sc1.value), cleanSchool(sc2.value)));
-    changed();
+    while (used.has(c) && c < CLASS_MAX) c += 1;
+    box.insertAdjacentHTML('beforeend', teamRowHtml({ sc: last.sc, g: last.g, c }));
+    refresh(); onChange();
   };
   box.onclick = (e) => {
     const del = e.target.closest('.ts-del');
     if (!del || box.querySelectorAll('.ts-row').length <= 2) return;
     del.closest('.ts-row').remove();
-    changed();
+    refresh(); onChange();
   };
-  box.onchange = changed;
-  let had2 = set.classList.contains('two');
-  const schoolChanged = () => {
-    const two = !!(cleanSchool(sc1.value) && cleanSchool(sc2.value) && cleanSchool(sc1.value) !== cleanSchool(sc2.value));
-    // 상대 학교를 처음 쓰면 반을 두 학교에 번갈아 나눠 줘요 (예: 우리 1반 · 상대 1반)
-    if (two && !had2) {
-      const rows = [...box.querySelectorAll('.ts-row')];
-      if (rows.every((r) => r.querySelector('.ts-sc').value === '1')) {
-        rows.forEach((r, i) => {
-          r.querySelector('.ts-sc').value = i % 2 ? '2' : '1';
-          const cs = r.querySelector('.ts-cls');
-          if (cs.value !== 'raw') cs.value = String(Math.min(CLASS_MAX, Math.floor(i / 2) + 1));
-        });
-      }
-    }
-    had2 = two;
-    refresh();
-  };
-  sc1.addEventListener('input', schoolChanged);
-  sc2.addEventListener('input', schoolChanged);
+  box.oninput = refresh;
+  box.onchange = () => { refresh(); onChange(); };
   refresh();
 }
 /** 종목에 따라 필요한 칸만 보이기 */
@@ -197,7 +165,6 @@ function bindForm(prefix, box) {
   const saveNow = () => { if (prefix === 'l' && room && room.state === 'lobby' && requireActive()) saveSettings(readForm('l')); };
   if (tm) tm.onchange = () => { tm.closest('.team-set').classList.toggle('on', tm.checked); saveNow(); };
   bindTeamRows(prefix, saveNow);
-  for (const k of ['school', 'school2', 'grade']) { const el = $(`${prefix}_${k}`); if (el) el.onchange = saveNow; }
   apply();
 }
 /** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
@@ -239,11 +206,7 @@ function readForm(prefix) {
   }
   const tm = $(`${prefix}_teamMode`), tr = readTeamRows(prefix);
   if (tm) out.teamMode = tm.checked ? 1 : 0;
-  if (tr) out.teams = tr;
-  const sc = $(`${prefix}_school`), sc2 = $(`${prefix}_school2`), gr = $(`${prefix}_grade`);
-  if (sc) out.school = sc.value;
-  if (sc2) out.school2 = sc2.value;
-  if (gr) out.grade = Number(gr.value);
+  if (tr) out.teamInfo = tr;
   return out;
 }
 function setGameTag(game) {
@@ -376,8 +339,11 @@ $('btnCreate').onclick = async () => {
     const input = readForm('s');
     const terr = teamSetupError(input);
     if (terr) { toast(terr, 4000); return; }
-    if (input.teamMode) { localStorage.setItem('byeol.school', cleanSchool(input.school)); localStorage.setItem('byeol.grade', String(input.grade)); }
     const settings = sanitizeSettings(input);
+    if (settings.teamMode) {
+      localStorage.setItem('byeol.teamInfo', JSON.stringify(settings.teamInfo));
+      localStorage.setItem('byeol.school', settings.school); localStorage.setItem('byeol.grade', String(settings.grade));
+    }
     const sv = chosenServer();
     uid = await F.use(sv);
     for (let t = 0; t < 30; t++) {
@@ -1048,18 +1014,14 @@ $('btnSaveSettings').onclick = async () => {
   toast('설정을 저장했어요.');
 };
 async function saveSettings(input) {
-  if (input.teamMode && input.teams !== undefined && parseTeams(input.teams).length < 2) { toast('반 대항전은 서로 다른 반을 2개 이상 골라 주세요.'); return; }
+  if (input.teamMode && input.teamInfo !== undefined && cleanTeamInfo(input.teamInfo).length < 2) { toast('반 대항전은 서로 다른 학급을 2개 이상 정해 주세요.'); return; }
   const old = room.settings;
   const settings = sanitizeSettings(input, old, Math.max(1, room.round));
   const up = { 'meta/settings': settings };
-  // 학교 이름을 바꿔서 반 이름이 바뀌면(예: '1반' → '별빛초 1반') 이미 반을 고른 학생도 따라 옮겨요
-  if (old && old.teams && settings.teams.join() !== old.teams.join()) {
+  // 학급 칸을 고쳐서 반 이름이 바뀌면(예: '1반' → '별빛초 1반') 이미 반을 고른 학생도 같은 자리의 학급으로 따라 옮겨요
+  if (old && old.teams && old.teams.length === settings.teams.length && settings.teams.join() !== old.teams.join()) {
     const moved = {};
-    old.teams.forEach((t, i) => {
-      const nt = settings.teams[i];
-      if (!nt || settings.teams.includes(t) || splitTeam(t, old).n !== splitTeam(nt, settings).n) return;
-      moved[t] = nt;
-    });
+    old.teams.forEach((t, i) => { if (!settings.teams.includes(t)) moved[t] = settings.teams[i]; });
     for (const p of room.players) {
       const pt = R.players[p.id] && R.players[p.id].team;
       if (pt && moved[pt]) up[`players/${p.id}/team`] = moved[pt];
@@ -1416,7 +1378,7 @@ async function openHall() {
   hallData = null; hallKey = '';
   // 반 대항전 방에서는 학급 순위부터 보여 줘요
   const s = room && room.settings;
-  classFilter = classFilter || { school: (s && isTeamMode(s) && twoSchools(s) ? 'all' : (s && s.school) || localStorage.getItem('byeol.school')) || 'all', grade: 0 };
+  classFilter = classFilter || { school: (s && isTeamMode(s) && new Set(s.teams.map((t) => teamInfoOf(t, s).sc)).size > 1 ? 'all' : (s && s.school) || localStorage.getItem('byeol.school')) || 'all', grade: 0 };
   setHallView(s && isTeamMode(s) ? 'class' : 'person');
   if (!hallId) { try { await createHall(); } catch (e) { toast(F.friendlyError(e)); } }
   renderHallModal();
@@ -1600,13 +1562,13 @@ function render() {
   setGameTag(room.settings.game);
   if (boardMode) {
     $('topInfo').innerHTML = `<span class="pill board-pill">📺 보기 전용</span><span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
-      <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${room.settings.school ? ` · ${esc(schoolsLabel(room.settings))}${room.settings.grade ? ` ${room.settings.grade}학년` : ''}` : ''}</span>` : ''}`;
+      <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}`;
     if (room.state === 'lobby') return renderLobby();
     if (isLive(room.state)) return renderPlay();
     return renderStand();
   }
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
-    <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${room.settings.school ? ` · ${esc(schoolsLabel(room.settings))}${room.settings.grade ? ` ${room.settings.grade}학년` : ''}` : ''}</span>` : ''}
+    <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
     <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">📺 화면 공유</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>

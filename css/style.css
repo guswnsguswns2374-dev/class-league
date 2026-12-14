@@ -705,17 +705,12 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
   #setupForm .game-card b { font-size: .92rem; white-space: nowrap; }
   #setupForm .team-set { margin: 0; padding: 10px; }
   #setupForm .ts-toggle small { font-size: .76rem; }
-  #setupForm .team-set.on .ts-names { margin-top: 8px; font-size: .88rem; }
-  #setupForm .ts-sg { flex-wrap: wrap; }
-  #setupForm .ts-school2 { order: 3; flex-basis: 100%; }
-  #setupForm .ts-lbl { display: none; }
-  #setupForm .ts-names { gap: 4px; }
-  #setupForm .ts-row { font-size: .82rem; padding: 1px 1px 1px 2px; gap: 0; }
-  #setupForm .ts-row select { padding: 4px 13px 4px 5px; background-position: right 3px center; }
-  #setupForm .ts-row .ts-sc { max-width: 5.6em; }
-  #setupForm .ts-row .ts-cls { padding-left: 3px; }
-  #setupForm .ts-del { width: 16px; }
-  #setupForm .ts-add { padding: 4px 8px; font-size: .8rem; }
+  #setupForm .team-set.on .ts-names { margin-top: 6px; font-size: .86rem; }
+  #setupForm .ts-rows { gap: 4px; }
+  #setupForm .ts-row input { padding: 5px 8px; }
+  #setupForm .ts-row select { padding: 5px 15px 5px 6px; background-position: right 4px center; }
+  #setupForm .ts-del { width: 20px; }
+  #setupForm .ts-add { padding: 4px 8px; font-size: .8rem; margin-top: 5px; }
   #setupForm .form-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; margin-bottom: 6px; }
   #setupForm .form-grid label { padding: 7px 10px; }
   #setupForm .form-grid .inp { margin-top: 4px; }
@@ -974,21 +969,22 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .ts-toggle span { display: flex; flex-direction: column; gap: 2px; }
 .ts-toggle small { color: var(--muted); font-weight: 500; }
 .ts-names { display: none; margin-top: 10px; font-weight: 600; }
-.team-set.on .ts-names { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ts-lbl { font-size: .9rem; }
-.ts-rows { display: contents; }
-.ts-row { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 3px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; }
-.ts-row select { -webkit-appearance: none; appearance: none; border: 0; font: inherit; font-weight: 700; color: var(--ink); padding: 5px 16px 5px 7px; border-radius: 8px; cursor: pointer; text-overflow: ellipsis;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238a8f9c'/%3E%3C/svg%3E") no-repeat right 5px center / 8px 5px; }
-.ts-row select:focus { outline: 2px solid var(--primary); }
-.ts-row .ts-sc { display: none; max-width: 7.5em; color: var(--primary); }
-.team-set.two .ts-row .ts-sc { display: block; }
-.ts-row.dup { border-color: var(--danger, #e0533d); background: #fff1ee; }
-.ts-del { border: 0; background: none; color: var(--muted); font-size: 1.05rem; line-height: 1; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; }
+.team-set.on .ts-names { display: block; }
+.ts-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; font-size: .9rem; }
+.ts-head small { color: var(--muted); font-weight: 500; font-size: .78rem; }
+.ts-rows { display: grid; gap: 6px; }
+.ts-row { display: flex; align-items: center; gap: 4px; }
+.ts-row input, .ts-row select { border: 1px solid var(--line-2); border-radius: 9px; font: inherit; font-weight: 700; color: var(--ink); background-color: #fff; min-width: 0; }
+.ts-row input { flex: 1; width: 0; padding: 7px 10px; }
+.ts-row input:focus, .ts-row select:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+.ts-row select { -webkit-appearance: none; appearance: none; flex: none; padding: 7px 18px 7px 8px; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238a8f9c'/%3E%3C/svg%3E") no-repeat right 6px center / 8px 5px; }
+.ts-row.dup input, .ts-row.dup select { border-color: #e0533d; background-color: #fff1ee; }
+.ts-del { flex: none; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; width: 26px; height: 28px; border-radius: 6px; cursor: pointer; }
 .ts-del:hover:not(:disabled) { background: var(--tint); color: var(--ink); }
 .ts-del:disabled { opacity: .25; cursor: default; }
-.ts-add { padding: 6px 10px; }
-.ts-names small { flex-basis: 100%; color: var(--muted); font-weight: 500; }
+.ts-add { margin-top: 8px; padding: 6px 10px; }
+.ts-hint { display: block; margin-top: 6px; color: var(--muted); font-weight: 500; }
 
 /* 점수판 */
 .team-board { padding: 16px 18px; }
@@ -1041,8 +1037,6 @@ select.need { border-color: var(--pink); }
 .tp-btn:hover { background: color-mix(in srgb, var(--tc) 10%, #fff); }
 .tp-btn.on { background: var(--tc); color: #fff; }
 
-.ts-names input { padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
-.ts-names input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .team-win-h { font-size: 2.1rem; margin: 4px 0 4px; }
 
 /* 다음 라운드 자동 넘김 */
@@ -1126,24 +1120,9 @@ select.need { border-color: var(--pink); }
 .ch-filters select { padding: 7px 10px; border: 1.5px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
 .hall-table td.name small { color: var(--muted); font-weight: 500; }
 .standings tr.mine-cls td.name::after { content: none; }
-/* 반 대항전: 학교·학년 */
-.ts-sg { display: none; gap: 8px; margin-top: 10px; }
-.team-set.on .ts-sg { display: flex; }
-.ts-sg label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; white-space: nowrap; }
-.ts-school { flex: 1; min-width: 0; }
-@media (max-width: 560px) {
-  .team-set.on .ts-sg { flex-wrap: wrap; }
-  .ts-school { flex-basis: 100%; }
-}
-.ts-sg input, .ts-sg select { padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); min-width: 0; }
-.ts-school input { flex: 1; width: 100%; }
 @media (min-width: 1100px) {
-  #setupForm .ts-sg { margin-top: 8px; gap: 6px; }
   #setupForm .team-set.on .ts-toggle small { display: none; }
-  #setupForm .team-set.on .ts-names small { display: none; }
-  #setupForm .team-set.on .ts-names { margin-top: 6px; }
-  #setupForm .ts-sg label { font-size: .85rem; gap: 4px; }
-  #setupForm .ts-sg input, #setupForm .ts-sg select { padding: 5px 8px; }
+  #setupForm .team-set.on .ts-hint { display: none; }
 }
 
 /* ---------- 숫자 순서 🔢 ---------- */

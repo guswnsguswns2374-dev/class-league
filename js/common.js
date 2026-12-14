@@ -341,7 +341,7 @@ const DEFAULT_SETTINGS = {
   orderSize: 5, orderBoards: 3, orderTime: 180,
   tenCount: 30, tenTime: 120,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
-  teamMode: 0, teams: ['1반', '2반'], school: '', school2: '', grade: 0,
+  teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
   autoNext: 0, autoDelay: 15,
 };
 const LIMITS = {
@@ -384,43 +384,76 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   if (out.teams.length < 2) out.teams = [...DEFAULT_SETTINGS.teams];
   if (input && input.school !== undefined) out.school = cleanSchool(input.school);
   out.school = cleanSchool(out.school);
-  if (input && input.school2 !== undefined) out.school2 = cleanSchool(input.school2);
-  out.school2 = cleanSchool(out.school2);
-  if (out.school2 === out.school) out.school2 = '';
+  // 학급마다 학교·학년·반 (반 이름은 여기서 만들어요)
+  if (input && input.teamInfo !== undefined) {
+    const ti = cleanTeamInfo(input.teamInfo);
+    if (ti.length >= 2) out.teamInfo = ti;
+  }
+  out.teamInfo = cleanTeamInfo(out.teamInfo);
+  if (out.teamInfo.length >= 2) {
+    out.teams = teamNamesOf(out.teamInfo);
+    out.school = out.teamInfo[0].sc;
+    out.grade = out.teamInfo[0].g;
+  } else out.teamInfo = [];
+  delete out.school2;
   return out;
 }
 /** 학교 이름 정리 (반 대항전 학급 명예의 전당용) */
 function cleanSchool(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 20); }
 /** 반 이름 보기 좋게: '3' → '3반' */
 function teamLabel(t) { const s = String(t || '').trim(); return /^\d+$/.test(s) ? `${s}반` : s; }
-/** 두 학교가 겨루는 반 대항전인가 (학교 이름이 2개) */
-function twoSchools(settings) { return !!(settings && cleanSchool(settings.school2) && cleanSchool(settings.school)); }
-/** 반 이름 → { sc: 학교, n: 반 } · 두 학교일 때 반 이름은 '별빛초 3반' 꼴 */
-function splitTeam(t, settings) {
-  const name = teamLabel(t);
-  const s1 = cleanSchool(settings && settings.school);
-  if (twoSchools(settings)) {
-    const s2 = cleanSchool(settings.school2);
-    for (const sc of [s1, s2].sort((a, b) => b.length - a.length)) {
-      if (name.startsWith(`${sc} `)) return { sc, n: name.slice(sc.length + 1) };
-    }
+const CLASS_MAX = 10;
+const toInt = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+/** 반 대항 학급 목록 정리: [{ sc: 학교, g: 학년(0=아직), c: 반 }] · 겹치면 하나만 */
+function cleanTeamInfo(v) {
+  const raw = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [];
+  const out = [];
+  for (const x of raw) {
+    if (!x || typeof x !== 'object') continue;
+    const o = { sc: cleanSchool(x.sc), g: toInt(x.g, 0, 6), c: toInt(x.c, 1, CLASS_MAX) };
+    if (!out.some((y) => y.sc === o.sc && y.g === o.g && y.c === o.c)) out.push(o);
   }
-  return { sc: s1, n: name };
+  return out.slice(0, MAX_TEAMS);
+}
+/** 학급 목록 → 반 이름: 서로 구별될 만큼만 길게 ('3반' / '5학년 3반' / '별빛초 3반' / '별빛초 5학년 3반') */
+function teamNamesOf(info) {
+  const oneSchool = new Set(info.map((x) => x.sc)).size <= 1;
+  const oneGrade = new Set(info.map((x) => x.g)).size <= 1;
+  return info.map((x) => [oneSchool ? '' : x.sc, oneGrade || !x.g ? '' : `${x.g}학년`, `${x.c}반`].filter(Boolean).join(' '));
+}
+/** 반 이름 → { sc: 학교, g: 학년, n: 반 } */
+function teamInfoOf(t, settings) {
+  const info = settings ? cleanTeamInfo(settings.teamInfo) : [];
+  const i = info.length && settings.teams ? settings.teams.indexOf(t) : -1;
+  if (i >= 0 && info[i]) return { sc: info[i].sc, g: info[i].g, n: `${info[i].c}반` };
+  return { sc: cleanSchool(settings && settings.school), g: Number(settings && settings.grade) || 0, n: teamLabel(t) };
 }
 /** 학급 순위에서 쓰는 학급 key: '학교|학년|반' */
 function classKeyOf(settings, t) {
-  const { sc, n } = splitTeam(t, settings);
-  return `${sc}|${settings.grade}|${n}`;
+  const { sc, g, n } = teamInfoOf(t, settings);
+  return `${sc}|${g}|${n}`;
 }
-/** 학교 이름 줄: '별빛초' 또는 '별빛초 vs 달빛초' */
-function schoolsLabel(settings) {
-  return twoSchools(settings) ? `${cleanSchool(settings.school)} vs ${cleanSchool(settings.school2)}` : cleanSchool(settings && settings.school);
+/** 반 대항 학급들 한 줄: '별빛초 5학년' · '별빛초 5·6학년' · '별빛초 vs 달빛초 5학년' */
+function classesLabel(settings) {
+  const info = ((settings && settings.teams) || []).map((t) => teamInfoOf(t, settings));
+  const schools = [...new Set(info.map((x) => x.sc).filter(Boolean))];
+  const grades = [...new Set(info.map((x) => x.g).filter(Boolean))].sort((a, b) => a - b);
+  const g = grades.length ? ` ${grades.join('·')}학년` : '';
+  return schools.length > 1 ? `${schools.join(' vs ')}${grades.length === 1 ? g : ''}` : `${schools[0] || ''}${g}`.trim();
 }
 /** 학급 이름: '별빛초 5학년 3반' */
 function classLabel(school, grade, team) { return `${school} ${grade}학년 ${teamLabel(team)}`; }
 /** 반 대항전 설정이 덜 됐으면 안내 문구 */
 function teamSetupError(input) {
   if (!input || !Number(input.teamMode)) return '';
+  const raw = Array.isArray(input.teamInfo) ? input.teamInfo : input.teamInfo ? Object.values(input.teamInfo) : [];
+  if (raw.length) {
+    const info = cleanTeamInfo(raw);
+    if (info.some((x) => !x.sc)) return '반 대항전은 학급마다 학교 이름을 꼭 써 주세요. (🏫 학급 명예의 전당에 남아요)';
+    if (info.some((x) => !x.g)) return '반 대항전은 학급마다 학년을 꼭 골라 주세요.';
+    if (info.length < 2) return '반 대항전은 서로 다른 학급을 2개 이상 정해 주세요.';
+    return '';
+  }
   if (parseTeams(input.teams).length < 2) return '반 대항전은 서로 다른 반을 2개 이상 골라 주세요.';
   if (!cleanSchool(input.school)) return '반 대항전은 학교 이름을 꼭 써 주세요. (🏫 학급 명예의 전당에 남아요)';
   if (!(Number(input.grade) >= 1 && Number(input.grade) <= 6)) return '반 대항전은 학년을 꼭 골라 주세요.';
