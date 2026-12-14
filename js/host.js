@@ -21,6 +21,7 @@ const BOARD = (() => { const v = new URLSearchParams(location.search).get('board
 let boardMode = false;
 
 /* ---------- 설정 폼 ---------- */
+const LEAGUE_KEYS = Object.keys(GAMES).filter((k) => !isParty(k)).join(' ');
 const FIELDS = [
   { k: 'rounds', label: '총 라운드 수', unit: '라운드' },
   { k: 'roundTime', games: 'omok memory', label: '라운드 제한시간', unit: '분 (0=무제한)', step: 0.5, toUi: (v) => Math.round(v / 60 * 10) / 10, toSrv: (v) => Math.round(Number(v) * 60) },
@@ -35,6 +36,10 @@ const FIELDS = [
   { k: 'tenTime', games: 'ten', label: '제한시간', unit: '초 (30~600)' },
   { k: 'quizCount', games: 'chosung flag', label: '문제 수', unit: '문제 (3~20)' },
   { k: 'quizTime', games: 'chosung flag', label: '한 문제 시간', unit: '초 (10~60)' },
+  { k: 'drawTime', games: 'draw', label: '한 그림 시간', options: [[40, '40초'], [60, '60초'], [80, '80초'], [100, '100초'], [120, '2분'], [180, '3분']] },
+  { k: 'drawTurns', games: 'draw', label: '몇 번 그릴까요', options: [[0, '모두 한 번씩'], [5, '5번'], [10, '10번'], [15, '15번'], [20, '20번'], [30, '30번']] },
+  { k: 'drawHint', games: 'draw', label: '첫 글자 힌트', options: [[1, '절반 지나면'], [0, '안 줘요']] },
+  { k: 'drawShow', games: 'draw', label: '틀린 답', options: [[1, '큰 화면에 보여요'], [0, '숨겨요']] },
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
   { k: 'autoDelay', label: '자동 시작까지 쉬는 시간', options: [[5, '5초'], [10, '10초'], [15, '15초'], [20, '20초'], [30, '30초'], [60, '1분']] },
   { k: 'winPts', label: '승리 점수', unit: '점' },
@@ -55,8 +60,16 @@ function formHtml(prefix, settings) {
     const ctrl = f.options
       ? `<select id="${prefix}_${f.k}">${f.options.map(([val, t]) => `<option value="${val}" ${Number(v) === val ? 'selected' : ''}>${t}</option>`).join('')}</select>`
       : `<input type="number" min="0" step="${f.step || 1}" id="${prefix}_${f.k}" value="${v}"><small>${f.unit}</small>`;
-    return `<label ${f.games ? `data-game="${f.games}"` : ''}>${f.label}<span class="inp">${ctrl}</span></label>`;
+    // 종목을 따로 적지 않은 칸(라운드·점수)은 1:1 리그 종목에서만 보여요
+    return `<label data-game="${f.games || LEAGUE_KEYS}">${f.label}<span class="inp">${ctrl}</span></label>`;
   }).join('');
+  // 🎨 그림 맞히기: 제시어 주제 + 선생님 문제
+  const tl = drawTopicList(settings.drawTopics || DEFAULT_SETTINGS.drawTopics);
+  const drawBox = `<div class="dw-topics" data-game="draw">
+      <div class="dwt-head"><b>제시어 주제</b> <small>여러 개 골라도 돼요</small></div>
+      <div class="dwt-list">${[...DRAW_TOPIC_KEYS, 'custom'].map((k) => `<label class="dwt"><input type="checkbox" name="${prefix}_dtopic" value="${k}" ${tl.includes(k) ? 'checked' : ''}><span>${drawTopicLabel(k)}</span></label>`).join('')}</div>
+      <textarea id="${prefix}_drawWords" rows="2" maxlength="2000" placeholder="🧑‍🏫 선생님 문제: 한 줄에 하나씩 (예: 체육대회, 우리 반 교실, 가는 말이 고와야 오는 말이 곱다)">${esc(settings.drawWords || '')}</textarea>
+    </div>`;
   const rows = teamRowsFor(settings);
   const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
@@ -66,7 +79,9 @@ function formHtml(prefix, settings) {
         <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 학급 추가</button>
         <small class="ts-hint">2~${MAX_TEAMS}개 학급 · 다른 학교·다른 학년끼리도 돼요 · 학생은 이 학급들 중에서 자기 반만 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 남아요</small></div>
     </div>`;
-  return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>
+  return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>${drawBox}
+  <p class="muted small" data-game="draw">🎨 <b>그림 맞히기</b> (단체 게임): 한 명이 차례대로 뽑혀 휴대폰으로 그림을 그리고, 나머지 친구들이 정답을 써서 맞혀요. 정답은 글자 수와 띄어쓰기(속담은 조사도)가 ○ 모양으로 보여요.
+    빨리 맞힐수록 점수가 크고(1·2·3등 보너스), 그린 친구는 <b>맞힌 친구가 많을수록</b> 점수를 받아요. 선생님 화면을 TV에 띄워 다 같이 보세요!</p>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
@@ -165,6 +180,13 @@ function bindForm(prefix, box) {
   const saveNow = () => { if (prefix === 'l' && room && room.state === 'lobby' && requireActive()) saveSettings(readForm('l')); };
   if (tm) tm.onchange = () => { tm.closest('.team-set').classList.toggle('on', tm.checked); saveNow(); };
   bindTeamRows(prefix, saveNow);
+  // 선생님 문제를 쓰면 '선생님 문제' 주제를 저절로 켜요
+  const dw = $(`${prefix}_drawWords`);
+  if (dw) {
+    dw.addEventListener('input', () => { const c = box.querySelector(`input[name="${prefix}_dtopic"][value="custom"]`); if (c && dw.value.trim()) c.checked = true; });
+    dw.addEventListener('change', saveNow);
+    box.querySelectorAll(`input[name="${prefix}_dtopic"]`).forEach((c) => c.addEventListener('change', saveNow));
+  }
   apply();
 }
 /** 종목 미리보기: 넓은 화면은 오른쪽, 좁은 화면은 종목 카드 바로 아래 */
@@ -207,6 +229,11 @@ function readForm(prefix) {
   const tm = $(`${prefix}_teamMode`), tr = readTeamRows(prefix);
   if (tm) out.teamMode = tm.checked ? 1 : 0;
   if (tr) out.teamInfo = tr;
+  const dw = $(`${prefix}_drawWords`);
+  if (dw) {
+    out.drawWords = dw.value;
+    out.drawTopics = [...document.querySelectorAll(`input[name="${prefix}_dtopic"]:checked`)].map((c) => c.value).join(',');
+  }
   return out;
 }
 function setGameTag(game) {
@@ -442,6 +469,14 @@ function enterHost(c) {
       onData();
     }));
   }
+  // 🎨 그림 맞히기: 지금 차례 · 정답 목록 · 기록 · 순서 · 나온 제시어 (그림·답은 syncDrawSubs에서 차례마다)
+  for (const [key, path] of [['dturn', 'turn'], ['dfeed', 'feed'], ['dlog', 'log'], ['dorder', 'order'], ['dused', 'used']]) {
+    R[key] = key === 'dturn' ? null : {};
+    unsubs.push(F.onValue(F.r(`${base}/draw/${path}`), (s) => {
+      R[key] = s.val() || (key === 'dturn' ? null : {});
+      onData();
+    }));
+  }
   unsubs.push(F.onValue(F.r('.info/connected'), (s) => {
     if (s.val() === true && active) markOnline();
   }));
@@ -475,6 +510,7 @@ function leaveHost(msg) {
   // 학생들이 새 방으로 따라올 수 있게 예전 방 코드를 기억 (새 방을 만들 때 예전 방에 새 코드를 남겨요)
   if (code && !msg) localStorage.setItem('omok.prevRoom', code);
   unsubs.forEach((u) => u()); unsubs = [];
+  stopDrawSubs();
   closeManage();
   $('rejoinBar').classList.add('hidden');
   if (tickTimer) { tickTimer.stop(); tickTimer = null; }
@@ -501,6 +537,7 @@ function onData() {
   const wasActive = active;
   active = !boardMode && R.meta.hostSession === mySession;
   if (wasActive && !active) F.onDisconnect(F.r(`rooms/${code}/meta/hostOnline`)).cancel().catch(() => {});
+  syncDrawSubs();
   room = buildRoom();
   // 예전 접속이 이미 사라진 이어하기 요청은 정리
   if (active) {
@@ -516,6 +553,7 @@ function onData() {
   renderManage();
   if (active) { linkRoomToHall(); maybeSaveHall(); }
   if (active) process();
+  if (active && R.meta.state === 'draw') processDraw();
 }
 
 function buildRoom() {
@@ -699,6 +737,7 @@ function tick() {
       .finally(() => { autoStarting = false; });
     return;
   }
+  if (active && R && R.meta && R.meta.state === 'draw') { drawTick(); return; }
   if (!active || !R || !R.meta || !isLive(R.meta.state)) return;
   process();
   const now = serverNow();
@@ -1031,7 +1070,7 @@ async function saveSettings(input) {
       if (pt && moved[pt]) up[`players/${p.id}/team`] = moved[pt];
     }
   }
-  if (room.state === 'finished' && room.round < settings.rounds) up['meta/state'] = 'roundEnd';
+  if (room.state === 'finished' && room.round < settings.rounds && !isParty(settings.game)) up['meta/state'] = 'roundEnd';
   try { await F.update(F.r(`rooms/${code}`), up); } catch (e) { toast(F.friendlyError(e)); }
 }
 
@@ -1056,6 +1095,7 @@ async function startNext() {
   if (!requireActive()) return;
   if (room.state === 'lobby') await saveSettings(readForm('l'));
   if (room.state !== 'lobby' && room.state !== 'roundEnd') return;
+  if (isParty(room.settings.game)) { if (room.state === 'lobby') startDraw(); return; }
   startRound();
 }
 $('btnStart').onclick = startNext;
@@ -1113,7 +1153,7 @@ function mergeStats(a, b, oldId, newId) {
   delete opponents[oldId]; delete opponents[newId];
   return {
     score: A.score + B.score, wins: A.wins + B.wins, draws: A.draws + B.draws, losses: A.losses + B.losses,
-    byes: A.byes + B.byes, rests: A.rests + B.rests, blackCount: A.blackCount + B.blackCount,
+    byes: A.byes + B.byes, rests: A.rests + B.rests, drew: A.drew + B.drew, blackCount: A.blackCount + B.blackCount,
     winTimes: [...A.winTimes, ...B.winTimes], opponents, results,
   };
 }
@@ -1166,6 +1206,15 @@ async function transferPlayer(oldId, newId) {
     if (R.meta.restIds && R.meta.restIds[oldId]) { up[`meta/restIds/${oldId}`] = null; up[`meta/restIds/${newId}`] = true; }
   }
   if (R.players[oldId].team) up[`players/${newId}/team`] = R.players[oldId].team;
+  // 🎨 그림 맞히기: 그리는 차례 · 맞힌 기록 · 순서도 새 접속으로
+  const dt = R.dturn;
+  if (dt && dt.tid) {
+    if (dt.drawer === oldId) { up['draw/turn/drawer'] = newId; DW.offSince = 0; }
+    if (dt.solved && dt.solved[oldId] && !dt.solved[newId]) { up[`draw/turn/solved/${newId}`] = dt.solved[oldId]; up[`draw/turn/solved/${oldId}`] = null; }
+    if (DW.solved[oldId]) { DW.solved[newId] = DW.solved[oldId]; delete DW.solved[oldId]; }
+  }
+  const ord = drawOrderList();
+  if (ord.includes(oldId)) up['draw/order'] = ord.filter((id) => id !== newId).map((id) => (id === oldId ? newId : id));
   const pr = R.meta.prevRanks || {};
   if (pr[oldId] !== undefined) { up[`meta/prevRanks/${newId}`] = pr[oldId]; up[`meta/prevRanks/${oldId}`] = null; }
   const fin = R.meta.final;
@@ -1545,7 +1594,7 @@ async function renameInHall(oldName) {
 
 /* ---------- 그리기 ---------- */
 function show(id) {
-  for (const v of ['vLoading', 'vIntro', 'vSetup', 'vLobby', 'vPlay', 'vStand']) $(v).classList.toggle('hidden', v !== id);
+  for (const v of ['vLoading', 'vIntro', 'vSetup', 'vLobby', 'vPlay', 'vDraw', 'vStand']) $(v).classList.toggle('hidden', v !== id);
 }
 
 function joinBase() {
@@ -1568,6 +1617,7 @@ function render() {
     $('topInfo').innerHTML = `<span class="pill board-pill">📺 보기 전용</span><span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
       <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}`;
     if (room.state === 'lobby') return renderLobby();
+    if (room.state === 'draw') return renderDraw();
     if (isLive(room.state)) return renderPlay();
     return renderStand();
   }
@@ -1585,6 +1635,7 @@ function render() {
     leaveHost();
   };
   if (room.state === 'lobby') return renderLobby();
+  if (room.state === 'draw') return renderDraw();
   if (isLive(room.state)) return renderPlay();
   renderStand();
 }
@@ -1621,7 +1672,10 @@ function renderLobby() {
   const n = ready.length;
   $('btnStart').disabled = n < 2;
   if (n < 2) $('btnStart').textContent = '학생이 2명 이상 들어와야 시작할 수 있어요';
-  else if (tmode) {
+  else if (isParty(room.settings.game)) {
+    const noTeam = tmode ? ready.filter((p) => !teamOfPlayer(R.players[p.id], room.settings)).length : 0;
+    $('btnStart').textContent = noTeam ? `반을 안 고른 학생 ${noTeam}명 (그래도 시작할 수 있어요)` : `▶ ${GAME_ICON[room.settings.game]} ${GAMES[room.settings.game]} 시작 (${n}명 다 같이)`;
+  } else if (tmode) {
     const cnt = {};
     for (const p of ready) { const t = teamOfPlayer(R.players[p.id], room.settings); if (t) cnt[t] = (cnt[t] || 0) + 1; }
     const sizes = Object.values(cnt), sum = sizes.reduce((a, b) => a + b, 0), big = Math.max(0, ...sizes);
@@ -1758,17 +1812,18 @@ function renderStand() {
   gridKey = '';
   const finished = room.state === 'finished';
   const fin = room.final;
+  const party = isParty(room.settings.game);
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
     hostSoundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const top = finalists();
-    const canFinal = !fin && top.length >= 2;
+    const canFinal = !party && !fin && top.length >= 2;
     const S = tourneySeeds();
-    const canSemis = !fin && S.length >= 4;
+    const canSemis = canFinal && S.length >= 4;
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
-    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">반 대항 ${room.round}라운드 결과 · 경기당 평균 점수</p>` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · 경기당 평균 점수`}</p>` : '';
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party ? `<h1>🎨 그림 맞히기 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
           <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
@@ -1788,7 +1843,8 @@ function renderStand() {
         </div>` : ''}
       <div class="btn-row">
         <button id="btnCsv" class="btn">📥 결과 CSV 저장</button>
-        ${fin ? '' : '<button id="btnAddRound" class="btn ghost">+1 라운드 더 하기</button>'}
+        ${party ? `<button id="btnMoreDraw" class="btn ghost">${room.settings.drawTurns > 0 ? `➕ ${room.settings.drawTurns}개 더 그리기` : '🔁 한 바퀴 더 (모두 한 번씩 더)'}</button>`
+          : fin ? '' : '<button id="btnAddRound" class="btn ghost">+1 라운드 더 하기</button>'}
         <button id="btnReset" class="btn ghost">같은 학생들로 새 리그</button>
         <button id="btnDelete" class="btn ghost danger">🗑 리그 기록 삭제</button>
       </div>`;
@@ -1808,7 +1864,8 @@ function renderStand() {
         });
       } catch (e) { toast(F.friendlyError(e)); }
     };
-    if (!fin) $('btnAddRound').onclick = () => { if (requireActive()) saveSettings({ ...room.settings, rounds: room.round + 1 }); };
+    if (party) $('btnMoreDraw').onclick = moreDraw;
+    else if (!fin) $('btnAddRound').onclick = () => { if (requireActive()) saveSettings({ ...room.settings, rounds: room.round + 1 }); };
     $('btnDelete').onclick = async () => {
       if (!confirm('이 리그의 모든 기록(학생 이름, 점수)을 서버에서 삭제할까요?\n필요하면 먼저 CSV로 저장하세요. 되돌릴 수 없어요.')) return;
       try { await F.remove(F.r(`rooms/${code}`)); } catch (e) { toast(F.friendlyError(e)); }
@@ -1830,8 +1887,13 @@ function renderStand() {
   }
   $('btnCsv').onclick = downloadCsv;
   $('teamBoardStand').classList.toggle('hidden', !room.teamStandings);
-  if (room.teamStandings) $('teamBoardStand').innerHTML = teamBoardHtml(room.teamStandings, { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished });
-  $('standTable').innerHTML = standingsTable(room.standings, { round: room.round, showDelta: !finished });
+  if (room.teamStandings) $('teamBoardStand').innerHTML = teamBoardHtml(room.teamStandings, { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished, party });
+  $('standTable').innerHTML = standingsTable(room.standings, { round: room.round, showDelta: !finished && !party, party });
+  if (party) {
+    $('roundResTitle').textContent = '🎨 그림 기록';
+    $('roundResults').innerHTML = drawLogHtml();
+    return;
+  }
   const finalShown = room.matches.length && room.matches[0].isFinal;
   $('roundResTitle').textContent = finalShown ? (room.bracket ? '🏅 토너먼트 결과' : '🏆 결승전 결과') : `${room.round}라운드 결과`;
   $('roundResults').innerHTML = room.matches.map(resultRow).join('')
@@ -1940,8 +2002,388 @@ function renderWatch() {
   tickDeadlines();
 }
 
+/* ---------- 🎨 그림 맞히기 (단체 게임) ----------
+   draw/turn: 지금 차례 (모두 봐요) · draw/secret/{tid}: 제시어 (그리는 사람 · 선생님 화면만 받아요)
+   draw/strokes/{tid}: 그림 조각 · draw/guess/{tid}: 학생들이 외친 답 (선생님 화면이 채점) · draw/skip/{tid}: 그리는 사람의 '문제 바꾸기'
+   draw/feed: 큰 화면에 보이는 정답 외치기 · draw/log: 차례별 기록 · draw/used: 이미 나온 제시어 · draw/order: 그리는 순서 */
+const DRAW_READY_MS = 3500, DRAW_SWAP_READY_MS = 2500, DRAW_REVEAL_MS = 7000, DRAW_OFF_MS = 12000;
+const DW = { tid: null, subs: [], seen: new Set(), solved: {}, busy: false, offSince: 0, board: null, boardTid: null, peek: false, feedSeen: new Set(), waitToast: 0 };
+const drawRid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const drawHash = (w) => { let h = 5381; for (const ch of String(w)) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return 'w' + h.toString(36); };
+const drawShuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const drewOf = (id) => normalizeStats(R.stats[id]).drew;
+
+/** 지금 차례의 그림·답·문제 바꾸기·제시어만 따로 받아요 (차례가 바뀌면 예전 것은 끊어요) */
+function syncDrawSubs() {
+  const t = R.dturn;
+  const tid = (t && t.tid) || null;
+  if (tid === DW.tid) return;
+  DW.subs.forEach((u) => u()); DW.subs = [];
+  DW.tid = tid; DW.seen = new Set(); DW.solved = {}; DW.offSince = 0;
+  R.dstrokes = {}; R.dguess = {}; R.dskip = null; R.dsecret = null;
+  if (!tid) return;
+  const base = `rooms/${code}/draw`;
+  DW.subs.push(F.onValue(F.r(`${base}/strokes/${tid}`), (s) => {
+    if (DW.tid !== tid || !R) return;
+    R.dstrokes = s.val() || {};
+    if (DW.board && DW.boardTid === tid) DW.board.load(R.dstrokes);
+  }));
+  if (boardMode) return;
+  const sub = (path, key, dflt) => DW.subs.push(F.onValue(F.r(`${base}/${path}/${tid}`), (s) => {
+    if (DW.tid !== tid || !R) return;
+    R[key] = s.val() || dflt;
+    onData();
+  }));
+  sub('secret', 'dsecret', null);
+  sub('guess', 'dguess', {});
+  sub('skip', 'dskip', null);
+}
+function stopDrawSubs() {
+  DW.subs.forEach((u) => u()); DW.subs = [];
+  DW.tid = null;
+  if (DW.board) { DW.board.destroy(); DW.board = null; DW.boardTid = null; }
+}
+
+/** 그릴 수 있는 학생 (접속 중 · 이어하기 확인 중이 아닌) */
+function drawEligible() {
+  return Object.keys(R.players || {}).filter((id) => R.presence[id] && !isPendingRejoin(id));
+}
+function drawOrderList() {
+  const o = R.dorder;
+  return (Array.isArray(o) ? o : Object.values(o || {})).filter((id) => typeof id === 'string');
+}
+/** 다음 제시어: 아직 안 나온 것 중에서 아무거나 (다 나오면 처음부터) */
+function pickDrawWord() {
+  const pool = drawWordPool(room.settings);
+  if (!pool.length) return null;
+  const used = R.dused || {};
+  let avail = pool.filter((x) => !used[drawHash(x.word)]);
+  const reset = !avail.length;
+  if (reset) avail = pool;
+  return { ...avail[Math.floor(Math.random() * avail.length)], reset };
+}
+
+/** 새 차례 시작. opts: { drawer(같은 사람이 다시), swap: 'student'|'teacher', order, extra(같이 쓸 값) } */
+async function startDrawTurn(n, opts = {}) {
+  if (!active || DW.busy) return false;
+  const el = drawEligible();
+  const prevT = R.dturn || {};
+  let drawer = opts.drawer && el.includes(opts.drawer) ? opts.drawer : null;
+  if (!drawer && el.length < 2) {
+    if (Date.now() - DW.waitToast > 15000) { DW.waitToast = Date.now(); toast('접속한 학생이 2명 이상이어야 다음 그림을 시작해요.'); }
+    return false;
+  }
+  const pick = pickDrawWord();
+  if (!pick) { toast('제시어가 없어요. 설정에서 주제를 골라 주세요.'); return false; }
+  let order = opts.order || drawOrderList();
+  const late = drawShuffle(el.filter((id) => !order.includes(id)));
+  if (late.length) order = [...order, ...late];
+  if (!drawer) {
+    const idx = (id) => order.indexOf(id);
+    drawer = el.slice().sort((a, b) => drewOf(a) - drewOf(b) || (a === prevT.drawer) - (b === prevT.drawer) || idx(a) - idx(b))[0];
+  }
+  DW.busy = true;
+  const now = Math.round(serverNow());
+  const ready = opts.swap ? DRAW_SWAP_READY_MS : DRAW_READY_MS;
+  const s = room.settings;
+  const tid = drawRid();
+  const turn = {
+    tid, n, drawer, drawerName: R.players[drawer] ? R.players[drawer].name : '?',
+    topic: pick.topic, mask: drawMask(pick.word), phase: 'ready',
+    startAt: now + ready, endAt: now + ready + s.drawTime * 1000,
+    skipUsed: opts.swap === 'student' || (opts.swap === 'teacher' && prevT.skipUsed) ? true : null,
+    swapped: opts.swap || null,
+  };
+  const h = drawHash(pick.word);
+  const up = {
+    'draw/turn': turn,
+    'draw/secret': { [tid]: { w: pick.word, alts: pick.alts, topic: pick.topic } },
+    'draw/strokes': null, 'draw/guess': null, 'draw/skip': null, 'draw/feed': null,
+    'draw/order': order,
+    ...(opts.extra || {}),
+  };
+  if (pick.reset || up['draw/used'] === null) up['draw/used'] = { [h]: true };
+  else up[`draw/used/${h}`] = true;
+  try { await F.update(F.r(`rooms/${code}`), up); return true; }
+  catch (e) { toast(F.friendlyError(e)); return false; }
+  finally { DW.busy = false; }
+}
+
+/** 대기실에서 시작 */
+async function startDraw() {
+  const el = drawEligible();
+  if (el.length < 2) return toast('접속한 학생이 2명 이상이어야 해요.');
+  if (!drawWordPool(room.settings).length) return toast('제시어가 없어요. 주제를 골라 주세요.');
+  const s = room.settings;
+  // 같은 학생들로 새 판을 하면 그린 횟수를 다시 세요
+  await startDrawTurn(1, {
+    order: drawShuffle(el),
+    extra: {
+      'meta/state': 'draw', 'meta/round': 1, 'meta/drawGoal': s.drawTurns || 1, 'meta/startedAt': Math.round(serverNow()),
+      'meta/roundEndsAt': null, 'meta/autoNextAt': null, 'draw/log': null, 'draw/used': null,
+    },
+  });
+}
+
+/** 지금 차례 끝 → 정답 공개. why: time | all | teacher | off(그리는 사람 끊김) */
+async function endDrawTurn(why) {
+  const t = R.dturn;
+  if (!active || !t || t.phase === 'reveal' || DW.busy) return;
+  DW.busy = true;
+  const now = Math.round(serverNow());
+  const solved = { ...(t.solved || {}), ...DW.solved };
+  const n = Object.keys(solved).length;
+  const guessers = Math.max(n, drawEligible().filter((id) => id !== t.drawer).length);
+  const off = why === 'off';
+  const dp = off ? 0 : drawDrawerPoints(n, guessers);
+  const answer = R.dsecret ? R.dsecret.w : (t.answer || '?');
+  const up = {
+    'draw/turn/phase': 'reveal', 'draw/turn/answer': answer, 'draw/turn/drawerPts': dp, 'draw/turn/why': why,
+    'draw/turn/guessers': guessers, 'draw/turn/nextAt': now + DRAW_REVEAL_MS, 'draw/turn/counted': !off, 'draw/turn/solved': n ? solved : null,
+    [`draw/log/${t.tid}`]: { n: t.n, drawer: t.drawer, drawerName: t.drawerName, word: answer, topic: t.topic || '', solved: n, guessers, pts: dp, why, at: now },
+  };
+  if (!off && R.players[t.drawer]) {
+    const S = normalizeStats(R.stats[t.drawer]);
+    S.score += dp; S.drew += 1;
+    R.stats[t.drawer] = S;
+    up[`stats/${t.drawer}`] = S;
+  }
+  try { await F.update(F.r(`rooms/${code}`), up); }
+  catch (e) { toast(F.friendlyError(e)); }
+  finally { DW.busy = false; }
+}
+
+/** 다 그렸는지: 정해진 그림 수 / 모두 drawGoal번씩 */
+function drawDone(nextN) {
+  const goal = R.meta.drawGoal || 1;
+  if (room.settings.drawTurns > 0) return nextN > goal;
+  const el = drawEligible();
+  return el.length > 0 && el.every((id) => drewOf(id) >= goal);
+}
+function nextDrawN() {
+  const t = R.dturn || {};
+  return t.counted === false ? (t.n || 1) : (t.n || 0) + 1;
+}
+async function nextDrawStep() {
+  if (DW.busy) return;
+  const n = nextDrawN();
+  if (drawDone(n)) return finishDraw();
+  return startDrawTurn(n);
+}
+async function finishDraw() {
+  if (!active) return;
+  const t = R.dturn;
+  const up = { 'meta/state': 'finished' };
+  if (t && t.phase !== 'reveal') up['draw/turn/phase'] = 'over';
+  try { await F.update(F.r(`rooms/${code}`), up); } catch (e) { toast(F.friendlyError(e)); }
+}
+/** 끝난 뒤 '한 바퀴 더' (정해진 수면 그만큼 더) */
+async function moreDraw() {
+  if (!requireActive()) return;
+  const s = room.settings;
+  const goal = (R.meta.drawGoal || 1) + (s.drawTurns > 0 ? s.drawTurns : 1);
+  await startDrawTurn(nextDrawN(), { extra: { 'meta/state': 'draw', 'meta/drawGoal': goal } });
+}
+
+/** 학생들이 외친 답 채점 (선생님 화면이 심판) */
+function processDraw() {
+  if (!active || !R.meta || R.meta.state !== 'draw' || DW.busy) return;
+  const t = R.dturn;
+  if (!t || !t.tid || t.tid !== DW.tid) return;
+  if (t.phase !== 'draw' && t.phase !== 'ready') return;
+  if (R.dskip && !t.skipUsed) { startDrawTurn(t.n, { drawer: t.drawer, swap: 'student' }); return; }
+  if (t.phase !== 'draw' || !R.dsecret) return;
+  const g = R.dguess || {};
+  const keys = Object.keys(g).filter((k) => !DW.seen.has(k)).sort((a, b) => ((g[a] && g[a].t) || 0) - ((g[b] && g[b].t) || 0));
+  if (!keys.length) return checkAllSolved();
+  const sec = R.dsecret, alts = sec.alts && sec.alts.length ? sec.alts : [sec.w];
+  const solved = { ...(t.solved || {}), ...DW.solved };
+  let order = Object.keys(solved).length;
+  const span = Math.max(1, t.endAt - t.startAt);
+  const up = {};
+  for (const k of keys) {
+    DW.seen.add(k);
+    const x = g[k];
+    if (!x || typeof x.w !== 'string' || !x.by || x.by === t.drawer || solved[x.by] || !R.players[x.by]) continue;
+    if (!(x.t <= t.endAt + 500)) continue;
+    const name = R.players[x.by].name;
+    if (drawIsAnswer(x.w, alts)) {
+      order += 1;
+      const p = drawGuessPoints(order, (t.endAt - x.t) / span);
+      solved[x.by] = DW.solved[x.by] = { o: order, p };
+      up[`draw/turn/solved/${x.by}`] = { o: order, p };
+      const S = normalizeStats(R.stats[x.by]);
+      S.score += p; S.wins += 1;
+      R.stats[x.by] = S;
+      up[`stats/${x.by}`] = S;
+      up[`draw/feed/${k}`] = { u: x.by, n: name, ok: true, p, t: x.t };
+    } else {
+      // 정답이 들어 있는 답(예: '고양이야')은 글자를 가리고 '아깝다!'로만 보여 줘요
+      const near = alts.some((a) => drawNorm(a).length >= 2 && drawNorm(x.w).includes(drawNorm(a)));
+      if (near) up[`draw/feed/${k}`] = { u: x.by, n: name, near: true, t: x.t };
+      else if (room.settings.drawShow) up[`draw/feed/${k}`] = { u: x.by, n: name, w: x.w.slice(0, 30), t: x.t };
+    }
+  }
+  // 큰 화면 목록은 최근 40개만
+  const feedKeys = [...Object.entries(R.dfeed || {}).map(([k, v]) => [k, (v && v.t) || 0]),
+    ...Object.keys(up).filter((p) => p.startsWith('draw/feed/')).map((p) => [p.slice(10), up[p].t || 0])].sort((a, b) => a[1] - b[1]);
+  for (const [k] of feedKeys.slice(0, Math.max(0, feedKeys.length - 40))) up[`draw/feed/${k}`] = null;
+  if (Object.keys(up).length) F.update(F.r(`rooms/${code}`), up).catch((e) => toast(F.friendlyError(e)));
+  checkAllSolved(solved);
+}
+/** 맞힐 친구가 모두 맞혔으면 바로 끝 */
+function checkAllSolved(solved) {
+  const t = R.dturn;
+  if (!t || t.phase !== 'draw') return;
+  solved = solved || { ...(t.solved || {}), ...DW.solved };
+  const gs = drawEligible().filter((id) => id !== t.drawer);
+  if (gs.length && gs.every((id) => solved[id])) setTimeout(() => endDrawTurn('all'), 600);
+}
+
+/** 0.5초마다: 시작 · 힌트 · 시간 끝 · 그리는 사람 끊김 · 다음 차례 */
+function drawTick() {
+  const t = R.dturn;
+  if (!t || DW.busy) return;
+  const now = serverNow();
+  if (t.phase === 'ready' || t.phase === 'draw') {
+    const off = !R.players[t.drawer] || !R.presence[t.drawer];
+    if (off) {
+      if (!DW.offSince) DW.offSince = now;
+      if (now - DW.offSince > DRAW_OFF_MS && now > hostResumedAt + DRAW_OFF_MS) { endDrawTurn('off'); return; }
+    } else DW.offSince = 0;
+  }
+  if (t.phase === 'ready') {
+    if (now >= t.startAt) F.update(F.r(`rooms/${code}/draw/turn`), { phase: 'draw' }).catch(() => {});
+    return;
+  }
+  if (t.phase === 'draw') {
+    processDraw();
+    if (room.settings.drawHint && !t.hint && R.dsecret && now >= (t.startAt + t.endAt) / 2) {
+      const hint = drawHintMask(R.dsecret.w, t.mask);
+      if (hint !== t.mask) F.update(F.r(`rooms/${code}/draw/turn`), { hint }).catch(() => {});
+    }
+    if (now >= t.endAt + 1500) endDrawTurn('time');
+    return;
+  }
+  if (t.phase === 'reveal' && now >= (t.nextAt || 0)) nextDrawStep();
+}
+
+/* 큰 화면 */
+const DRAW_WHY = { time: '⏰ 시간이 다 됐어요', all: '🎉 모두 맞혔어요!', teacher: '⏭ 선생님이 차례를 넘겼어요', off: '📵 그리는 친구의 연결이 끊겨서 넘어가요' };
+function drawFeedHtml(feed, limit = 40) {
+  const list = Object.values(feed || {}).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-limit);
+  if (!list.length) return '<p class="muted small">정답을 외치면 여기에 나와요</p>';
+  return list.map((f) => f.ok ? `<div class="dw-f ok">✅ <b>${esc(f.n)}</b> 정답! <small>+${f.p}</small></div>`
+    : f.near ? `<div class="dw-f near">🔥 <b>${esc(f.n)}</b> 아깝다!</div>`
+    : `<div class="dw-f"><b>${esc(f.n)}</b> ${esc(f.w || '')}</div>`).join('');
+}
+function drawRevealHtml(t) {
+  const solved = Object.entries(t.solved || {}).sort((a, b) => a[1].o - b[1].o);
+  const nm = (id) => esc(R.players[id] ? R.players[id].name : '?');
+  return `<div class="dw-reveal">
+    <div class="dw-why">${DRAW_WHY[t.why] || ''}</div>
+    <div class="dw-answer-label">정답</div>
+    <div class="dw-answer">${esc(t.answer || '')}</div>
+    <div class="dw-solvers">${solved.length ? solved.map(([id, x]) => `<span class="dw-solver">${['🥇', '🥈', '🥉'][x.o - 1] || '✅'} ${nm(id)} <small>+${x.p}</small></span>`).join('') : '<span class="muted">아무도 못 맞혔어요 😅</span>'}</div>
+    <div class="dw-drawer-pts">🖌 그린 사람 <b>${esc(t.drawerName || '')}</b> ${t.why === 'off' ? '<small>(점수 없음)</small>' : `+${t.drawerPts || 0}점 <small>(${solved.length}/${t.guessers || 0}명 맞힘)</small>`}</div>
+  </div>`;
+}
+function drawInfoHtml(t, peek) {
+  const solvedN = Object.keys(t.solved || {}).length;
+  const gN = drawEligible().filter((id) => id !== t.drawer).length;
+  const mask = t.phase === 'reveal' ? null : (t.hint || t.mask);
+  return `<div class="dw-who">🖌 <b>${esc(t.drawerName || '')}</b> 차례 <span class="dw-topic">${esc(drawTopicLabel(t.topic))}</span></div>
+    <div class="dw-maskrow">${peek && R.dsecret ? `<span class="dw-peek">${esc(R.dsecret.w)}</span>` : mask ? drawMaskHtml(mask) : ''}
+      ${mask ? `<span class="dw-count">${drawLetterCount(mask)}글자${t.hint ? ' · 💡힌트' : ''}</span>` : ''}</div>
+    <div class="dw-solved">✅ ${solvedN}/${gN}명 맞힘</div>`;
+}
+function renderDraw() {
+  show('vDraw');
+  const t = R.dturn || {};
+  const s = room.settings;
+  const goal = R.meta.drawGoal || 1;
+  $('dwTitle').textContent = `🎨 그림 맞히기 · ${t.n || 1}번째 그림${s.drawTurns > 0 ? ` / ${goal}` : goal > 1 ? ` (${goal}바퀴째)` : ''}`;
+  if (!DW.board) DW.board = new DrawBoard($('dwBoard'), { editable: false });
+  if (DW.boardTid !== t.tid) {
+    DW.board.reset();
+    DW.boardTid = t.tid;
+    if (R.dstrokes) DW.board.load(R.dstrokes);
+    DW.feedSeen = new Set(Object.keys(R.dfeed || {}));
+  }
+  $('dwInfo').innerHTML = drawInfoHtml(t, DW.peek);
+  const ov = $('dwOverlay');
+  if (t.phase === 'ready') {
+    ov.innerHTML = `<div class="dw-ready"><div class="dw-ready-who">🖌 <b>${esc(t.drawerName || '')}</b> 친구가 그려요!</div>
+      <div class="dw-ready-topic">${esc(drawTopicLabel(t.topic))} · ${drawLetterCount(t.mask)}글자</div>
+      <div class="dw-ready-count"><b data-deadline="${t.startAt}" data-format="sec"></b></div>${t.swapped ? '<div class="muted">🔄 문제를 바꿨어요</div>' : ''}</div>`;
+    ov.classList.remove('hidden');
+  } else if (t.phase === 'reveal' || t.phase === 'over') {
+    ov.innerHTML = drawRevealHtml(t);
+    ov.classList.remove('hidden');
+  } else ov.classList.add('hidden');
+  $('dwTimer').innerHTML = t.phase === 'draw' ? `⏱ <b data-deadline="${t.endAt}" data-format="sec"></b>`
+    : t.phase === 'reveal' && t.nextAt ? `다음 그림 <b data-deadline="${t.nextAt}" data-format="sec"></b>` : '';
+  $('dwFeed').innerHTML = drawFeedHtml(R.dfeed);
+  $('dwFeed').scrollTop = $('dwFeed').scrollHeight;
+  $('dwRank').innerHTML = standingsTable(room.standings, { compact: true, party: true });
+  $('dwTeam').classList.toggle('hidden', !room.teamStandings);
+  if (room.teamStandings) $('dwTeam').innerHTML = teamBoardHtml(room.teamStandings, { title: '반 대항 점수', party: true });
+  const ctl = !boardMode && active;
+  for (const id of ['btnDwPeek', 'btnDwSwap', 'btnDwEnd', 'btnDwFinish']) $(id).classList.toggle('hidden', !ctl);
+  $('btnDwPeek').classList.toggle('hidden', !ctl || t.phase === 'reveal');
+  $('btnDwSwap').disabled = !(t.phase === 'ready' || t.phase === 'draw');
+  $('btnDwEnd').disabled = t.phase !== 'draw';
+  // 소리: 정답 · 힌트 · 차례 시작 · 정답 공개
+  const fresh = Object.entries(R.dfeed || {}).filter(([k]) => !DW.feedSeen.has(k));
+  for (const [k] of fresh) DW.feedSeen.add(k);
+  if (fresh.some(([, f]) => f && f.ok)) sfx('correct', true);
+  if (t.tid) {
+    if (t.phase === 'draw') hostSoundOnce('dw-go-' + t.tid, 'go');
+    if (t.hint) hostSoundOnce('dw-hint-' + t.tid, 'hint');
+    if (t.phase === 'reveal') hostSoundOnce('dw-rev-' + t.tid, t.why === 'all' ? 'win' : 'timeout');
+  }
+  tickDeadlines();
+}
+{
+  const peek = (on) => { DW.peek = on; if (R && R.dturn && room) $('dwInfo').innerHTML = drawInfoHtml(R.dturn, on); };
+  const b = $('btnDwPeek');
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); peek(true); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) b.addEventListener(ev, () => peek(false));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+$('btnDwSwap').onclick = () => {
+  if (!requireActive()) return;
+  const t = R.dturn;
+  if (!t || !(t.phase === 'ready' || t.phase === 'draw')) return;
+  startDrawTurn(t.n, { drawer: t.drawer, swap: 'teacher' });
+};
+$('btnDwEnd').onclick = () => { if (requireActive()) endDrawTurn('teacher'); };
+$('btnDwFinish').onclick = () => {
+  if (!requireActive()) return;
+  if (!confirm('그림 맞히기를 여기서 끝낼까요? 지금까지 점수로 순위가 정해져요.')) return;
+  // 그리는 중이었으면 지금까지 맞힌 만큼 그린 친구 점수도 주고 끝내요
+  const t = R.dturn;
+  (t && t.phase === 'draw' ? endDrawTurn('teacher') : Promise.resolve()).then(finishDraw);
+};
+
+/** 차례별 기록 (결과 화면) */
+function drawLogList() {
+  return Object.values(R.dlog || {}).filter(Boolean).sort((a, b) => (a.at || 0) - (b.at || 0));
+}
+function drawLogHtml() {
+  const list = drawLogList();
+  if (!list.length) return '<p class="muted">아직 기록이 없어요.</p>';
+  return list.map((L) => `<div class="rr">
+      <span class="wno">${L.n}번</span>
+      <span>🖌 <b>${esc(L.drawerName || '?')}</b></span>
+      <span class="dw-log-word">${esc(L.word || '')}</span>
+      <span class="muted small">${L.why === 'off' ? '연결 끊김 · 점수 없음' : `${L.solved}/${L.guessers}명 맞힘 · 그린 사람 +${L.pts}점`}</span>
+    </div>`).join('');
+}
+
 /* ---------- CSV ---------- */
 function downloadCsv() {
+  if (isParty(room.settings.game)) return downloadDrawCsv();
   const rounds = room.round;
   const tmode = !!room.teamStandings;
   const header = ['순위', ...(tmode ? ['반'] : []), '이름', '점수', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
@@ -1971,6 +2413,28 @@ function downloadCsv() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `${GAMES[room.settings.game]}리그_${room.code}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+function downloadDrawCsv() {
+  const tmode = !!room.teamStandings;
+  const lines = [['순위', ...(tmode ? ['반'] : []), '이름', '점수', '맞힌 횟수', '그린 횟수']];
+  for (const s of room.standings) lines.push([s.rank, ...(tmode ? [s.team || ''] : []), s.name, s.score, s.wins, s.drew || 0]);
+  if (tmode) {
+    lines.push([]);
+    lines.push(['반 순위', '반', '1인당 평균 점수', '합산 점수', '인원']);
+    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.perGame, t.total, t.count]);
+  }
+  lines.push([]);
+  lines.push(['차례', '그린 사람', '제시어', '맞힌 사람', '맞힐 사람', '그린 사람 점수']);
+  for (const L of drawLogList()) lines.push([L.n, L.drawerName, L.word, L.solved, L.guessers, L.why === 'off' ? '연결 끊김' : L.pts]);
+  saveCsv(lines, `${GAMES[room.settings.game]}_${room.code}_${new Date().toISOString().slice(0, 10)}.csv`);
+}
+function saveCsv(lines, name) {
+  const csv = '\ufeff' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
   a.click();
 }
 

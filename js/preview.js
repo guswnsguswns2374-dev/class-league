@@ -421,4 +421,35 @@ const PREVIEW_DEMOS = {
     p.cap('물방울을 <b>먼저 다 터뜨리면</b> 승리! 🎉');
     await p.sleep(2000);
   },
+  /* ---------- 그림 맞히기 ---------- */
+  async draw(p) {
+    p.add('pv-turn', `<span class="on">🖌 ${PV_A} 그리는 중</span><span>🙋 친구들이 맞혀요</span>`);
+    const mask = p.add('pv-dmask', drawMaskHtml('○○○') + '<small>3글자</small>');
+    const pad = p.add('pv-dpad', `<svg viewBox="0 0 200 140" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${[
+      'M60,82 a40,38 0 1,0 80,0 a40,38 0 1,0 -80,0', 'M68,58 L74,28 L92,46', 'M108,46 L126,28 L132,58',
+      'M86,76 l0,7', 'M114,76 l0,7', 'M95,92 l5,5 l5,-5 M100,97 l0,6',
+      'M58,92 l26,-2 M58,101 l26,0', 'M142,92 l-26,-2 M142,101 l-26,0',
+    ].map((d) => `<path d="${d}" pathLength="1"/>`).join('')}</svg>`);
+    const feed = p.add('pv-dfeed');
+    const say = (html, cls = '') => { const d = p.add('dw-f ' + cls, html, feed); while (feed.children.length > 3) feed.firstChild.remove(); return d; };
+    p.cap('뽑힌 친구 한 명이 휴대폰으로 <b>그림</b>을 그려요 🖌');
+    for (const path of pad.querySelectorAll('path')) {
+      await p.sleep(330);
+      path.classList.add('on');
+    }
+    p.cap('정답은 <b>글자 수</b>와 띄어쓰기만 보여요 ○○○');
+    mask.classList.add('pulse');
+    await p.sleep(1300);
+    say(`<b>${PV_B}</b> 강아지`);
+    p.cap('맞히는 친구들은 정답을 써서 <b>외쳐요</b>');
+    await p.sleep(1200);
+    say('🔥 <b>🦊 민수</b> 아깝다!', 'near');
+    await p.sleep(1000);
+    say('✅ <b>🐼 지우</b> 정답! <small>+125</small>', 'ok');
+    mask.innerHTML = drawMaskHtml('고양이') + '<small>정답!</small>';
+    p.cap('<b>빨리</b> 맞힐수록 점수가 커요! 🥇🥈🥉 보너스');
+    await p.sleep(1800);
+    p.cap('그린 친구도 <b>많이 맞힐수록</b> 점수를 받아요 🎉');
+    await p.sleep(2000);
+  },
 };

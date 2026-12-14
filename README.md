@@ -1,10 +1,10 @@
-# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 · 넘버러쉬 · 버블텐 리그 (Firebase 버전)
+# ⭐ 별별리그 – 오목 · 타자 · 짝맞추기 · 초성퀴즈 · 국기 퀴즈 · 넘버러쉬 · 버블텐 리그 + 🎨 그림 맞히기 (Firebase 버전)
 
 서버 없이 **GitHub Pages(웹사이트) + Firebase Realtime Database(실시간 데이터)** 로 동작하는 학급 게임 리그입니다.
 설치 방법은 **[설치안내.md](설치안내.md)** 를 보세요.
 
 - 학생: `index.html` / 선생님: `host.html`
-- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈**, **넘버러쉬**, **버블텐** (방을 만들 때 선택)
+- 종목: **오목**, **타자 대결 "단어 소나기"**, **짝맞추기 기억력 대결**, **초성퀴즈**, **국기 퀴즈**, **넘버러쉬**, **버블텐** (방을 만들 때 선택) + 반 전체가 함께하는 **🎨 그림 맞히기**
 - **🏛 명예의 전당**: 라운드가 끝날 때마다 리그 점수를 반(선생님 컴퓨터)별로 누적, 종목별 순위
 - **🎬 종목 미리보기**: 선생님이 리그를 만들 때 종목을 고르면 옆(휴대폰은 아래)에 그 게임 장면이 짧게 자동 재생돼요
 - **✨ 소개 화면**: 선생님 주소(host.html)에 처음 들어가면 별별리그 소개 페이지가 먼저 나오고, "리그 시작하기"로 방 만들기 화면으로 가요
@@ -39,6 +39,7 @@ js/quiz.js                초성퀴즈 (낱말 목록 QUIZ_BANK, 문제 시간�
 js/flags.js               국기 퀴즈 나라 목록 (이름·다른 이름·난이도·대륙), 문제 뽑기
 js/order.js               넘버러쉬 (같은 숫자판 만들기, 누르기·멈춤, 관전용 작은 판)
 js/ten.js                 버블텐 (물방울 순서, 끌어서/눌러서 잇기, 터지는 효과)
+js/draw.js                그림 맞히기 (제시어 주제·속담, ○ 모양 정답, 점수 계산, 그림판 DrawBoard)
 img/flags/                국기 그림 SVG 192개 + LICENSE (flag-icons, MIT)
 js/hall.js                명예의 전당 (누적 순위 계산·화면)
 js/preview.js             종목 미리보기 (움직이는 예시 장면, 소개 화면·리그 만들기)
@@ -67,6 +68,13 @@ rooms/{코드}/quiz/{id}/{00..}    초성퀴즈·국기 퀴즈 먼저 맞힌 기
 rooms/{코드}/resign/{id}   기권
 rooms/{코드}/kicked/{uid}  내보낸 학생
 halls/{hid}/info, owners/{uid}, leagues/{리그id}  명예의 전당 (방장 컴퓨터만 기록, 누구나 읽기, 이름 기준 합산 · 반 대항전은 기록 안 함)
+rooms/{코드}/draw/turn      🎨 그림 맞히기 지금 차례 {tid, n, drawer, topic, mask(○ 모양), hint, phase(ready/draw/reveal), startAt, endAt, solved{uid:{o 순서, p 점수}}, answer, drawerPts, why}
+rooms/{코드}/draw/secret/{tid}  제시어 {w, alts, topic} (선생님 화면이 쓰고, 그리는 학생·선생님 화면만 받아 봐요)
+rooms/{코드}/draw/strokes/{tid}/{0000..}  그림 조각 {s 획 번호, c 색, w 굵기, p 'x,y x,y'} 또는 {k: clear|undo} (그리는 학생만, 그리는 동안만, 덮어쓰기 불가)
+rooms/{코드}/draw/guess/{tid}/{id}  학생이 외친 답 {by, w, t} (그리는 학생 빼고 본인만, 그리는 동안만) → 선생님 화면이 채점해서 stats에 점수
+rooms/{코드}/draw/skip/{tid}    그리는 학생의 '문제 바꾸기' (차례마다 한 번)
+rooms/{코드}/draw/feed · log · used · order   큰 화면 정답 목록 · 차례별 기록 · 나온 제시어 · 그리는 순서 (선생님만)
+                           stats의 wins = 맞힌 횟수, drew = 그린 횟수 · meta/drawGoal = 몇 바퀴(또는 몇 개) 그릴지
 classHall/{리그id}         🏫 학급 명예의 전당: 반 대항전 결과 {school, grade, game, rounds, teams:[{n, sc(학교), gr(학년), r, pg, s, g, c}], hid, by, at}
                            (사이트 전체 학급 순위 · 명예의 전당 방장만 쓰기, 쓴 사람만 고치기/지우기 · 늘 서버 1)
 online/{uid}/{창id}       지금 접속 중인 화면 (창마다 하나, 연결이 끊기면 서버가 자동 삭제) → 선생님 화면 위 "🌐 전체 접속 N/100"

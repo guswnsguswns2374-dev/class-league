@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20261226;
+const APP_VER = 20261227;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -315,8 +315,17 @@ function rankDelta(s, round) {
 
 function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank; }
 
-function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false } = {}) {
+function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
   if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
+  // 🎨 그림 맞히기 같은 단체 게임: 맞힌 횟수 · 그린 횟수
+  if (party) {
+    const prow = (s) => `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
+      <td class="rank">${medal(s.rank)}</td>
+      <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
+      <td class="score">${s.score}</td><td class="wdl">✅ ${s.wins}번</td><td class="wdl">🖌 ${s.drew || 0}번</td></tr>`;
+    return `<table class="standings ${compact ? 'compact' : ''}"><thead><tr><th>순위</th><th>이름</th><th>점수</th><th>맞힘</th><th>그림</th></tr></thead>
+      <tbody>${list.map(prow).join('')}</tbody></table>`;
+  }
   const rows = list.map((s) => {
     const res = showResults
       ? `<td class="results">${s.results.map((r) => `<span class="r r-${r.type === '-' ? 'x' : r.type}" title="${r.round}R ${esc(r.opp || '')} ${r.pts}점">${RESULT_LABEL[r.type]}</span>`).join('')}</td>`
@@ -382,14 +391,14 @@ function championHtml(fin) {
 }
 
 function stateLabel(state) {
-  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전' }[state] || state;
+  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전', draw: '🎨 그림 맞히기 중' }[state] || state;
 }
 
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
-const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐' };
-const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧' };
+const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐', draw: '그림 맞히기' };
+const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧', draw: '🎨' };
 const GAME_DESC = {
   omok: '15×15 판에서 다섯 줄 먼저!',
   typing: '떨어지는 단어를 빨리 쳐서 막기!',
@@ -398,7 +407,11 @@ const GAME_DESC = {
   flag: '국기를 보고 나라 이름 먼저 맞히기!',
   order: '1부터 순서대로 빨리 누르기!',
   ten: '물방울을 이어 합 10 만들기!',
+  draw: '다 같이! 한 명이 그리고 모두가 맞혀요',
 };
+/** 1:1 경기가 아니라 반 전체가 한 판에 함께하는 단체 게임 */
+const PARTY_GAMES = ['draw'];
+function isParty(game) { return PARTY_GAMES.includes(game); }
 /* 종목 아이콘 (선 그림) — 카드·소개 화면용. 글자 사이에 쓰는 곳은 GAME_ICON(이모지) */
 const GAME_SVG = (() => {
   const w = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -409,6 +422,7 @@ const GAME_SVG = (() => {
     chosung: w('<rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M7 9h4.2v6.5M13.5 8.5v6.5H18"/>'),
     flag: w('<path d="M5 21V4"/><path d="M5 4.5c2.2-1.3 4.4-1.3 6.6 0s4.4 1.3 6.9 0v9c-2.5 1.3-4.7 1.3-6.9 0s-4.4-1.3-6.6 0"/><circle cx="11.8" cy="9" r="1.9" fill="currentColor" stroke="none"/>'),
     order: w('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-opacity=".35"/><path d="M5.4 5.1 6.4 4.6v3" stroke-width="1.4"/><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><circle cx="18" cy="18" r="1.3" fill="currentColor" stroke="none" opacity=".45"/>'),
+    draw: w('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-1.9-.3-1 .3-2 1.5-2h1.6a3.8 3.8 0 0 0 3.8-3.8c0-5.2-3.8-9.3-8.5-9.3z"/><circle cx="7.6" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.4" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.6" r="1.2" fill="currentColor" stroke="none"/>'),
     ten: w('<circle cx="7.5" cy="15.5" r="4.5"/><circle cx="16.5" cy="8.5" r="4.5"/><path d="M10.6 12.4l2.8-2.8" stroke-dasharray="1.6 1.6"/><path d="M5.6 14a2 2 0 0 1 1.6-1.6M14.6 7a2 2 0 0 1 1.6-1.6" stroke-width="1.4"/>'),
   };
 })();
@@ -420,7 +434,7 @@ const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz'];
 const GAME_REMOVED = ['spot'];
 /** 라운드를 새로 시작할 때 지울 경기 기록 */
 function clearedGameData() {
-  const o = { matches: null, resign: null };
+  const o = { matches: null, resign: null, draw: null };
   for (const k of GAME_DATA_KEYS) o[k] = null;
   return o;
 }
@@ -431,6 +445,7 @@ const DEFAULT_SETTINGS = {
   memoryPairs: 10, quizCount: 10, quizTime: 20,
   orderSize: 5, orderBoards: 3, orderTime: 180,
   tenCount: 30, tenTime: 120,
+  drawTime: 80, drawTurns: 0, drawHint: 1, drawShow: 1, drawTopics: 'animal,food,thing,sport', drawWords: '',
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
   autoNext: 0, autoDelay: 15,
@@ -441,6 +456,7 @@ const LIMITS = {
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60],
   orderSize: [3, 6], orderBoards: [1, 5], orderTime: [30, 600],
   tenCount: [10, 80], tenTime: [30, 600],
+  drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
   teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
@@ -487,6 +503,14 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
     out.grade = out.teamInfo[0].g;
   } else out.teamInfo = [];
   delete out.school2;
+  // 그림 맞히기: 주제와 선생님 문제
+  if (input && typeof input.drawTopics === 'string') out.drawTopics = input.drawTopics;
+  if (input && typeof input.drawWords === 'string') out.drawWords = input.drawWords;
+  out.drawWords = String(out.drawWords || '').slice(0, 2000);
+  if (typeof drawTopicList === 'function') {
+    const tl = drawTopicList(out.drawTopics).filter((t) => t !== 'custom' || drawCustomList(out.drawWords).length);
+    out.drawTopics = (tl.length ? tl : drawTopicList(DEFAULT_SETTINGS.drawTopics)).join(',');
+  }
   return out;
 }
 /** 학교 이름 정리 (반 대항전 학급 명예의 전당용) */
@@ -571,7 +595,8 @@ function computeTeamStandings(players, stats, settings) {
     if (!t) continue;
     const s = normalizeStats(stats && stats[id]);
     t.total += s.score; t.wins += s.wins; t.count += 1;
-    t.games += s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
+    // 단체 게임(그림 맞히기)은 경기가 없어서 '1인당 평균'으로 겨뤄요
+    t.games += isParty(settings.game) ? 1 : s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
     t.members.push({ id, name: p.name, score: s.score });
   }
   for (const t of list) {
@@ -590,7 +615,7 @@ function teamWinner(teams) {
   return teams.length < 2 || teams[1].rank > 1 ? teams[0].name : null;
 }
 /** 반 대항 점수판 (막대) */
-function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, finished = false } = {}) {
+function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, finished = false, party = false } = {}) {
   if (!teams || !teams.length) return '';
   const max = Math.max(1, ...teams.map((t) => t.perGame));
   const lead = teamWinner(teams);
@@ -598,12 +623,12 @@ function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, fini
       <span class="tb-rank">${t.rank}</span>
       <span class="tb-name">${esc(t.name)}${t.name === myTeam ? ' <small>우리 반</small>' : ''}</span>
       <span class="tb-bar"><i style="width:${Math.round(t.perGame / max * 100)}%"></i></span>
-      <span class="tb-total"><small>경기당</small> ${t.perGame}<small>점</small></span>
-      <span class="tb-sub">합산 ${t.total}점 · ${t.games}경기 · ${t.count}명</span>
+      <span class="tb-total"><small>${party ? '1인당' : '경기당'}</small> ${t.perGame}<small>점</small></span>
+      <span class="tb-sub">합산 ${t.total}점 · ${party ? '' : `${t.games}경기 · `}${t.count}명</span>
     </div>`).join('');
   const head = finished && lead ? `<div class="tb-win">🏆 <b>${esc(lead)}</b> 우승!</div>`
     : finished ? '<div class="tb-win">🤝 공동 1위!</div>' : '';
-  return `<div class="team-board-in"><div class="tb-title">${title} <small>· 경기당 평균 점수로 순위를 정해요</small></div>${head}${rows}</div>`;
+  return `<div class="team-board-in"><div class="tb-title">${title} <small>· ${party ? '1인당' : '경기당'} 평균 점수로 순위를 정해요</small></div>${head}${rows}</div>`;
 }
 
 /** 한글 입력(조합 중) Enter가 브라우저마다 달라서 keydown + keyup 둘 다 확인 */
@@ -737,7 +762,7 @@ function normalizeStats(s) {
   const arr = (v) => (Array.isArray(v) ? v.filter((x) => x != null) : v && typeof v === 'object' ? Object.values(v) : []);
   return {
     score: s.score || 0, wins: s.wins || 0, draws: s.draws || 0, losses: s.losses || 0, byes: s.byes || 0,
-    rests: s.rests || 0,
+    rests: s.rests || 0, drew: s.drew || 0,
     blackCount: s.blackCount || 0,
     winTimes: arr(s.winTimes),
     opponents: s.opponents && typeof s.opponents === 'object' ? { ...s.opponents } : {},
@@ -757,7 +782,7 @@ function computeStandings(players, stats, presence, prevRanks, settings) {
       id, name: p.name, connected: !!(presence && presence[id]),
       team, teamIdx: team ? settings.teams.indexOf(team) : -1,
       score: s.score, wins: s.wins, draws: s.draws, losses: s.losses, byes: s.byes,
-      avgWinTime: avgOf(s.winTimes), results: s.results,
+      avgWinTime: avgOf(s.winTimes), results: s.results, drew: s.drew,
     };
   });
   const key = (s) => `${s.score}|${s.wins}|${s.avgWinTime == null ? 1e9 : s.avgWinTime}`;

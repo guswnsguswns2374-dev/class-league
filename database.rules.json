@@ -13,6 +13,30 @@
             ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 12)"
           }
         },
+        "draw": {
+          "strokes": {
+            "$tid": {
+              "$n": {
+                ".write": "auth != null && !data.exists() && $n.matches(/^[0-9]{4}$/) && root.child('rooms/' + $code + '/draw/turn/tid').val() === $tid && root.child('rooms/' + $code + '/draw/turn/drawer').val() === auth.uid && root.child('rooms/' + $code + '/draw/turn/phase').val() === 'draw'",
+                ".validate": "(newData.child('p').isString() && newData.child('p').val().length <= 2400) || newData.child('k').val() === 'clear' || newData.child('k').val() === 'undo'"
+              }
+            }
+          },
+          "guess": {
+            "$tid": {
+              "$gid": {
+                ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/draw/turn/tid').val() === $tid && root.child('rooms/' + $code + '/draw/turn/phase').val() === 'draw' && root.child('rooms/' + $code + '/draw/turn/drawer').val() !== auth.uid && root.child('rooms/' + $code + '/players/' + auth.uid).exists()",
+                ".validate": "newData.hasChildren(['by', 'w', 't']) && newData.child('by').val() === auth.uid && newData.child('w').isString() && newData.child('w').val().length >= 1 && newData.child('w').val().length <= 30 && newData.child('t').val() === now"
+              }
+            }
+          },
+          "skip": {
+            "$tid": {
+              ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/draw/turn/tid').val() === $tid && root.child('rooms/' + $code + '/draw/turn/drawer').val() === auth.uid",
+              ".validate": "newData.val() === true"
+            }
+          }
+        },
         "presence": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",

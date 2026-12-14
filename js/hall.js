@@ -13,7 +13,7 @@ function hallLeagueOk(L) { return !!L && (!L.game || !!GAMES[L.game]); }
 function hallTotals(hall, game) {
   const map = new Map();
   for (const L of Object.values((hall && hall.leagues) || {})) {
-    if (!hallLeagueOk(L) || (game !== 'all' && L.game !== game)) continue;
+    if (!hallLeagueOk(L) || !hallGameMatch(L, game)) continue;
     const list = Array.isArray(L.list) ? L.list : Object.values(L.list || {});
     for (const p of list) {
       if (!p || !p.n) continue;
@@ -30,8 +30,12 @@ function hallTotals(hall, game) {
   return list;
 }
 
+/** 🌟 전체 탭에는 1:1 리그 종목만 더해요 (🎨 그림 맞히기처럼 다 같이 하는 게임은 점수 단위가 달라서 자기 탭에만) */
+function hallGameMatch(L, game) {
+  return game === 'all' ? !(typeof isParty === 'function' && isParty(L.game)) : L.game === game;
+}
 function hallLeagueCount(hall, game) {
-  return Object.values((hall && hall.leagues) || {}).filter((L) => hallLeagueOk(L) && (game === 'all' || L.game === game)).length;
+  return Object.values((hall && hall.leagues) || {}).filter((L) => hallLeagueOk(L) && hallGameMatch(L, game)).length;
 }
 
 /**
@@ -51,6 +55,7 @@ function renderHall(el, hall, opt) {
     return `<button class="hall-tab ${g === game ? 'on' : ''}" data-g="${g}">${g === 'all' ? '🌟 전체' : `${GAME_ICON[g]} ${GAMES[g]}`}${n ? ` <small>${n}</small>` : ''}</button>`;
   }).join('');
   const list = hallTotals(hall, game);
+  const party = typeof isParty === 'function' && isParty(game);
   const top = [1, 2, 3].map((r) => list.filter((t) => t.rank === r));
   const pod = (r, arr) => arr.length
     ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((t) => `${esc(t.name)}${t.name === opt.meName ? ' <small>(나)</small>' : ''}`).join('<br>')}</div><div class="pod-score">${arr[0].score}점</div><div class="pod-step">${medal(r)}</div></div>`
@@ -60,7 +65,7 @@ function renderHall(el, hall, opt) {
       <td class="rank">${medal(t.rank)}</td>
       <td class="name">${esc(t.name)}</td>
       <td class="score">${t.score}</td>
-      <td class="wdl">${t.w}승 ${t.d}무 ${t.l}패</td>
+      <td class="wdl">${party ? `✅ ${t.w}번` : `${t.w}승 ${t.d}무 ${t.l}패`}</td>
       <td class="lg">${t.leagues}회</td>
       <td class="tro">${trophies(t)}</td>
       ${opt.teacher ? `<td><button class="btn ghost small" data-rename="${esc(t.name)}" title="이름 바꾸기 / 합치기">✏️</button></td>` : ''}
@@ -73,7 +78,7 @@ function renderHall(el, hall, opt) {
     ${list.length ? `${podium3(top, pod)}
       ${me ? `<p class="hall-me">나는 <b>${me.rank}위</b> · 누적 ${me.score}점 · ${me.leagues}번 참가 ${trophies(me)}</p>` : ''}
       <div class="hall-table-wrap"><table class="standings hall-table">
-        <thead><tr><th>순위</th><th>이름</th><th>누적 점수</th><th>전적</th><th>참가</th><th title="👑 결승전 우승 · 🥇 리그 1위">트로피</th>${opt.teacher ? '<th></th>' : ''}</tr></thead>
+        <thead><tr><th>순위</th><th>이름</th><th>누적 점수</th><th>${party ? '맞힘' : '전적'}</th><th>참가</th><th title="👑 결승전 우승 · 🥇 리그 1위">트로피</th>${opt.teacher ? '<th></th>' : ''}</tr></thead>
         <tbody>${rows}</tbody></table></div>`
       : `<p class="muted center hall-empty">아직 ${game === 'all' ? '' : `${GAMES[game]} `}기록이 없어요.<br>리그를 하면 라운드가 끝날 때마다 여기에 점수가 쌓여요 ✨</p>`}`;
   el.querySelectorAll('.hall-tab').forEach((b) => { b.onclick = () => opt.onTab && opt.onTab(b.dataset.g); });

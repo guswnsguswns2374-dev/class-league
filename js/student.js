@@ -215,7 +215,7 @@ function enterRoom(code, name) {
   R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, loaded: 0 };
   const base = `rooms/${code}`;
   const sub = (path, key) => unsubs.push(F.onValue(F.r(`${base}/${path}`), (s) => {
-    R[key] = s.val() || (key === 'meta' ? null : {});
+    R[key] = s.val() || (key === 'meta' || key === 'dturn' ? null : {});
     if (key === 'meta') R.metaLoaded = true;
     onData();
   }));
@@ -225,6 +225,9 @@ function enterRoom(code, name) {
   sub('stats', 'stats');
   sub('matches', 'matches');
   sub('resign', 'resign');
+  R.dturn = null; R.dfeed = {};
+  sub('draw/turn', 'dturn');
+  sub('draw/feed', 'dfeed');
   unsubs.push(F.onValue(F.r(`${base}/kicked/${uid}`), (s) => {
     if (R) R.kickedVal = s.val();
     if (s.val()) leaveRoom(s.val() === 'moved' ? MSG_MOVED : MSG_KICKED);
@@ -247,6 +250,7 @@ function leaveRoom(message) {
   subLoaded.clear();
   stopTyping();
   stopEngine();
+  stopDrawStudent();
   if (presenceUnsub) { presenceUnsub(); presenceUnsub = null; }
   if (me) {
     const presRef = F.r(`rooms/${me.code}/presence/${uid}`);
@@ -444,6 +448,7 @@ function onData() {
     spectatingId = (room.matches.find((x) => x.status === 'playing') || room.matches[0]).id;
   }
   syncMatchSubs();
+  syncDrawStudent();
   render();
 }
 
@@ -521,7 +526,7 @@ function viewMatch() {
 function myStanding() { return room && me ? room.standings.find((s) => s.id === me.playerId) : null; }
 
 function show(id) {
-  for (const v of ['vLoading', 'vJoin', 'vLobby', 'vGame', 'vStand']) $(v).classList.toggle('hidden', v !== id);
+  for (const v of ['vLoading', 'vJoin', 'vLobby', 'vGame', 'vDraw', 'vStand']) $(v).classList.toggle('hidden', v !== id);
 }
 
 /* ---------- 화면 그리기 ---------- */
@@ -537,16 +542,17 @@ function render() {
   setGameTag(room.settings.game);
   const st = myStanding();
   $('topInfo').innerHTML = `<span class="who">${esc(me.name)}</span>`
-    + (room.round ? `<span class="pill">${room.state === 'final' ? (room.bracket ? '🏅 4강 토너먼트' : '🏆 결승전') : `${room.round}/${room.settings.rounds} 라운드`}</span>` : '')
+    + (room.round && !isParty(room.settings.game) ? `<span class="pill">${room.state === 'final' ? (room.bracket ? '🏅 4강 토너먼트' : '🏆 결승전') : `${room.round}/${room.settings.rounds} 라운드`}</span>` : '')
     + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${st.score}점</span>` : '')
     + (R.meta.hallId ? '<button id="btnHallTop" class="btn ghost small" title="명예의 전당">🏛</button>' : '');
   if ($('btnHallTop')) $('btnHallTop').onclick = () => openHall(R.meta.hallId, room.settings.game);
   $('btnHallLobby').classList.toggle('hidden', !R.meta.hallId);
-  $('hostNotice').classList.toggle('hidden', !(isLive(room.state) && !room.hostOnline));
+  $('hostNotice').classList.toggle('hidden', !((isLive(room.state) || room.state === 'draw') && !room.hostOnline));
   const rejoining = R.players[uid] && R.players[uid].rejoinOf;
   $('rejoinNotice').classList.toggle('hidden', !rejoining);
 
   if (room.state === 'lobby') { stopTyping(); stopEngine(); return renderLobby(); }
+  if (room.state === 'draw') { stopTyping(); stopEngine(); return renderDraw(); }
   if (isLive(room.state)) return renderGame();
   stopTyping();
   stopEngine();
@@ -597,6 +603,9 @@ function renderLobby() {
         2개(3+7)든 3개(2+3+5)든 4개든 괜찮아요! 되돌아가면 마지막 물방울이 빠져요.<br>합이 10이 아니면 잠깐 멈춰요 · 물방울을 먼저 다 터뜨리면 승리!</div>` : '')
     + (g === 'chosung' ? `<div class="lobby-rule">ㄱㄴ 초성을 보고 낱말을 맞혀요! (예: <b>ㄱㅇㅇ</b> → 고양이)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
+    + (g === 'draw' ? `<div class="lobby-rule">🎨 한 명이 그리고, 모두가 맞혀요! 내 차례가 되면 <b>제시어가 나에게만</b> 보여요. 글자는 쓰면 안 돼요 ✋<br>
+        맞히는 친구는 <b>○○ ○○○</b>처럼 글자 수와 띄어쓰기를 보고 정답을 써서 외쳐요. 빨리 맞힐수록 점수가 커요!<br>
+        그린 친구도 많은 친구가 맞힐수록 점수를 받아요. 알아보기 쉽게 그려 주세요 🖌</div>` : '')
     + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 띄어쓰기는 상관없어요.<br>대륙과 글자 수를 알려 주고, 시간이 반쯤 지나면 💡초성 힌트가 나와요.</div>` : '')
 ;
@@ -836,6 +845,7 @@ function renderStand() {
   const st = myStanding();
   const finished = room.state === 'finished';
   const fin = room.final;
+  const party = isParty(room.settings.game);
   const lastRes = st && st.results.length ? st.results[st.results.length - 1] : null;
   const resText = lastRes && lastRes.round === room.round
     ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, R: `☕ ${room.round}라운드는 쉬었어요 (짝 없음)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
@@ -849,10 +859,11 @@ function renderStand() {
     const mt = myTeam();
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
       ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : '<h1>🏁 리그 종료!</h1>'}
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party ? '<h1>🎨 그림 맞히기 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
-      ${st ? `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>` : ''}
-      ${fin ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
+      ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림</p>`
+        : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
+      ${fin || party ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
       <p class="muted small">선생님이 새 방을 만들면 자동으로 새 방으로 이동해요.</p>
       <button id="btnExitRoom" class="btn ghost small">다른 방 코드로 들어가기</button>`;
     $('btnExitRoom').onclick = exitToJoin;
@@ -865,12 +876,202 @@ function renderStand() {
       ${teamPickHtml() ? `<div class="team-pick need">${teamPickHtml()}</div>` : ''}`;
     bindTeamPick($('standHead'));
   }
-  renderTeamBoard($('teamBoardStand'), { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished });
-  $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished });
+  renderTeamBoard($('teamBoardStand'), { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished, party });
+  $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished && !party, party });
+  $('myHistory').classList.toggle('hidden', party);
+  if (party) return;
   const hist = st ? st.results : [];
   $('myHistory').innerHTML = `<h3>내 경기 기록</h3>` + (hist.length
     ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : r.type === 'R' ? '쉼 (짝 없음)' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
     : '<p class="muted">아직 기록이 없어요.</p>');
+}
+
+/* ---------- 🎨 그림 맞히기 ---------- */
+const SD = {
+  key: null, tid: null, subs: [], board: null, boardTid: null, secret: null, nextKey: 0,
+  lastSend: 0, pending: null, pendT: null, toolsFor: null, feedSeen: new Set(),
+  tool: { c: DRAW_COLORS[0], w: DRAW_SIZES[1][0] },
+};
+const maxKeyOf = (o) => Object.keys(o || {}).reduce((m, k) => Math.max(m, Number(k) || 0), -1);
+/** 지금 차례의 그림 (+ 내가 그리는 차례면 제시어)만 받아요 */
+function syncDrawStudent() {
+  const t = R && R.meta && R.meta.state === 'draw' ? R.dturn : null;
+  const tid = (t && t.tid) || null;
+  const amD = !!(t && t.drawer === uid);
+  const key = tid ? `${tid}|${amD ? 'D' : 'G'}` : null;
+  if (key === SD.key) return;
+  SD.subs.forEach((u) => u()); SD.subs = [];
+  if (tid !== SD.tid) { R.dstrokes = {}; SD.secret = null; SD.nextKey = 0; }
+  SD.key = key; SD.tid = tid;
+  if (!tid) return;
+  const base = `rooms/${me.code}/draw`;
+  SD.subs.push(F.onValue(F.r(`${base}/strokes/${tid}`), (s) => {
+    if (SD.tid !== tid || !R) return;
+    R.dstrokes = s.val() || {};
+    SD.nextKey = Math.max(SD.nextKey, maxKeyOf(R.dstrokes) + 1);
+    if (SD.board && SD.boardTid === tid) SD.board.load(R.dstrokes);
+  }));
+  if (amD) SD.subs.push(F.onValue(F.r(`${base}/secret/${tid}`), (s) => {
+    if (SD.tid !== tid || !R) return;
+    SD.secret = s.val();
+    if (room && room.state === 'draw') renderDraw();
+  }));
+}
+function stopDrawStudent() {
+  SD.subs.forEach((u) => u()); SD.subs = [];
+  SD.key = null; SD.tid = null; SD.toolsFor = null; SD.pending = null;
+  if (SD.board) { SD.board.destroy(); SD.board = null; SD.boardTid = null; }
+}
+/** 그린 조각 보내기 (그리는 사람) → 저장 key */
+function sendChunk(chunk) {
+  const t = R && R.dturn;
+  if (!t || t.tid !== SD.tid || t.phase !== 'draw' || t.drawer !== uid || SD.nextKey > 9999) return null;
+  const key = String(SD.nextKey++).padStart(4, '0');
+  F.set(F.r(`rooms/${me.code}/draw/strokes/${t.tid}/${key}`), chunk).catch(() => {});
+  return key;
+}
+async function sendGuess() {
+  const t = R && R.dturn;
+  const inp = $('sdInput');
+  const w = inp.value.replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (!w || !t || t.phase !== 'draw' || t.drawer === uid || (t.solved || {})[uid]) return;
+  const now = Date.now();
+  if (now - SD.lastSend < 600) return;
+  SD.lastSend = now;
+  inp.value = '';
+  inp.focus();
+  const gid = now.toString(36) + Math.random().toString(36).slice(2, 6);
+  SD.pending = { w, at: now, tid: t.tid };
+  renderDrawMsg();
+  clearTimeout(SD.pendT);
+  SD.pendT = setTimeout(() => { if (room && room.state === 'draw') renderDrawMsg(); }, 2200);
+  try {
+    await F.set(F.r(`rooms/${me.code}/draw/guess/${t.tid}/${gid}`), { by: uid, w, t: F.serverTimestamp() });
+  } catch (e) {
+    SD.pending = null;
+    toast('답을 보내지 못했어요. 시간이 끝났거나 인터넷이 끊겼어요.');
+  }
+}
+$('sdGuess').addEventListener('submit', (e) => { e.preventDefault(); sendGuess(); });
+
+/** 내 답 결과 한 줄 */
+function renderDrawMsg() {
+  const t = R.dturn || {};
+  const el = $('sdMsg');
+  const mine = (t.solved || {})[uid];
+  if (t.drawer === uid) {
+    const n = Object.keys(t.solved || {}).length;
+    el.innerHTML = t.phase === 'draw' ? `✋ 글자나 숫자는 쓰면 안 돼요! · <b>${n}명</b> 맞혔어요` : '';
+    return;
+  }
+  if (mine) { el.innerHTML = `<span class="sd-ok">🎉 정답! <b>+${mine.p}점</b> ${mine.o <= 3 ? ['🥇', '🥈', '🥉'][mine.o - 1] : ''} 친구들이 맞힐 때까지 기다려요</span>`; return; }
+  const p = SD.pending;
+  if (p && p.tid === t.tid && t.phase === 'draw') {
+    if (Date.now() - p.at < 2000) el.innerHTML = `“${esc(p.w)}” 외쳤어요… 🤔`;
+    else {
+      el.innerHTML = `<span class="sd-no">❌ “${esc(p.w)}”는 아니에요. 다시 해 봐요!</span>`;
+      if (!p.told) { p.told = true; sfx('wrong'); }
+    }
+    return;
+  }
+  el.innerHTML = t.phase === 'draw' ? '<span class="muted">글자 수와 띄어쓰기를 보고 맞혀 봐요</span>' : '';
+}
+
+function bindDrawTools(t) {
+  const box = $('sdTools');
+  box.innerHTML = drawToolsHtml(SD.tool) + `<div class="sd-skip">${t.skipUsed ? '' : '<button type="button" id="sdSkip" class="btn ghost small">🔄 문제 바꾸기 (한 번만)</button>'}</div>`;
+  const mark = () => {
+    box.querySelectorAll('.dw-color, .dw-eraser').forEach((b) => b.classList.toggle('on', b.dataset.c === SD.tool.c));
+    box.querySelectorAll('.dw-size').forEach((b) => b.classList.toggle('on', Number(b.dataset.w) === SD.tool.w));
+  };
+  box.querySelectorAll('.dw-color, .dw-eraser').forEach((b) => { b.onclick = () => { SD.tool.c = b.dataset.c; if (SD.tool.c === DRAW_ERASER && SD.tool.w < 14) SD.tool.w = DRAW_SIZES[2][0]; mark(); }; });
+  box.querySelectorAll('.dw-size').forEach((b) => { b.onclick = () => { SD.tool.w = Number(b.dataset.w); mark(); }; });
+  box.querySelectorAll('[data-cmd]').forEach((b) => { b.onclick = () => { if (SD.board) SD.board.command(b.dataset.cmd); }; });
+  const sk = $('sdSkip');
+  if (sk) sk.onclick = async () => {
+    const tt = R.dturn;
+    if (!tt || tt.drawer !== uid || tt.skipUsed) return;
+    sk.disabled = true;
+    try { await F.set(F.r(`rooms/${me.code}/draw/skip/${tt.tid}`), true); } catch (e) { toast('바꾸지 못했어요'); sk.disabled = false; }
+  };
+}
+
+function renderDraw() {
+  show('vDraw');
+  const t = R.dturn || {};
+  const amD = t.drawer === uid;
+  const mine = (t.solved || {})[uid];
+  if (!SD.board) SD.board = new DrawBoard($('sdBoard'), { editable: false, onChunk: sendChunk, tool: SD.tool });
+  if (SD.boardTid !== t.tid) {
+    SD.board.reset();
+    SD.boardTid = t.tid;
+    SD.board.load(R.dstrokes || {});
+    SD.pending = null;
+    SD.toolsFor = null;
+    $('sdInput').value = '';
+    SD.feedSeen = new Set(Object.keys(R.dfeed || {}));
+  }
+  SD.board.setEditable(amD && t.phase === 'draw');
+  $('sdBoard').classList.toggle('dw-mine', amD);
+  const timer = t.phase === 'draw' ? `<span class="sd-timer">⏱ <b data-deadline="${t.endAt}" data-format="sec"></b></span>` : '';
+  const mask = t.hint || t.mask || '';
+  const word = SD.secret && SD.secret.w;
+  $('sdHead').innerHTML = amD
+    ? `<div class="sd-role me">🖌 내가 그릴 차례! <span class="dw-topic">${esc(drawTopicLabel(t.topic))}</span>${timer}</div>
+       <div class="sd-word">제시어 <b>${word ? esc(word) : '…'}</b></div>`
+    : `<div class="sd-role">🖌 <b>${esc(t.drawerName || '')}</b> 친구의 그림 <span class="dw-topic">${esc(drawTopicLabel(t.topic))}</span>${timer}</div>
+       <div class="dw-maskrow">${t.phase === 'reveal' ? '' : drawMaskHtml(mask)} ${t.phase === 'reveal' ? '' : `<span class="dw-count">${drawLetterCount(mask)}글자${t.hint ? ' · 💡힌트' : ''}</span>`}</div>`;
+  // 도구 (그리는 사람)
+  const tools = amD && (t.phase === 'draw' || t.phase === 'ready');
+  $('sdTools').classList.toggle('hidden', !tools);
+  if (tools && SD.toolsFor !== `${t.tid}|${!!t.skipUsed}`) { SD.toolsFor = `${t.tid}|${!!t.skipUsed}`; bindDrawTools(t); }
+  // 답 입력 (맞히는 사람)
+  const canGuess = !amD && !mine && t.phase === 'draw';
+  const wasHidden = $('sdGuess').classList.contains('hidden');
+  $('sdGuess').classList.toggle('hidden', !canGuess);
+  if (canGuess && wasHidden && !matchMedia('(pointer: coarse)').matches) $('sdInput').focus();
+  // 가운데 안내
+  const ov = $('sdOverlay');
+  if (t.phase === 'ready') {
+    ov.innerHTML = amD
+      ? `<div class="dw-ready"><div class="dw-ready-who">🖌 내 차례예요!</div><div class="sd-word big">${word ? esc(word) : '…'}</div>
+          <div class="muted">글자는 쓰지 말고 그림으로만! 곧 시작해요</div><div class="dw-ready-count"><b data-deadline="${t.startAt}" data-format="sec"></b></div></div>`
+      : `<div class="dw-ready"><div class="dw-ready-who">🖌 <b>${esc(t.drawerName || '')}</b> 친구가 그려요!</div>
+          <div class="dw-ready-topic">${esc(drawTopicLabel(t.topic))} · ${drawLetterCount(t.mask)}글자</div><div class="dw-ready-count"><b data-deadline="${t.startAt}" data-format="sec"></b></div></div>`;
+    ov.classList.remove('hidden');
+  } else if (t.phase === 'reveal' || t.phase === 'over') {
+    const solved = Object.entries(t.solved || {}).sort((a, b) => a[1].o - b[1].o);
+    const nm = (id) => esc(R.players[id] ? R.players[id].name : '?');
+    ov.innerHTML = `<div class="dw-reveal">
+      <div class="dw-why">${{ time: '⏰ 시간 끝!', all: '🎉 모두 맞혔어요!', teacher: '⏭ 다음으로 넘어가요', off: '📵 그리는 친구의 연결이 끊겼어요' }[t.why] || ''}</div>
+      <div class="dw-answer-label">정답</div><div class="dw-answer">${esc(t.answer || '')}</div>
+      ${amD ? `<div class="sd-ok">🖌 내 그림 점수 <b>+${t.drawerPts || 0}점</b> (${solved.length}명 맞힘)</div>` : mine ? `<div class="sd-ok">🎉 나도 맞혔어요! +${mine.p}점</div>` : ''}
+      <div class="dw-solvers">${solved.length ? solved.map(([id, x]) => `<span class="dw-solver ${id === uid ? 'me' : ''}">${['🥇', '🥈', '🥉'][x.o - 1] || '✅'} ${nm(id)}</span>`).join('') : '<span class="muted">아무도 못 맞혔어요 😅</span>'}</div>
+      ${t.nextAt ? `<div class="muted small">다음 그림 <b data-deadline="${t.nextAt}" data-format="sec"></b></div>` : ''}</div>`;
+    ov.classList.remove('hidden');
+  } else ov.classList.add('hidden');
+  renderDrawMsg();
+  $('sdFeed').innerHTML = drawFeedHtmlS(R.dfeed);
+  $('sdFeed').scrollTop = $('sdFeed').scrollHeight;
+  renderTeamBoard($('sdTeam'), { title: '반 대항 점수', party: true });
+  $('sdRank').innerHTML = standingsTable(room.standings, { meId: me.playerId, compact: true, party: true });
+  // 소리 · 진동
+  if (t.tid) {
+    if (t.phase === 'ready' && amD) { soundOnce('sd-my-' + t.tid, 'incoming'); if (navigator.vibrate && !sounded.has('sd-vib-' + t.tid)) { sounded.add('sd-vib-' + t.tid); navigator.vibrate([80, 60, 80]); } }
+    if (t.phase === 'draw') soundOnce('sd-go-' + t.tid, 'go');
+    if (t.hint && !amD) soundOnce('sd-hint-' + t.tid, 'hint');
+    if (mine) soundOnce('sd-ok-' + t.tid, 'correct');
+    if (t.phase === 'reveal') soundOnce('sd-rev-' + t.tid, amD || mine ? 'win' : 'timeout');
+  }
+  const fresh = Object.entries(R.dfeed || {}).filter(([k]) => !SD.feedSeen.has(k));
+  for (const [k] of fresh) SD.feedSeen.add(k);
+  if (fresh.some(([, f]) => f && f.ok && f.u !== uid)) sfx(amD ? 'pop' : 'oppFound');
+  tickDeadlines();
+}
+function drawFeedHtmlS(feed) {
+  const list = Object.values(feed || {}).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-30);
+  if (!list.length) return '<p class="muted small">정답을 외치면 여기에 나와요</p>';
+  return list.map((f) => `<div class="dw-f ${f.ok ? 'ok' : f.near ? 'near' : ''} ${f.u === uid ? 'me' : ''}">${f.ok ? `✅ <b>${esc(f.n)}</b> 정답!` : f.near ? `🔥 <b>${esc(f.n)}</b> 아깝다!` : `<b>${esc(f.n)}</b> ${esc(f.w || '')}`}</div>`).join('');
 }
 
 if (F.EMU) window.__ge = () => ge;   // 개발용 테스트에서만
