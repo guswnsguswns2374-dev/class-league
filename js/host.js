@@ -446,8 +446,9 @@ function enterHost(c) {
     if (s.val() === true && active) markOnline();
   }));
   if (!boardMode) claim();
-  clearInterval(tickTimer);
-  tickTimer = setInterval(tick, 500);
+  if (tickTimer) tickTimer.stop();
+  tickTimer = startTicker(tick, 500);   // 창이 가려져도 느려지지 않는 타이머
+  keepAwake(true);                       // 리그 중에는 화면이 꺼지지 않게
 }
 
 async function markOnline() {
@@ -465,6 +466,8 @@ async function claim() {
   } catch (e) { toast(F.friendlyError(e)); }
 }
 $('btnTakeOver').onclick = claim;
+// 연결 상태 띠: 심판 화면 인터넷이 끊기면 크게 알려요
+connBar(F, { role: () => (boardMode ? 'viewer' : active ? 'host' : 'viewer'), active: () => !!code });
 // 다른 탭에 있다가 돌아오면, 밀린 판정(기권·시간 초과)을 바로 처리
 document.addEventListener('visibilitychange', () => { if (!document.hidden && active) tick(); });
 
@@ -474,7 +477,8 @@ function leaveHost(msg) {
   unsubs.forEach((u) => u()); unsubs = [];
   closeManage();
   $('rejoinBar').classList.add('hidden');
-  clearInterval(tickTimer);
+  if (tickTimer) { tickTimer.stop(); tickTimer = null; }
+  keepAwake(false);
   if (!boardMode) localStorage.removeItem('omok.hostRoom');
   if (boardMode) {
     boardMode = false;

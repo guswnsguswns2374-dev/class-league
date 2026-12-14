@@ -1243,3 +1243,13 @@ select.need { border-color: var(--pink); }
 .pv-pond .tn-bub { width: 50px; }
 .pv-pond .tn-bub > span { font-size: 1.35rem; }
 .pv-pond .tn-float { font-size: 1rem; }
+
+/* ---------- 연결 상태 띠 ---------- */
+.conn-bar { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 9998; max-width: calc(100vw - 20px); width: max-content;
+  padding: 9px 16px; border-radius: 12px; font-size: .92rem; line-height: 1.4; text-align: center; box-shadow: 0 6px 24px rgba(20, 24, 40, .18);
+  background: #fff7e6; color: #7a4b00; border: 1px solid #f3c56b; }
+.conn-bar.hidden { display: none; }
+.conn-bar.down.host { background: #fdecea; color: #9b1c1c; border-color: #f2a39a; font-size: 1rem; }
+.conn-bar.ok { background: #e8f7ef; color: #146c43; border-color: #9fdcbc; }
+.conn-bar small { display: block; font-size: .8rem; opacity: .85; font-weight: 500; }
+.conn-bar button { margin-top: 6px; padding: 5px 12px; border-radius: 8px; border: 1px solid currentColor; background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }

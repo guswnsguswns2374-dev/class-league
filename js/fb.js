@@ -59,7 +59,47 @@ function srv(i) {
     connectDatabaseEmulator(o.db, '127.0.0.1', 9000);
   }
   S[i] = o;
+  // 연결 상태 지켜보기 (끊김 표시·바로 다시 연결하기용)
+  o.connected = false;
+  onValue(ref(o.db, '.info/connected'), (snap) => {
+    o.connected = snap.val() === true;
+    if (i === cur) emitConn();
+  });
   return o;
+}
+
+/* ===========================================================
+   연결 안정화
+   - watchConn(cb): 지금 쓰는 서버의 연결 상태가 바뀔 때마다 cb(true|false)
+   - 화면으로 돌아오거나 인터넷이 다시 잡히면 기다리지 않고 바로 다시 연결
+     (휴대폰은 화면이 꺼지면 연결이 끊기고, 그냥 두면 다시 붙기까지 수십 초 걸릴 수 있어요)
+   - 오래 가려져 있다 돌아왔는데 '연결됨'으로 보이면, 진짜 살아 있는지 짧게 확인하고 아니면 다시 연결
+   =========================================================== */
+const connCbs = new Set();
+function emitConn() { const o = S[cur]; const on = !!(o && o.connected); connCbs.forEach((cb) => cb(on)); }
+export function watchConn(cb) { connCbs.add(cb); if (S[cur]) cb(!!S[cur].connected); return () => connCbs.delete(cb); }
+export function isConnected() { return !!(S[cur] && S[cur].connected); }
+function restart(o) { goOffline(o.db); goOnline(o.db); }
+/** 쓰고 있는 서버들 중 끊긴 곳을 바로 다시 연결 */
+export function nudge(probe) {
+  S.forEach((o) => {
+    if (!o || !o.online) return;
+    if (!o.connected) return restart(o);
+    if (!probe || !o.uid) return;
+    // 연결됨으로 보여도 실제로는 죽은 연결일 수 있어요 → 4초 안에 서버가 답하지 않으면 다시 연결
+    let done = false;
+    get(ref(o.db, `online/${o.uid}`)).then(() => { done = true; }, () => { done = true; });
+    setTimeout(() => { if (!done && o.online) restart(o); }, 4000);
+  });
+}
+let hiddenAt = 0;
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    nudge(hiddenAt && Date.now() - hiddenAt > 15000);
+    hiddenAt = 0;
+  });
+  window.addEventListener('online', () => nudge(true));
 }
 export let db = null;      // 지금 쓰는 서버의 DB (예전 코드 호환)
 let cur = 0, offsetUnsub = null;
@@ -89,6 +129,7 @@ export async function use(i) {
   setServerOnline(i, true);
   if (cur !== i || !offsetUnsub) {
     cur = i; db = srv(i).db;
+    emitConn();
     if (offsetUnsub) offsetUnsub();
     offsetUnsub = onValue(ref(db, '.info/serverTimeOffset'), (s) => setServerOffset(s.val()));
   }

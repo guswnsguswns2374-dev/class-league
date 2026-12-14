@@ -65,6 +65,9 @@ async function init() {
   render();
 }
 
+// 연결 상태 띠: 끊기면 '다시 연결하는 중', 다시 붙으면 '다시 연결됐어요'
+connBar(F, { role: 'student', active: () => !!me });
+
 /* ---------- 입장 ---------- */
 $('btnJoin').onclick = () => joinRoom($('inCode').value.trim(), $('inName').value);
 async function joinRoom(code, rawName) {
@@ -207,6 +210,7 @@ $('inCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inNam
 
 function enterRoom(code, name) {
   me = { playerId: uid, name, code };
+  keepAwake(true);     // 방에 있는 동안 화면이 꺼지지 않게 (꺼지면 연결이 끊겨요)
   store.setItem('omok.room', code);
   R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, loaded: 0 };
   const base = `rooms/${code}`;
@@ -251,6 +255,7 @@ function leaveRoom(message) {
   }
   store.removeItem('omok.room');
   closeHall();
+  keepAwake(false);
   me = null; R = null; room = null; spectatingId = null; lastRoundKey = '';
   render();
   $('joinErr').textContent = message || '';

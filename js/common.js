@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20261225;
+const APP_VER = 20261226;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -51,6 +51,95 @@ function tickDeadlines() {
   });
 }
 setInterval(tickDeadlines, 250);
+
+/* ---------------- 일정 간격 실행 (창이 가려져도 느려지지 않게) ----------------
+   크롬은 창이 최소화되거나 다른 창에 가려진 채 5분이 지나면 setInterval 을 1분에 한 번으로 늦춰요.
+   별도 일꾼(Web Worker)의 타이머는 그렇게 늦춰지지 않아서, 심판 판정(시간 초과 등)을 제때 할 수 있어요. */
+function startTicker(fn, ms) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Number(ms) || 500});`], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    w.onmessage = () => fn();
+    return { stop: () => { w.terminate(); URL.revokeObjectURL(url); } };
+  } catch (e) {
+    const t = setInterval(fn, ms);
+    return { stop: () => clearInterval(t) };
+  }
+}
+
+/* ---------------- 화면 꺼짐 막기 (Wake Lock) ----------------
+   방에 들어가 있는 동안 휴대폰·노트북 화면이 저절로 꺼지지 않게 해요 (화면이 꺼지면 연결이 끊겨요).
+   다른 앱으로 갔다 오면 풀리니 돌아올 때 다시 걸어요. 지원하지 않는 브라우저는 그냥 넘어가요. */
+const awake = { want: false, lock: null, busy: false };
+async function keepAwake(on) {
+  awake.want = !!on;
+  if (!('wakeLock' in navigator)) return;
+  if (!on) {
+    if (awake.lock) { const l = awake.lock; awake.lock = null; l.release().catch(() => {}); }
+    return;
+  }
+  if (awake.lock || awake.busy || document.hidden) return;
+  awake.busy = true;
+  try {
+    const l = await navigator.wakeLock.request('screen');
+    l.addEventListener('release', () => { if (awake.lock === l) awake.lock = null; });
+    if (awake.want) awake.lock = l; else l.release().catch(() => {});
+  } catch (e) { /* 배터리 절약 모드 등으로 거절되면 그냥 둬요 */ }
+  awake.busy = false;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && awake.want) keepAwake(true); });
+// 화면을 한 번 누른 뒤에야 허락하는 브라우저도 있어요
+document.addEventListener('pointerdown', () => { if (awake.want && !awake.lock) keepAwake(true); }, true);
+
+/* ---------------- 연결 상태 띠 ----------------
+   F: fb.js 모듈, opt: { role: 'host' | 'viewer' | 'student' (또는 그걸 돌려주는 함수), active: () => 지금 방에 있는지 }
+   잠깐(2.5초 안) 끊겼다 붙는 건 표시하지 않고, 오래 끊기면 안내를 바꾸고, 다시 붙으면 '다시 연결됐어요' 를 잠깐 보여 줘요. */
+function connBar(F, opt) {
+  const el = document.createElement('div');
+  el.id = 'connBar';
+  el.className = 'conn-bar hidden';
+  el.setAttribute('role', 'status');
+  document.body.appendChild(el);
+  let downAt = 0, shown = false, okTimer = null, html = '';
+  const put = (cls, h) => {
+    el.className = `conn-bar ${cls}`;
+    if (h !== html) { html = h; el.innerHTML = h; const b = el.querySelector('button'); if (b) b.onclick = () => { F.nudge(true); downAt = Date.now(); update(); }; }
+  };
+  const update = () => {
+    const role = typeof opt.role === 'function' ? opt.role() : opt.role;
+    const host = role === 'host';
+    const want = opt.active();
+    const on = F.isConnected() && navigator.onLine !== false;
+    if (!want || on) {
+      if (want && on && shown) {
+        put('ok', '✅ 다시 연결됐어요' + (host ? ' · 밀린 판정을 처리해요' : ''));
+        clearTimeout(okTimer);
+        okTimer = setTimeout(() => { if (!shown) put('hidden', ''); }, 2500);
+      } else if (!want) put('hidden', '');
+      shown = false; downAt = 0;
+      return;
+    }
+    if (!downAt) downAt = Date.now();
+    const t = Date.now() - downAt;
+    const offline = navigator.onLine === false;
+    if (t < 2500 && !offline) return;
+    shown = true;
+    clearTimeout(okTimer);
+    const long = t > 12000;
+    const head = offline ? '📵 인터넷이 끊겼어요' : host ? '⚠️ 선생님 화면 연결이 끊겼어요' : '📶 연결이 끊겼어요';
+    const tail = offline ? '와이파이·데이터를 확인해 주세요'
+      : long ? `연결이 오래 걸려요 · 인터넷을 확인해 주세요${host ? '' : ' (사람이 많으면 늦어질 수 있어요)'}`
+        : '다시 연결하는 중…';
+    const note = host ? ' <small>판정이 잠시 멈춰요. 다시 연결되면 이어서 처리해요</small>'
+      : role === 'viewer' ? ' <small>다시 연결되면 화면이 바로 따라와요</small>' : ' <small>점수와 경기는 그대로예요</small>';
+    put(`down ${host ? 'host' : ''}`, `<b>${head}</b> · ${tail}${note}${long || offline ? ' <button type="button">다시 연결</button>' : ''}`);
+  };
+  F.watchConn(update);
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  setInterval(update, 1000);
+  return { update };
+}
 
 /* ---------------- 오목판 (SVG) ---------------- */
 let boardUid = 0;
