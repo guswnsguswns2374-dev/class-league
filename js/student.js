@@ -162,7 +162,8 @@ async function openHall(hid, game) {
   $('hallModal').classList.remove('hidden');
   const s = room && room.settings;
   hallView = s && isTeamMode(s) ? 'class' : 'person';
-  classFilter = { school: (s && s.school) || 'all', grade: (s && Number(s.grade)) || 0 };
+  const myT = s && isTeamMode(s) && myTeam();
+  classFilter = { school: (myT ? splitTeam(myT, s).sc : s && s.school) || 'all', grade: (s && Number(s.grade)) || 0 };
   renderHallModal();
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
   // 명예의 전당은 서버 1에 있어요
@@ -183,9 +184,9 @@ function renderHallModal() {
   if (hallView === 'class') {
     const s = room && room.settings, t = myTeam();
     const f = { ...classFilter };
-    if (classData && f.school !== 'all' && !Object.values(classData).some((L) => L && L.school === f.school)) f.school = 'all';
+    if (classData && f.school !== 'all' && !Object.values(classData).some((L) => L && L.school && classSchoolsOf(L).includes(f.school))) f.school = 'all';
     renderClassHall($('hallBody'), classData, {
-      filter: f, myKeys: s && t && s.school ? [`${s.school}|${s.grade}|${teamLabel(t)}`] : [],
+      filter: f, myKeys: s && t && s.school ? [classKeyOf(s, t)] : [],
       onFilter: (nf) => { classFilter = nf; renderHallModal(); }, onView: setHallView,
     });
     return;

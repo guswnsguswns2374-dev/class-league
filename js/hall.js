@@ -105,8 +105,8 @@ function hallRandom(n) {
 
 /* ===========================================================
    🏫 학급 명예의 전당 — 반 대항전 결과만 모아요 (이 사이트를 쓰는 모든 학교·학급)
-   classHall/{리그id} { school, grade, game, code, rounds, at, hid, by,
-                        teams: [{ n: 반 이름, r: 등수, pg: 경기당 평균, s: 합산 점수, g: 경기 수, c: 인원 }] }
+   classHall/{리그id} { school, school2?(다른 학교와 겨룬 경우), grade, game, code, rounds, at, hid, by,
+                        teams: [{ n: 반 이름, sc?: 그 반의 학교(두 학교일 때), r: 등수, pg: 경기당 평균, s: 합산 점수, g: 경기 수, c: 인원 }] }
    순위: 🏆 우승 횟수 → 승점(1등 3점 · 2등 2점 · 3등 이하 1점) → 경기당 평균
    반 대항전 결과는 개인 명예의 전당에는 넣지 않아요.
    =========================================================== */
@@ -117,24 +117,37 @@ function classHallRecord(meta, settings, teams, code) {
   if (!settings || !cleanSchool(settings.school) || !(Number(settings.grade) >= 1) || !teams) return null;
   const list = teams.filter((t) => t.count > 0);
   if (list.filter((t) => t.games > 0).length < 2) return null;
-  return {
+  const two = twoSchools(settings);
+  const rec = {
     school: cleanSchool(settings.school), grade: Number(settings.grade), game: settings.game, code, rounds: meta.round || 0,
-    teams: list.map((t) => ({ n: t.name, r: t.rank, pg: t.perGame, s: t.total, g: t.games, c: t.count })),
+    teams: list.map((t) => {
+      const { sc, n } = splitTeam(t.name, settings);
+      return { n, ...(two ? { sc } : {}), r: t.rank, pg: t.perGame, s: t.total, g: t.games, c: t.count };
+    }),
   };
+  if (two) rec.school2 = cleanSchool(settings.school2);
+  return rec;
 }
 const classTeamsOf = (L) => (Array.isArray(L.teams) ? L.teams : Object.values(L.teams || {})).filter((t) => t && t.n);
+/** 기록 속 반의 학교 (두 학교 경기면 반마다 학교가 따로 있어요) */
+const classTeamSchool = (L, t) => cleanSchool(t.sc) || L.school;
+/** 기록에 나오는 학교들 */
+const classSchoolsOf = (L) => [...new Set([L.school, ...classTeamsOf(L).map((t) => classTeamSchool(L, t))])];
+/** 기록 속 반 이름: 두 학교 경기면 '별빛초 3반' */
+const classTeamName = (L, t) => (L.school2 || t.sc ? `${classTeamSchool(L, t)} ` : '') + teamLabel(t.n);
 
 /** 학급별 합계 (filter: { school: 'all' | 학교, grade: 0 | 학년 }) */
 function classHallTotals(data, filter = {}) {
   const map = new Map();
   for (const L of Object.values(data || {})) {
     if (!L || !L.school || !L.grade) continue;
-    if (filter.school && filter.school !== 'all' && L.school !== filter.school) continue;
     if (filter.grade && Number(L.grade) !== Number(filter.grade)) continue;
     for (const t of classTeamsOf(L)) {
+      const school = classTeamSchool(L, t);
+      if (filter.school && filter.school !== 'all' && school !== filter.school) continue;
       const cls = teamLabel(t.n);
-      const key = `${L.school}|${L.grade}|${cls}`;
-      const o = map.get(key) || { key, school: L.school, grade: Number(L.grade), cls, wins: 0, pts: 0, leagues: 0, pgSum: 0 };
+      const key = `${school}|${L.grade}|${cls}`;
+      const o = map.get(key) || { key, school, grade: Number(L.grade), cls, wins: 0, pts: 0, leagues: 0, pgSum: 0 };
       if (Number(t.r) === 1) o.wins += 1;
       o.pts += classPts(Number(t.r));
       o.leagues += 1;
@@ -176,8 +189,8 @@ function renderClassHall(el, data, opt) {
     return;
   }
   const all = Object.values(data || {}).filter((L) => L && L.school && L.grade);
-  const schools = [...new Set(all.map((L) => L.school))].sort((a, b) => a.localeCompare(b, 'ko'));
-  const grades = [...new Set(all.filter((L) => f.school === 'all' || L.school === f.school).map((L) => Number(L.grade)))].sort((a, b) => a - b);
+  const schools = [...new Set(all.flatMap(classSchoolsOf))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const grades = [...new Set(all.filter((L) => f.school === 'all' || classSchoolsOf(L).includes(f.school)).map((L) => Number(L.grade)))].sort((a, b) => a - b);
   const filters = `<div class="ch-filters">
       <select data-f="school"><option value="all">🏫 전체 학교</option>${schools.map((s) => `<option value="${esc(s)}" ${s === f.school ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <select data-f="grade"><option value="0">전체 학년</option>${grades.map((g) => `<option value="${g}" ${g === Number(f.grade) ? 'selected' : ''}>${g}학년</option>`).join('')}</select>
@@ -202,9 +215,9 @@ function renderClassHall(el, data, opt) {
   const admin = myRecs.length ? `<details class="hall-admin"><summary>⚙️ 내가 기록한 반 대항전 (${myRecs.length})</summary>
       <p class="muted small">연습으로 한 반 대항전은 [삭제]하면 학급 순위에서 빠져요.</p>
       <div class="ha-leagues">${myRecs.map(([lid, L]) => {
-        const win = classTeamsOf(L).filter((t) => Number(t.r) === 1).map((t) => teamLabel(t.n)).join('·');
+        const win = classTeamsOf(L).filter((t) => Number(t.r) === 1).map((t) => classTeamName(L, t)).join('·');
         return `<div class="ha-league"><span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : ''}</span>
-          <span class="muted small">${esc(L.school)} ${L.grade}학년 · ${classTeamsOf(L).map((t) => esc(teamLabel(t.n))).join(' vs ')} · ${L.rounds || 0}라운드${win ? ` · 🏆 ${esc(win)}` : ''}</span>
+          <span class="muted small">${esc(L.school2 ? `${L.school} vs ${L.school2}` : L.school)} ${L.grade}학년 · ${classTeamsOf(L).map((t) => esc(classTeamName(L, t))).join(' vs ')} · ${L.rounds || 0}라운드${win ? ` · 🏆 ${esc(win)}` : ''}</span>
           <button class="btn ghost small danger" data-delc="${esc(lid)}">삭제</button></div>`;
       }).join('')}</div></details>` : '';
   el.innerHTML = `${head}${filters}
