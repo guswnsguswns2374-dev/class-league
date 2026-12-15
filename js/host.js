@@ -216,6 +216,7 @@ function placePreview() {
     opts.appendChild($('serverPick'));
     games.appendChild($('btnHallSetup'));
   }
+  $('btnHallSetup').after($('btnMatchSetup'));
 }
 narrowMq.addEventListener('change', placePreview);
 function showPreview(game) {
@@ -333,6 +334,7 @@ async function init() {
     return;
   }
   if (!BOARD) ensureHall().catch(() => {});
+  if (!BOARD) initMatch();
   $('setupForm').innerHTML = formHtml('s', null);
   bindForm('s', $('setupForm'));
   if (BOARD) return enterBoard(BOARD);
@@ -378,36 +380,8 @@ $('btnCreate').onclick = async () => {
       localStorage.setItem('byeol.teamInfo', JSON.stringify(settings.teamInfo));
       localStorage.setItem('byeol.school', settings.school); localStorage.setItem('byeol.grade', String(settings.grade));
     }
-    const sv = chosenServer();
-    uid = await F.use(sv);
-    for (let t = 0; t < 30; t++) {
-      const c = F.randomCodeFor(sv);
-      const metaRef = F.r(`rooms/${c}/meta`);
-      const old = (await F.get(metaRef)).val();
-      if (old) {
-        if (old.createdAt && old.createdAt < serverNow() - 86400000) {
-          try { await F.remove(F.r(`rooms/${c}`)); } catch (e) { continue; }
-        } else continue;
-      }
-      const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true, leagueId: hallRandom(10), appVer: APP_VER };
-      if (hallOwner && hallId) newMeta.hallId = hallId;
-      const res = await F.runTransaction(metaRef, (cur) => (cur === null ? newMeta : undefined));
-      if (res.committed && res.snapshot.val().hostUid === uid) {
-        const list = JSON.parse(localStorage.getItem('omok.myRooms') || '[]');
-        list.push({ code: c, at: Date.now() });
-        localStorage.setItem('omok.myRooms', JSON.stringify(list));
-        const prev = localStorage.getItem('omok.prevRoom');
-        localStorage.removeItem('omok.prevRoom');
-        // 예전 방에 새 코드를 남겨 학생들이 따라오게 해요 (예전 방이 다른 서버면 연결을 끊기 전에 꼭 보내요)
-        if (prev && prev !== c) {
-          await Promise.race([
-            F.ready(F.serverOfCode(prev)).then(() => F.update(F.r(`rooms/${prev}/meta`), { nextCode: c })).catch(() => {}),
-            new Promise((res) => setTimeout(res, 5000)),
-          ]);
-        }
-        return enterHost(c);
-      }
-    }
+    const c = await createRoomWith(settings, chosenServer());
+    if (c) return enterHost(c);
     toast('방을 만들지 못했어요. 다시 시도해 주세요.');
   } catch (e) {
     toast(F.friendlyError(e), 5000);
@@ -415,6 +389,75 @@ $('btnCreate').onclick = async () => {
     $('btnCreate').disabled = false;
   }
 };
+/** 새 방 만들기 → 참가 코드 (못 만들면 null) */
+async function createRoomWith(settings, sv) {
+  uid = await F.use(sv);
+  for (let t = 0; t < 30; t++) {
+    const c = F.randomCodeFor(sv);
+    const metaRef = F.r(`rooms/${c}/meta`);
+    const old = (await F.get(metaRef)).val();
+    if (old) {
+      if (old.createdAt && old.createdAt < serverNow() - 86400000) {
+        try { await F.remove(F.r(`rooms/${c}`)); } catch (e) { continue; }
+      } else continue;
+    }
+    const newMeta = { hostUid: uid, createdAt: Math.round(serverNow()), state: 'lobby', round: 0, settings, hostSession: mySession, hostOnline: true, leagueId: hallRandom(10), appVer: APP_VER };
+    if (hallOwner && hallId) newMeta.hallId = hallId;
+    const res = await F.runTransaction(metaRef, (cur) => (cur === null ? newMeta : undefined));
+    if (res.committed && res.snapshot.val().hostUid === uid) {
+      const list = JSON.parse(localStorage.getItem('omok.myRooms') || '[]');
+      list.push({ code: c, at: Date.now() });
+      localStorage.setItem('omok.myRooms', JSON.stringify(list));
+      const prev = localStorage.getItem('omok.prevRoom');
+      localStorage.removeItem('omok.prevRoom');
+      // 예전 방에 새 코드를 남겨 학생들이 따라오게 해요 (예전 방이 다른 서버면 연결을 끊기 전에 꼭 보내요)
+      if (prev && prev !== c) {
+        await Promise.race([
+          F.ready(F.serverOfCode(prev)).then(() => F.update(F.r(`rooms/${prev}/meta`), { nextCode: c })).catch(() => {}),
+          new Promise((res) => setTimeout(res, 5000)),
+        ]);
+      }
+      return c;
+    }
+  }
+  return null;
+}
+
+/* ---------- 🤝 교류전 매칭 (js/match.js) ---------- */
+function initMatch() {
+  mbInit(F, {
+    hidden: () => boardMode,
+    currentCode: () => code,
+    onChange: (n) => document.querySelectorAll('[data-mbadge]').forEach((b) => { b.textContent = n; b.classList.toggle('hidden', !n); }),
+    /** 약속 시간에 반 대항전 방 열기: 두 학급 · 고른 종목으로 */
+    openRoom: async ({ game, teamInfo, srv }) => {
+      if (code) {
+        if (!confirm('지금 방에서 나가 교류전 방을 새로 열까요?\n(지금 방에 있는 학생들은 새 방으로 자동으로 옮겨 가요)')) return null;
+        leaveHost();
+      }
+      await cleanupOldRooms();
+      const settings = sanitizeSettings({ ...readForm('s'), game, teamMode: 1, teamInfo });
+      localStorage.setItem('byeol.teamInfo', JSON.stringify(settings.teamInfo));
+      const sv = F.SERVERS.includes(srv) ? srv : chosenServer();
+      const c = await createRoomWith(settings, sv);
+      if (!c) { toast('방을 만들지 못했어요. 다시 시도해 주세요.'); return null; }
+      enterHost(c);
+      return c;
+    },
+    /** 상대 선생님이 연 방을 이 화면에 보기 전용으로 */
+    openBoard: async (c) => {
+      if (code && active) {
+        if (!confirm('지금 방에서 나가 상대 방 화면을 띄울까요?\n(지금 방에 있는 우리 반 학생들도 교류전 방으로 자동으로 옮겨 가요)')) return;
+        try { await F.update(F.r(`rooms/${code}/meta`), { nextCode: c }); } catch (e) { /* 무시 */ }
+      }
+      location.href = location.pathname + `?board=${c}` + (F.EMU ? '&emu' : '');
+    },
+  });
+}
+$('btnMatchSetup').onclick = () => mbOpen();
+$('btnIntroMatch').onclick = () => mbOpen();
+$('btnCloseMatch').onclick = mbClose;
+$('matchModal').onclick = (e) => { if (e.target.id === 'matchModal') mbClose(); };
 
 async function enterBoard(c) {
   try {
@@ -1668,12 +1711,15 @@ function render() {
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}
     <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
+    <button id="btnMatchTop" class="btn ghost small">🤝 교류전 <span class="mb-badge hidden" data-mbadge></span></button>
     <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">📺 화면 공유</button>
     <button id="btnManage" class="btn ghost small">학생 관리</button>
     <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
   $('btnManage').onclick = openManage;
   $('btnShare').onclick = openShare;
   $('btnHallTop').onclick = openHall;
+  $('btnMatchTop').onclick = () => mbOpen();
+  if (typeof mbBadge === 'function' && MB.loaded) { const n = mbBadge(); document.querySelectorAll('#btnMatchTop [data-mbadge]').forEach((b) => { b.textContent = n; b.classList.toggle('hidden', !n); }); }
   $('btnNewRoom').onclick = () => {
     if (!confirm('지금 방에서 나가 새 방을 만들까요?\n(지금 리그 기록은 12시간 뒤 자동 삭제돼요. 필요하면 먼저 CSV로 저장하세요.)')) return;
     leaveHost();

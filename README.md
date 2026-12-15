@@ -43,6 +43,7 @@ js/draw.js                그림 맞히기 (제시어 주제·속담, ○ 모양
 js/bell.js                브레인벨 (미션 16가지, seed로 모두 같은 카드 화면 만들기, 정답 판정·채점, 카드 그리기)
 img/flags/                국기 그림 SVG 192개 + LICENSE (flag-icons, MIT)
 js/hall.js                명예의 전당 (누적 순위 계산·화면)
+js/match.js               🤝 교류전 매칭 (약속 올리기·찾기·신청·수락, 캘린더 파일, 당일 방 열기·상대 화면 연결)
 js/preview.js             종목 미리보기 (움직이는 예시 장면, 소개 화면·리그 만들기)
 js/sfx.js                 효과음 (소리 파일 없이 브라우저에서 합성, 스피커 버튼으로 켜고 끄기)
 js/student.js, js/host.js
@@ -81,6 +82,9 @@ rooms/{코드}/bell/round     🔔 브레인벨 지금 라운드 {rk, n, ms(미�
                            startAt, hitEnd, endAt, phase(play/reveal), res{uid:{p 점수, o 순서, rt 반응 ms, bad 실수 수}}, nextAt} — 카드 화면은 seed로 모든 기기가 똑같이 만들어요
 rooms/{코드}/bell/press/{rk}/{uid}_{화면}  학생이 종을 누른 기록 {rt: 내 화면에 카드가 나온 뒤 누를 때까지(ms), t: 서버 시각} (본인만, 화면마다 한 번, 라운드 중에만)
 rooms/{코드}/bell/log       라운드별 기록 {n, ms, ok 맞힌 수, bad 실수한 수, top[1~3등]} · stats의 wins = 정답, losses = 실수, winTimes = 반응 시간(같은 점수면 빠른 순)
+matchBoard/slots/{id}      🤝 교류전 약속 {by 올린 선생님, sc 학교, g 학년, c 반, n 학생 수, at 시작 시각, dur 분, games, msg, st(open/booked/cancel),
+                           p{uid, sc, g, c, n} 상대 반, srv 쓸 서버(같은 시간 교류전이 덜 몰린 곳), os·ps 그날 상태, room·proom 그날 연 방 코드} (올린 선생님만 고치기, 상대는 ps·proom만)
+matchBoard/reqs/{id}/{uid}  매칭 신청 {sc, g, c, n, at} (신청한 선생님 본인만 쓰기, 올린 선생님은 지우기만) · 늘 서버 1
 classHall/{리그id}         🏫 학급 명예의 전당: 반 대항전 결과 {school, grade, game, rounds, teams:[{n, sc(학교), gr(학년), r, pg, s, g, c}], hid, by, at}
                            (사이트 전체 학급 순위 · 명예의 전당 방장만 쓰기, 쓴 사람만 고치기/지우기 · 늘 서버 1)
 online/{uid}/{창id}       지금 접속 중인 화면 (창마다 하나, 연결이 끊기면 서버가 자동 삭제) → 선생님 화면 위 "🌐 전체 접속 N/100"

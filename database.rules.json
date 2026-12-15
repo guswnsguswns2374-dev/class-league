@@ -142,6 +142,35 @@
         ".validate": "newData.hasChildren(['school', 'grade', 'teams', 'by', 'hid']) && newData.child('by').val() === auth.uid && newData.child('school').isString() && newData.child('school').val().length >= 1 && newData.child('school').val().length <= 20 && newData.child('grade').isNumber() && newData.child('grade').val() >= 1 && newData.child('grade').val() <= 6"
       }
     },
+    "matchBoard": {
+      ".read": "auth != null",
+      "slots": {
+        "$sid": {
+          ".write": "auth != null && ((!data.exists() && newData.child('by').val() === auth.uid) || (data.exists() && data.child('by').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('at').val() < now - 604800000))",
+          ".validate": "newData.hasChildren(['by', 'sc', 'g', 'c', 'n', 'at', 'dur', 'st', 'games']) && (!data.exists() || newData.child('by').val() === data.child('by').val()) && newData.child('sc').isString() && newData.child('sc').val().length >= 1 && newData.child('sc').val().length <= 20 && newData.child('g').isNumber() && newData.child('g').val() >= 1 && newData.child('g').val() <= 6 && newData.child('c').isNumber() && newData.child('c').val() >= 1 && newData.child('c').val() <= 20 && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 60 && newData.child('at').isNumber() && newData.child('dur').isNumber() && newData.child('dur').val() >= 10 && newData.child('dur').val() <= 120 && newData.child('games').isString() && newData.child('games').val().length <= 80 && (newData.child('st').val() === 'open' || newData.child('st').val() === 'booked' || newData.child('st').val() === 'cancel') && (data.exists() || (newData.child('st').val() === 'open' && newData.child('at').val() > now && newData.child('at').val() < now + 5184000000))",
+          "ps": {
+            ".write": "auth != null && data.parent().child('p/uid').val() === auth.uid",
+            ".validate": "newData.val() === 'ready' || newData.val() === 'late' || newData.val() === 'off' || newData.val() === 'cancel'"
+          },
+          "proom": {
+            ".write": "auth != null && data.parent().child('p/uid').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+          },
+          "room": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)" },
+          "os": { ".validate": "newData.val() === 'ready' || newData.val() === 'late' || newData.val() === 'off'" },
+          "msg": { ".validate": "newData.isNumber()" }
+        }
+      },
+      "reqs": {
+        "$sid": {
+          ".write": "auth != null && !newData.exists() && (root.child('matchBoard/slots/' + $sid + '/by').val() === auth.uid || !root.child('matchBoard/slots/' + $sid).exists())",
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || (root.child('matchBoard/slots/' + $sid + '/st').val() === 'open' && root.child('matchBoard/slots/' + $sid + '/by').val() !== auth.uid))) || (!newData.exists() && root.child('matchBoard/slots/' + $sid + '/by').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['sc', 'g', 'c', 'n', 'at']) && newData.child('sc').isString() && newData.child('sc').val().length >= 1 && newData.child('sc').val().length <= 20 && newData.child('g').isNumber() && newData.child('c').isNumber() && newData.child('n').isNumber() && newData.child('at').val() === now"
+          }
+        }
+      }
+    },
     "online": {
       ".read": "auth != null",
       "$uid": {
