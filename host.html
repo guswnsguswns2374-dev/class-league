@@ -6,10 +6,10 @@
   <title>별별리그 (선생님)</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261228">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261228">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261229">
   <meta name="theme-color" content="#1f2b5e">
-  <link rel="stylesheet" href="css/style.css?v=20261228">
+  <link rel="stylesheet" href="css/style.css?v=20261229">
 </head>
 <body class="host">
   <header class="topbar">
@@ -35,7 +35,7 @@
             <button id="btnIntroHall" class="btn ghost cta">명예의 전당</button>
           </div>
           <ul class="hero-facts">
-            <li><b>8가지</b> 종목</li>
+            <li><b>9가지</b> 종목</li>
             <li><b>설치 없이</b> 웹에서</li>
             <li><b>휴대폰·태블릿·PC</b></li>
           </ul>
@@ -183,6 +183,27 @@
       </div>
     </section>
 
+    <section id="vBell" class="view hidden">
+      <div class="play-head bl-head">
+        <h2 id="blTitle"></h2>
+        <div class="play-tools">
+          <button id="btnBlNext" class="btn ghost small">⏭ 이번 라운드 끝내기</button>
+          <button id="btnBlFinish" class="btn ghost small danger">게임 끝내기</button>
+        </div>
+      </div>
+      <div class="dw-layout">
+        <div class="bl-main">
+          <div id="blMission" class="bl-mission"></div>
+          <div id="blCards" class="bl-stage"></div>
+          <div id="blResult" class="bl-result hidden"></div>
+        </div>
+        <aside class="dw-side">
+          <div id="blTeam" class="card team-board hidden"></div>
+          <div class="card"><h3>실시간 순위</h3><div id="blRank"></div></div>
+        </aside>
+      </div>
+    </section>
+
     <section id="vStand" class="view hidden">
       <div id="standHead" class="card center"></div>
       <div id="teamBoardStand" class="card team-board hidden"></div>
@@ -244,17 +265,18 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20261228"></script>
-  <script src="js/common.js?v=20261228"></script>
-  <script src="js/draw.js?v=20261228"></script>
-  <script src="js/typing.js?v=20261228"></script>
-  <script src="js/memory.js?v=20261228"></script>
-  <script src="js/quiz.js?v=20261228"></script>
-  <script src="js/order.js?v=20261228"></script>
-  <script src="js/ten.js?v=20261228"></script>
-  <script src="js/flags.js?v=20261228"></script>
-  <script src="js/hall.js?v=20261228"></script>
-  <script src="js/preview.js?v=20261228"></script>
-  <script type="module" src="js/host.js?v=20261228"></script>
+  <script src="js/sfx.js?v=20261229"></script>
+  <script src="js/common.js?v=20261229"></script>
+  <script src="js/draw.js?v=20261229"></script>
+  <script src="js/bell.js?v=20261229"></script>
+  <script src="js/typing.js?v=20261229"></script>
+  <script src="js/memory.js?v=20261229"></script>
+  <script src="js/quiz.js?v=20261229"></script>
+  <script src="js/order.js?v=20261229"></script>
+  <script src="js/ten.js?v=20261229"></script>
+  <script src="js/flags.js?v=20261229"></script>
+  <script src="js/hall.js?v=20261229"></script>
+  <script src="js/preview.js?v=20261229"></script>
+  <script type="module" src="js/host.js?v=20261229"></script>
 </body>
 </html>

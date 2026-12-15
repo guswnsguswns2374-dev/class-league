@@ -6,10 +6,10 @@
   <title>별별리그</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261228">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261228">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261229">
   <meta name="theme-color" content="#1f2b5e">
-  <link rel="stylesheet" href="css/style.css?v=20261228">
+  <link rel="stylesheet" href="css/style.css?v=20261229">
 </head>
 <body class="student">
   <header class="topbar">
@@ -120,6 +120,15 @@
         </aside>
       </div>
     </section>
+    <section id="vBell" class="view sb-view hidden">
+      <div id="sbHead" class="sb-head"></div>
+      <div id="sbMission" class="bl-mission"></div>
+      <div id="sbCards" class="bl-stage sb-stage"></div>
+      <button id="sbBell" class="sb-bell" type="button" disabled><span class="sb-bell-ico">🔔</span><span class="sb-bell-t">땡!</span></button>
+      <div id="sbMsg" class="sb-msg"></div>
+      <div id="sbTeam" class="card team-board hidden"></div>
+      <div class="card"><h3>실시간 순위</h3><div id="sbRank"></div></div>
+    </section>
     <section id="vStand" class="view hidden">
       <div id="standHead" class="card center"></div>
       <div id="teamBoardStand" class="card team-board hidden"></div>
@@ -141,16 +150,17 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20261228"></script>
-  <script src="js/common.js?v=20261228"></script>
-  <script src="js/draw.js?v=20261228"></script>
-  <script src="js/typing.js?v=20261228"></script>
-  <script src="js/memory.js?v=20261228"></script>
-  <script src="js/quiz.js?v=20261228"></script>
-  <script src="js/order.js?v=20261228"></script>
-  <script src="js/ten.js?v=20261228"></script>
-  <script src="js/flags.js?v=20261228"></script>
-  <script src="js/hall.js?v=20261228"></script>
-  <script type="module" src="js/student.js?v=20261228"></script>
+  <script src="js/sfx.js?v=20261229"></script>
+  <script src="js/common.js?v=20261229"></script>
+  <script src="js/draw.js?v=20261229"></script>
+  <script src="js/bell.js?v=20261229"></script>
+  <script src="js/typing.js?v=20261229"></script>
+  <script src="js/memory.js?v=20261229"></script>
+  <script src="js/quiz.js?v=20261229"></script>
+  <script src="js/order.js?v=20261229"></script>
+  <script src="js/ten.js?v=20261229"></script>
+  <script src="js/flags.js?v=20261229"></script>
+  <script src="js/hall.js?v=20261229"></script>
+  <script type="module" src="js/student.js?v=20261229"></script>
 </body>
 </html>

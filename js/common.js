@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20261228;
+const APP_VER = 20261229;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -318,12 +318,14 @@ function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank =
 function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
   if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
   // 🎨 그림 맞히기 같은 단체 게임: 맞힌 횟수 · 그린 횟수
+  // 🔔 브레인벨: 정답 횟수 · 실수 횟수 (party: 'bell')
   if (party) {
+    const bell = party === 'bell';
     const prow = (s) => `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
       <td class="rank">${medal(s.rank)}</td>
       <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
-      <td class="score">${s.score}</td><td class="wdl">✅ ${s.wins}번</td><td class="wdl">🖌 ${s.drew || 0}번</td></tr>`;
-    return `<table class="standings ${compact ? 'compact' : ''}"><thead><tr><th>순위</th><th>이름</th><th>점수</th><th>맞힘</th><th>그림</th></tr></thead>
+      <td class="score">${s.score}</td><td class="wdl">✅ ${s.wins}번</td><td class="wdl">${bell ? `❌ ${s.losses || 0}번` : `🖌 ${s.drew || 0}번`}</td></tr>`;
+    return `<table class="standings ${compact ? 'compact' : ''}"><thead><tr><th>순위</th><th>이름</th><th>점수</th><th>${bell ? '정답' : '맞힘'}</th><th>${bell ? '실수' : '그림'}</th></tr></thead>
       <tbody>${list.map(prow).join('')}</tbody></table>`;
   }
   const rows = list.map((s) => {
@@ -391,14 +393,14 @@ function championHtml(fin) {
 }
 
 function stateLabel(state) {
-  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전', draw: '🎨 그림 맞히기 중' }[state] || state;
+  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전', draw: '🎨 그림 맞히기 중', bell: '🔔 브레인벨 중' }[state] || state;
 }
 
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
-const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐', draw: '그림 맞히기' };
-const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧', draw: '🎨' };
+const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐', draw: '그림 맞히기', bell: '브레인벨' };
+const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧', draw: '🎨', bell: '🔔' };
 const GAME_DESC = {
   omok: '15×15 판에서 다섯 줄 먼저!',
   typing: '떨어지는 단어를 빨리 쳐서 막기!',
@@ -408,9 +410,11 @@ const GAME_DESC = {
   order: '1부터 순서대로 빨리 누르기!',
   ten: '물방울을 이어 합 10 만들기!',
   draw: '다 같이! 한 명이 그리고 모두가 맞혀요',
+  bell: '다 같이! 조건이 맞는 순간 종을 땡!',
 };
 /** 1:1 경기가 아니라 반 전체가 한 판에 함께하는 단체 게임 */
-const PARTY_GAMES = ['draw'];
+const PARTY_GAMES = ['draw', 'bell'];
+const BELL_MODE_IDS = ['mix', 'fruit', 'num', 'shape', 'mult', 'color', 'memory', 'rule', 'trap'];
 function isParty(game) { return PARTY_GAMES.includes(game); }
 /* 종목 아이콘 (선 그림) — 카드·소개 화면용. 글자 사이에 쓰는 곳은 GAME_ICON(이모지) */
 const GAME_SVG = (() => {
@@ -423,6 +427,7 @@ const GAME_SVG = (() => {
     flag: w('<path d="M5 21V4"/><path d="M5 4.5c2.2-1.3 4.4-1.3 6.6 0s4.4 1.3 6.9 0v9c-2.5 1.3-4.7 1.3-6.9 0s-4.4-1.3-6.6 0"/><circle cx="11.8" cy="9" r="1.9" fill="currentColor" stroke="none"/>'),
     order: w('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-opacity=".35"/><path d="M5.4 5.1 6.4 4.6v3" stroke-width="1.4"/><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><circle cx="18" cy="18" r="1.3" fill="currentColor" stroke="none" opacity=".45"/>'),
     draw: w('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.9 1.6-1.9-.3-1 .3-2 1.5-2h1.6a3.8 3.8 0 0 0 3.8-3.8c0-5.2-3.8-9.3-8.5-9.3z"/><circle cx="7.6" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.4" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.6" r="1.2" fill="currentColor" stroke="none"/>'),
+    bell: w('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0M12 3.5V5"/><path d="M2.8 8.5a9.5 9.5 0 0 1 2.4-4M21.2 8.5a9.5 9.5 0 0 0-2.4-4" stroke-width="1.5"/>'),
     ten: w('<circle cx="7.5" cy="15.5" r="4.5"/><circle cx="16.5" cy="8.5" r="4.5"/><path d="M10.6 12.4l2.8-2.8" stroke-dasharray="1.6 1.6"/><path d="M5.6 14a2 2 0 0 1 1.6-1.6M14.6 7a2 2 0 0 1 1.6-1.6" stroke-width="1.4"/>'),
   };
 })();
@@ -434,7 +439,7 @@ const GAME_DATA_KEYS = ['moves', 'typing', 'flips', 'quiz'];
 const GAME_REMOVED = ['spot'];
 /** 라운드를 새로 시작할 때 지울 경기 기록 */
 function clearedGameData() {
-  const o = { matches: null, resign: null, draw: null };
+  const o = { matches: null, resign: null, draw: null, bell: null };
   for (const k of GAME_DATA_KEYS) o[k] = null;
   return o;
 }
@@ -446,6 +451,7 @@ const DEFAULT_SETTINGS = {
   orderSize: 5, orderBoards: 3, orderTime: 180,
   tenCount: 30, tenTime: 120,
   drawTime: 80, drawTurns: 0, drawHint: 1, drawShow: 1, drawTopics: 'animal,food,thing,sport', drawWords: '',
+  bellMode: 'mix', bellRounds: 12, bellSpeed: 2,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
   autoNext: 0, autoDelay: 15,
@@ -457,6 +463,7 @@ const LIMITS = {
   orderSize: [3, 6], orderBoards: [1, 5], orderTime: [30, 600],
   tenCount: [10, 80], tenTime: [30, 600],
   drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1],
+  bellRounds: [5, 40], bellSpeed: [1, 3],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
   teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
@@ -511,6 +518,9 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
     const tl = drawTopicList(out.drawTopics).filter((t) => t !== 'custom' || drawCustomList(out.drawWords).length);
     out.drawTopics = (tl.length ? tl : drawTopicList(DEFAULT_SETTINGS.drawTopics)).join(',');
   }
+  // 브레인벨: 미션 모드
+  if (input && typeof input.bellMode === 'string') out.bellMode = input.bellMode;
+  if (!BELL_MODE_IDS.includes(out.bellMode)) out.bellMode = 'mix';
   return out;
 }
 /** 학교 이름 정리 (반 대항전 학급 명예의 전당용) */

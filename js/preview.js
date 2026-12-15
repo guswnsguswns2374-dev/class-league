@@ -453,4 +453,36 @@ const PREVIEW_DEMOS = {
     p.cap('그린 친구도 <b>많이 맞힐수록</b> 점수를 받아요 🎉');
     await p.sleep(2000);
   },
+  /* ---------- 브레인벨 ---------- */
+  async bell(p) {
+    const round = { ms: 'sum10' };
+    p.add('bl-mission pv-blm', bellMissionHtml(round));
+    const stage = p.add('pv-blg');
+    const bell = p.add('pv-bbtn', '🔔 땡!');
+    const res = p.add('pv-bres');
+    const N = (v, c) => ({ t: 'n', v, c });
+    const screens = [
+      [N(4, 'b'), N(7, 'r'), N(1, 'g'), N(5, 'y'), N(6, 'b'), N(2, 'r'), N(9, 'g'), N(3, 'y')],
+      [N(8, 'g'), N(1, 'r'), N(5, 'b'), N(4, 'r'), N(3, 'y'), N(6, 'g'), N(2, 'b'), N(9, 'r')],
+      [N(3, 'r'), N(4, 'b'), N(2, 'g'), N(5, 'r'), N(6, 'g'), N(2, 'r'), N(3, 'b'), N(7, 'y')],
+    ];
+    p.cap('모두에게 <b>똑같은 카드</b>가 나오고, 몇 초마다 바뀌어요');
+    for (let k = 0; k < 2; k++) {
+      stage.innerHTML = bellCardsHtml({ cards: screens[k] });
+      await p.sleep(1700);
+      if (k === 0) p.cap('미션: <b>같은 색 숫자의 합이 10</b>이 되는 순간을 찾아요 👀');
+    }
+    stage.innerHTML = bellCardsHtml({ cards: screens[2] });
+    await p.sleep(900);
+    bell.classList.add('ring');
+    p.cap('찾았다! 🔴 3 + 5 + 2 = 10 → 🔔 <b>땡!</b>');
+    await p.sleep(900);
+    stage.innerHTML = bellCardsHtml({ cards: screens[2] }, [0, 3, 5]);
+    res.innerHTML = `<span>🥇 ${PV_A} <b>+3</b></span><span>🥈 ${PV_B} <b>+2</b></span><span>🥉 🐼 지우 <b>+1</b></span><span class="bad">❌ 🦊 민수 <b>−2</b></span>`;
+    p.cap('빨리 누른 순서로 <b>3·2·1점</b>, 조건이 안 맞는데 누르면 <b>−2점</b>!');
+    await p.sleep(2400);
+    bell.classList.remove('ring');
+    p.cap('🌟 미션 체인지: 라운드마다 <b>미션이 바뀌어요</b> (과일·도형·곱셈·기억·함정 💣…)');
+    await p.sleep(2400);
+  },
 };

@@ -40,6 +40,9 @@ const FIELDS = [
   { k: 'drawTurns', games: 'draw', label: '몇 번 그릴까요', options: [[0, '모두 한 번씩'], [5, '5번'], [10, '10번'], [15, '15번'], [20, '20번'], [30, '30번']] },
   { k: 'drawHint', games: 'draw', label: '첫 글자 힌트', options: [[1, '절반 지나면'], [0, '안 줘요']] },
   { k: 'drawShow', games: 'draw', label: '틀린 답', options: [[1, '큰 화면에 보여요'], [0, '숨겨요']] },
+  { k: 'bellMode', games: 'bell', label: '미션', str: true, options: Object.entries(BELL_MODES).map(([k, [ic, t]]) => [k, `${ic} ${t}`]) },
+  { k: 'bellRounds', games: 'bell', label: '라운드 수', options: [[10, '10라운드'], [12, '12라운드'], [15, '15라운드'], [20, '20라운드']] },
+  { k: 'bellSpeed', games: 'bell', label: '카드 바뀌는 빠르기', options: [[1, '🐢 느리게'], [2, '🐰 보통'], [3, '🐆 빠르게']] },
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
   { k: 'autoDelay', label: '자동 시작까지 쉬는 시간', options: [[5, '5초'], [10, '10초'], [15, '15초'], [20, '20초'], [30, '30초'], [60, '1분']] },
   { k: 'winPts', label: '승리 점수', unit: '점' },
@@ -58,7 +61,7 @@ function formHtml(prefix, settings) {
   const fields = FIELDS.map((f) => {
     const v = f.toUi ? f.toUi(settings[f.k]) : settings[f.k];
     const ctrl = f.options
-      ? `<select id="${prefix}_${f.k}">${f.options.map(([val, t]) => `<option value="${val}" ${Number(v) === val ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+      ? `<select id="${prefix}_${f.k}">${f.options.map(([val, t]) => `<option value="${val}" ${String(v) === String(val) ? 'selected' : ''}>${t}</option>`).join('')}</select>`
       : `<input type="number" min="0" step="${f.step || 1}" id="${prefix}_${f.k}" value="${v}"><small>${f.unit}</small>`;
     // 종목을 따로 적지 않은 칸(라운드·점수)은 1:1 리그 종목에서만 보여요
     return `<label data-game="${f.games || LEAGUE_KEYS}">${f.label}<span class="inp">${ctrl}</span></label>`;
@@ -82,6 +85,9 @@ function formHtml(prefix, settings) {
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>${drawBox}
   <p class="muted small" data-game="draw">🎨 <b>그림 맞히기</b> (단체 게임): 한 명이 차례대로 뽑혀 휴대폰으로 그림을 그리고, 나머지 친구들이 정답을 써서 맞혀요. 정답은 글자 수와 띄어쓰기(속담은 조사도)가 ○ 모양으로 보여요.
     빨리 맞힐수록 점수가 크고(1·2·3등 보너스), 그린 친구는 <b>맞힌 친구가 많을수록</b> 점수를 받아요. 선생님 화면을 TV에 띄워 다 같이 보세요!</p>
+  <p class="muted small" data-game="bell">🔔 <b>브레인벨</b> (단체 게임): 모두에게 똑같은 카드가 나오고 몇 초마다 바뀌어요. 라운드마다 나오는 <b>미션 조건이 맞는 순간</b> 🔔 종을 눌러요!
+    맞게 누른 친구 중 <b>빠른 순서로 3·2·1점</b>, 조건이 안 맞는데 누르면 <b>−2점</b>. 빠르기는 각자 화면에 카드가 나온 뒤 누를 때까지의 시간으로 재서 인터넷이 느려도 공평해요.
+    라운드가 지날수록 카드가 많아지고 빨라져요. 🌟 미션 체인지는 라운드마다 미션이 바뀌어요.</p>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
@@ -225,7 +231,7 @@ function readForm(prefix) {
   for (const f of FIELDS) {
     const el = $(`${prefix}_${f.k}`);
     if (!el || el.value === '') continue;
-    out[f.k] = f.toSrv ? f.toSrv(el.value) : Number(el.value);
+    out[f.k] = f.toSrv ? f.toSrv(el.value) : f.str ? el.value : Number(el.value);
   }
   const tm = $(`${prefix}_teamMode`), tr = readTeamRows(prefix);
   if (tm) out.teamMode = tm.checked ? 1 : 0;
@@ -478,6 +484,14 @@ function enterHost(c) {
       onData();
     }));
   }
+  // 🔔 브레인벨: 지금 라운드 · 라운드 기록 (누른 기록은 syncBellSubs에서 라운드마다)
+  for (const [key, path] of [['bround', 'round'], ['blog', 'log']]) {
+    R[key] = key === 'bround' ? null : {};
+    unsubs.push(F.onValue(F.r(`${base}/bell/${path}`), (s) => {
+      R[key] = s.val() || (key === 'bround' ? null : {});
+      onData();
+    }));
+  }
   unsubs.push(F.onValue(F.r('.info/connected'), (s) => {
     if (s.val() === true && active) markOnline();
   }));
@@ -512,6 +526,7 @@ function leaveHost(msg) {
   if (code && !msg) localStorage.setItem('omok.prevRoom', code);
   unsubs.forEach((u) => u()); unsubs = [];
   stopDrawSubs();
+  stopBellSubs();
   closeManage();
   $('rejoinBar').classList.add('hidden');
   if (tickTimer) { tickTimer.stop(); tickTimer = null; }
@@ -539,6 +554,7 @@ function onData() {
   active = !boardMode && R.meta.hostSession === mySession;
   if (wasActive && !active) F.onDisconnect(F.r(`rooms/${code}/meta/hostOnline`)).cancel().catch(() => {});
   syncDrawSubs();
+  syncBellSubs();
   room = buildRoom();
   // 예전 접속이 이미 사라진 이어하기 요청은 정리
   if (active) {
@@ -764,6 +780,7 @@ function tick() {
     return;
   }
   if (active && R && R.meta && R.meta.state === 'draw') { drawTick(); return; }
+  if (active && R && R.meta && R.meta.state === 'bell') { bellTick(); return; }
   if (!active || !R || !R.meta || !isLive(R.meta.state)) return;
   process();
   const now = serverNow();
@@ -1121,7 +1138,7 @@ async function startNext() {
   if (!requireActive()) return;
   if (room.state === 'lobby') await saveSettings(readForm('l'));
   if (room.state !== 'lobby' && room.state !== 'roundEnd') return;
-  if (isParty(room.settings.game)) { if (room.state === 'lobby') startDraw(); return; }
+  if (isParty(room.settings.game)) { if (room.state === 'lobby') (room.settings.game === 'bell' ? startBell : startDraw)(); return; }
   startRound();
 }
 $('btnStart').onclick = startNext;
@@ -1620,7 +1637,7 @@ async function renameInHall(oldName) {
 
 /* ---------- 그리기 ---------- */
 function show(id) {
-  for (const v of ['vLoading', 'vIntro', 'vSetup', 'vLobby', 'vPlay', 'vDraw', 'vStand']) $(v).classList.toggle('hidden', v !== id);
+  for (const v of ['vLoading', 'vIntro', 'vSetup', 'vLobby', 'vPlay', 'vDraw', 'vBell', 'vStand']) $(v).classList.toggle('hidden', v !== id);
 }
 
 function joinBase() {
@@ -1644,6 +1661,7 @@ function render() {
       <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}`;
     if (room.state === 'lobby') return renderLobby();
     if (room.state === 'draw') return renderDraw();
+    if (room.state === 'bell') return renderBell();
     if (isLive(room.state)) return renderPlay();
     return renderStand();
   }
@@ -1662,6 +1680,7 @@ function render() {
   };
   if (room.state === 'lobby') return renderLobby();
   if (room.state === 'draw') return renderDraw();
+  if (room.state === 'bell') return renderBell();
   if (isLive(room.state)) return renderPlay();
   renderStand();
 }
@@ -1838,7 +1857,8 @@ function renderStand() {
   gridKey = '';
   const finished = room.state === 'finished';
   const fin = room.final;
-  const party = isParty(room.settings.game);
+  const party = isParty(room.settings.game) ? room.settings.game : false;
+  const bellG = party === 'bell';
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
     hostSoundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
@@ -1849,7 +1869,7 @@ function renderStand() {
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · 경기당 평균 점수`}</p>` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party ? `<h1>🎨 그림 맞히기 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 그림 맞히기 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
           <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
@@ -1869,7 +1889,7 @@ function renderStand() {
         </div>` : ''}
       <div class="btn-row">
         <button id="btnCsv" class="btn">📥 결과 CSV 저장</button>
-        ${party ? `<button id="btnMoreDraw" class="btn ghost">${room.settings.drawTurns > 0 ? `➕ ${room.settings.drawTurns}개 더 그리기` : '🔁 한 바퀴 더 (모두 한 번씩 더)'}</button>`
+        ${bellG ? '<button id="btnMoreDraw" class="btn ghost">➕ 5라운드 더</button>' : party ? `<button id="btnMoreDraw" class="btn ghost">${room.settings.drawTurns > 0 ? `➕ ${room.settings.drawTurns}개 더 그리기` : '🔁 한 바퀴 더 (모두 한 번씩 더)'}</button>`
           : fin ? '' : '<button id="btnAddRound" class="btn ghost">+1 라운드 더 하기</button>'}
         <button id="btnReset" class="btn ghost">같은 학생들로 새 리그</button>
         <button id="btnDelete" class="btn ghost danger">🗑 리그 기록 삭제</button>
@@ -1890,7 +1910,7 @@ function renderStand() {
         });
       } catch (e) { toast(F.friendlyError(e)); }
     };
-    if (party) $('btnMoreDraw').onclick = moreDraw;
+    if (party) $('btnMoreDraw').onclick = bellG ? moreBell : moreDraw;
     else if (!fin) $('btnAddRound').onclick = () => { if (requireActive()) saveSettings({ ...room.settings, rounds: room.round + 1 }); };
     $('btnDelete').onclick = async () => {
       if (!confirm('이 리그의 모든 기록(학생 이름, 점수)을 서버에서 삭제할까요?\n필요하면 먼저 CSV로 저장하세요. 되돌릴 수 없어요.')) return;
@@ -1916,8 +1936,8 @@ function renderStand() {
   if (room.teamStandings) $('teamBoardStand').innerHTML = teamBoardHtml(room.teamStandings, { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished, party });
   $('standTable').innerHTML = standingsTable(room.standings, { round: room.round, showDelta: !finished && !party, party });
   if (party) {
-    $('roundResTitle').textContent = '🎨 그림 기록';
-    $('roundResults').innerHTML = drawLogHtml();
+    $('roundResTitle').textContent = bellG ? '🔔 라운드 기록' : '🎨 그림 기록';
+    $('roundResults').innerHTML = bellG ? bellLogHtml() : drawLogHtml();
     return;
   }
   const finalShown = room.matches.length && room.matches[0].isFinal;
@@ -2351,7 +2371,7 @@ function renderDraw() {
     : t.phase === 'reveal' && t.nextAt ? `다음 그림 <b data-deadline="${t.nextAt}" data-format="sec"></b>` : '';
   $('dwFeed').innerHTML = drawFeedHtml(R.dfeed);
   $('dwFeed').scrollTop = $('dwFeed').scrollHeight;
-  $('dwRank').innerHTML = standingsTable(room.standings, { compact: true, party: true });
+  $('dwRank').innerHTML = standingsTable(room.standings, { compact: true, party: 'draw' });
   $('dwTeam').classList.toggle('hidden', !room.teamStandings);
   if (room.teamStandings) $('dwTeam').innerHTML = teamBoardHtml(room.teamStandings, { title: '반 대항 점수', party: true });
   const ctl = !boardMode && active;
@@ -2407,8 +2427,218 @@ function drawLogHtml() {
     </div>`).join('');
 }
 
+/* ================================================================
+   🔔 브레인벨 (단체 게임) — 선생님 화면이 라운드를 만들고 채점해요
+   bell/round: 지금 라운드 (모두 봐요, 화면은 seed로 각자 만들어요)
+   bell/press/{rk}/{uid}_{화면}: 학생이 누른 기록 · bell/log: 라운드별 기록
+   ================================================================ */
+const BL = { rk: null, sub: null, loaded: false, busy: false, frameKey: '', anim: null, waitToast: 0 };
+const bellRid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+const bellStrip = (h) => String(h || '').replace(/<[^>]+>/g, '');
+
+/** 지금 라운드의 누른 기록만 따로 받아요 */
+function syncBellSubs() {
+  const b = R.bround;
+  const rk = (b && b.rk) || null;
+  if (rk === BL.rk) return;
+  if (BL.sub) { BL.sub(); BL.sub = null; }
+  BL.rk = rk; BL.loaded = false; R.bpress = {};
+  if (!rk || boardMode) return;
+  BL.sub = F.onValue(F.r(`rooms/${code}/bell/press/${rk}`), (s) => {
+    if (BL.rk !== rk || !R) return;
+    R.bpress = s.val() || {};
+    BL.loaded = true;
+  });
+}
+function stopBellSubs() {
+  if (BL.sub) { BL.sub(); BL.sub = null; }
+  BL.rk = null; BL.frameKey = '';
+  if (BL.anim) { clearInterval(BL.anim); BL.anim = null; }
+}
+function bellGoal() { return (R.meta && R.meta.bellGoal) || room.settings.bellRounds || 12; }
+
+/** 새 라운드 */
+async function startBellRound(n, extra = {}) {
+  if (!active || BL.busy) return false;
+  BL.busy = true;
+  const prev = R.bround || {};
+  const r = bellSchedule(bellNewRound(n, Math.max(bellGoal(), room.settings.bellRounds), room.settings, prev.ms), serverNow());
+  const round = { rk: bellRid(), n, phase: 'play', ...r };
+  if (!round.dec) delete round.dec;
+  if (round.tg == null) delete round.tg;
+  try { await F.update(F.r(`rooms/${code}`), { 'bell/round': round, 'bell/press': null, ...extra }); return true; }
+  catch (e) { toast(F.friendlyError(e)); return false; }
+  finally { BL.busy = false; }
+}
+/** 대기실에서 시작 */
+async function startBell() {
+  const el = drawEligible();
+  if (el.length < 2) return toast('접속한 학생이 2명 이상이어야 해요.');
+  await startBellRound(1, {
+    'meta/state': 'bell', 'meta/round': 1, 'meta/bellGoal': room.settings.bellRounds, 'meta/startedAt': Math.round(serverNow()),
+    'meta/roundEndsAt': null, 'meta/autoNextAt': null, 'bell/log': null,
+  });
+}
+/** 채점 → 정답 공개 */
+async function judgeBell(why) {
+  const b = R.bround;
+  if (!active || !b || b.phase !== 'play' || BL.busy) return;
+  if (BL.rk !== b.rk || !BL.loaded) return;
+  BL.busy = true;
+  const now = Math.round(serverNow());
+  const res = bellJudge(b, R.bpress, R.players);
+  const up = {};
+  let ok = 0, bad = 0;
+  const top = [];
+  for (const [id, x] of Object.entries(res)) {
+    const S = normalizeStats(R.stats[id]);
+    S.score += x.p;
+    if (x.o) { S.wins += 1; S.winTimes.push(x.rt); ok += 1; if (x.o <= 3) top.push({ o: x.o, n: R.players[id].name, rt: x.rt, p: x.p }); }
+    if (x.bad) { S.losses += x.bad; bad += 1; }
+    R.stats[id] = S;
+    up[`stats/${id}`] = S;
+  }
+  top.sort((a, b2) => a.o - b2.o);
+  Object.assign(up, {
+    'bell/round/phase': 'reveal', 'bell/round/res': Object.keys(res).length ? res : null,
+    'bell/round/nextAt': now + BELL_REVEAL_MS, 'bell/round/why': why || null,
+    [`bell/log/${b.rk}`]: { n: b.n, ms: b.ms, tg: b.tg || null, ok, bad, top: top.length ? top : null, at: now },
+  });
+  try { await F.update(F.r(`rooms/${code}`), up); }
+  catch (e) { toast(F.friendlyError(e)); }
+  finally { BL.busy = false; }
+}
+async function nextBellStep() {
+  if (BL.busy) return;
+  const n = ((R.bround && R.bround.n) || 0) + 1;
+  if (n > bellGoal()) return finishBell();
+  return startBellRound(n);
+}
+async function finishBell() {
+  if (!active) return;
+  try { await F.update(F.r(`rooms/${code}`), { 'meta/state': 'finished' }); } catch (e) { toast(F.friendlyError(e)); }
+}
+/** 끝난 뒤 5라운드 더 */
+async function moreBell() {
+  if (!requireActive()) return;
+  const n = ((R.bround && R.bround.n) || 0) + 1;
+  await startBellRound(n, { 'meta/state': 'bell', 'meta/bellGoal': n + 4 });
+}
+/** 0.5초마다: 시간이 다 되면 채점 · 정답 공개가 끝나면 다음 라운드 */
+function bellTick() {
+  const b = R.bround;
+  if (!b || BL.busy) return;
+  const now = serverNow();
+  if (b.phase === 'play' && now >= b.endAt + BELL_GRACE_MS) judgeBell();
+  else if (b.phase === 'reveal' && now >= (b.nextAt || 0)) nextBellStep();
+}
+
+/* 큰 화면 */
+function bellRevealHtml(b) {
+  const c = bellCheck(b, b.hit);
+  const res = b.res || {};
+  const win = Object.entries(res).filter(([, x]) => x.o).sort((a, b2) => a[1].o - b2[1].o);
+  const bad = Object.values(res).filter((x) => x.bad).length;
+  const nm = (id) => esc(R.players[id] ? R.players[id].name : '?');
+  return `<div class="bl-why">🔔 ${esc(c.why || '')}</div>
+    <div class="bl-winners">${win.length ? win.slice(0, 3).map(([id, x]) => `<span class="bl-winner o${x.o}">${['🥇', '🥈', '🥉'][x.o - 1]} <b>${nm(id)}</b> <small>${bellSec(x.rt)} · ${bellPts(x.p)}</small></span>`).join('')
+      + (win.length > 3 ? `<span class="bl-more">✅ 그 밖에 ${win.length - 3}명도 맞혔어요</span>` : '') : '<span class="muted">아무도 못 눌렀어요 😅</span>'}</div>
+    <div class="bl-sub">${bad ? `❌ 잘못 누른 친구 ${bad}명 (−2점)` : '👏 잘못 누른 친구가 없어요'}${b.why === 'teacher' ? ' · ⏭ 선생님이 라운드를 끝냈어요' : ''}</div>
+    ${b.nextAt && b.n < bellGoal() ? `<div class="bl-next">다음 라운드 <b data-deadline="${b.nextAt}" data-format="sec"></b></div>` : ''}`;
+}
+/** 화면(카드)만 다시 그리기: 시간에 따라 바뀌어요 */
+function bellFrame() {
+  if (!room || room.state !== 'bell' || !R || !R.bround) { if (BL.anim) { clearInterval(BL.anim); BL.anim = null; } return; }
+  const b = R.bround;
+  const st = bellNow(b, serverNow());
+  const key = `${b.rk}|${st.phase}|${st.i}`;
+  if (key === BL.frameKey) return;
+  BL.frameKey = key;
+  const box = $('blCards');
+  const sc = bellScreens(b);
+  if (st.phase === 'intro') {
+    box.innerHTML = `<div class="bl-intro"><div class="bl-intro-n">${b.n}라운드</div><div class="bl-intro-m">${bellMissionHtml(b)}</div>
+      <div class="bl-intro-c"><b data-deadline="${b.startAt}" data-format="sec"></b></div></div>`;
+    hostSoundOnce('bl-in-' + b.rk, 'roundStart');
+  } else if (st.phase === 'play') {
+    box.innerHTML = bellCardsHtml(sc[st.i]);
+    if (st.i > 0) sfx('flip', true);
+    else hostSoundOnce('bl-go-' + b.rk, 'go');
+  } else if (st.phase === 'wait') {
+    box.innerHTML = `${bellCardsHtml(sc[st.i])}<div class="bl-judging">⏳ 채점 중…</div>`;
+  } else if (st.phase === 'reveal') {
+    box.innerHTML = bellCardsHtml(sc[b.hit], bellCheck(b, b.hit).hl || []);
+    hostSoundOnce('bl-rev-' + b.rk, Object.values(b.res || {}).some((x) => x.o) ? 'correct' : 'timeout');
+  }
+  tickDeadlines();
+}
+function renderBell() {
+  show('vBell');
+  const b = R.bround || {};
+  $('blTitle').textContent = `🔔 브레인벨 · ${b.n || 1} / ${bellGoal()} 라운드`;
+  $('blMission').innerHTML = b.ms ? bellMissionHtml(b) : '';
+  const rev = b.phase === 'reveal';
+  $('blResult').classList.toggle('hidden', !rev);
+  $('blResult').innerHTML = rev ? bellRevealHtml(b) : '';
+  $('blRank').innerHTML = standingsTable(room.standings, { compact: true, party: 'bell' });
+  $('blTeam').classList.toggle('hidden', !room.teamStandings);
+  if (room.teamStandings) $('blTeam').innerHTML = teamBoardHtml(room.teamStandings, { title: '반 대항 점수', party: true });
+  const ctl = !boardMode && active;
+  for (const id of ['btnBlNext', 'btnBlFinish']) $(id).classList.toggle('hidden', !ctl);
+  $('btnBlNext').textContent = rev ? '⏭ 바로 다음 라운드' : '⏭ 이번 라운드 끝내기';
+  if (b.phase === 'reveal' && BL.frameKey.startsWith(`${b.rk}|`) && !BL.frameKey.includes('reveal')) BL.frameKey = '';
+  bellFrame();
+  if (!BL.anim) BL.anim = setInterval(bellFrame, 100);
+  tickDeadlines();
+}
+$('btnBlNext').onclick = () => {
+  if (!requireActive()) return;
+  const b = R.bround;
+  if (!b) return;
+  if (b.phase === 'play') judgeBell('teacher');
+  else nextBellStep();
+};
+$('btnBlFinish').onclick = async () => {
+  if (!requireActive()) return;
+  if (!confirm('브레인벨을 여기서 끝낼까요? 지금까지 점수로 순위가 정해져요.')) return;
+  const b = R.bround;
+  if (b && b.phase === 'play' && serverNow() >= b.startAt) await judgeBell('teacher');
+  finishBell();
+};
+function bellLogList() {
+  return Object.values(R.blog || {}).filter(Boolean).sort((a, b) => (a.at || 0) - (b.at || 0));
+}
+function bellLogHtml() {
+  const list = bellLogList();
+  if (!list.length) return '<p class="muted">아직 기록이 없어요.</p>';
+  return list.map((L) => `<div class="rr">
+      <span class="wno">${L.n}R</span>
+      <span class="bl-log-m">${bellMissionHtml({ ms: L.ms, tg: L.tg })}</span>
+      <span>${(L.top || []).map((t) => `${['🥇', '🥈', '🥉'][t.o - 1]} ${esc(t.n)}`).join(' ') || '<span class="muted">아무도 못 맞힘</span>'}</span>
+      <span class="muted small">✅ ${L.ok}명 · ❌ ${L.bad}명</span>
+    </div>`).join('');
+}
+function downloadBellCsv() {
+  const tmode = !!room.teamStandings;
+  const lines = [['순위', ...(tmode ? ['반'] : []), '이름', '점수', '정답 횟수', '실수 횟수', '평균 반응(초)']];
+  for (const s of room.standings) lines.push([s.rank, ...(tmode ? [s.team || ''] : []), s.name, s.score, s.wins, s.losses, s.avgWinTime != null ? (s.avgWinTime / 1000).toFixed(2) : '']);
+  if (tmode) {
+    lines.push([]);
+    lines.push(['반 순위', '반', '1인당 평균 점수', '합산 점수', '인원']);
+    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.perGame, t.total, t.count]);
+  }
+  lines.push([]);
+  lines.push(['라운드', '미션', '1등', '2등', '3등', '맞힌 사람', '잘못 누른 사람']);
+  for (const L of bellLogList()) {
+    const t = (o) => { const x = (L.top || []).find((y) => y.o === o); return x ? `${x.n} (${bellSec(x.rt)})` : ''; };
+    lines.push([L.n, bellStrip(bellMissionHtml({ ms: L.ms, tg: L.tg })).trim(), t(1), t(2), t(3), L.ok, L.bad]);
+  }
+  saveCsv(lines, `${GAMES[room.settings.game]}_${room.code}_${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
 /* ---------- CSV ---------- */
 function downloadCsv() {
+  if (room.settings.game === 'bell') return downloadBellCsv();
   if (isParty(room.settings.game)) return downloadDrawCsv();
   const rounds = room.round;
   const tmode = !!room.teamStandings;

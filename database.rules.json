@@ -37,6 +37,16 @@
             }
           }
         },
+        "bell": {
+          "press": {
+            "$rk": {
+              "$pid": {
+                ".write": "auth != null && !data.exists() && $pid.beginsWith(auth.uid + '_') && $pid.matches(/^[A-Za-z0-9]+_[0-9]{1,2}$/) && $pid.length <= auth.uid.length + 3 && root.child('rooms/' + $code + '/bell/round/rk').val() === $rk && root.child('rooms/' + $code + '/bell/round/phase').val() === 'play' && root.child('rooms/' + $code + '/players/' + auth.uid).exists()",
+                ".validate": "newData.hasChildren(['rt', 't']) && newData.child('rt').isNumber() && newData.child('rt').val() >= 0 && newData.child('rt').val() <= 60000 && newData.child('t').val() === now"
+              }
+            }
+          }
+        },
         "presence": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",

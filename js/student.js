@@ -215,7 +215,7 @@ function enterRoom(code, name) {
   R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, loaded: 0 };
   const base = `rooms/${code}`;
   const sub = (path, key) => unsubs.push(F.onValue(F.r(`${base}/${path}`), (s) => {
-    R[key] = s.val() || (key === 'meta' || key === 'dturn' ? null : {});
+    R[key] = s.val() || (key === 'meta' || key === 'dturn' || key === 'bround' ? null : {});
     if (key === 'meta') R.metaLoaded = true;
     onData();
   }));
@@ -228,6 +228,8 @@ function enterRoom(code, name) {
   R.dturn = null; R.dfeed = {};
   sub('draw/turn', 'dturn');
   sub('draw/feed', 'dfeed');
+  R.bround = null;
+  sub('bell/round', 'bround');
   unsubs.push(F.onValue(F.r(`${base}/kicked/${uid}`), (s) => {
     if (R) R.kickedVal = s.val();
     if (s.val()) leaveRoom(s.val() === 'moved' ? MSG_MOVED : MSG_KICKED);
@@ -251,6 +253,7 @@ function leaveRoom(message) {
   stopTyping();
   stopEngine();
   stopDrawStudent();
+  stopBellStudent();
   if (presenceUnsub) { presenceUnsub(); presenceUnsub = null; }
   if (me) {
     const presRef = F.r(`rooms/${me.code}/presence/${uid}`);
@@ -531,7 +534,7 @@ function viewMatch() {
 function myStanding() { return room && me ? room.standings.find((s) => s.id === me.playerId) : null; }
 
 function show(id) {
-  for (const v of ['vLoading', 'vJoin', 'vLobby', 'vGame', 'vDraw', 'vStand']) $(v).classList.toggle('hidden', v !== id);
+  for (const v of ['vLoading', 'vJoin', 'vLobby', 'vGame', 'vDraw', 'vBell', 'vStand']) $(v).classList.toggle('hidden', v !== id);
 }
 
 /* ---------- 화면 그리기 ---------- */
@@ -552,12 +555,13 @@ function render() {
     + (R.meta.hallId ? '<button id="btnHallTop" class="btn ghost small" title="명예의 전당">🏛</button>' : '');
   if ($('btnHallTop')) $('btnHallTop').onclick = () => openHall(R.meta.hallId, room.settings.game);
   $('btnHallLobby').classList.toggle('hidden', !R.meta.hallId);
-  $('hostNotice').classList.toggle('hidden', !((isLive(room.state) || room.state === 'draw') && !room.hostOnline));
+  $('hostNotice').classList.toggle('hidden', !((isLive(room.state) || room.state === 'draw' || room.state === 'bell') && !room.hostOnline));
   const rejoining = R.players[uid] && R.players[uid].rejoinOf;
   $('rejoinNotice').classList.toggle('hidden', !rejoining);
 
   if (room.state === 'lobby') { stopTyping(); stopEngine(); return renderLobby(); }
   if (room.state === 'draw') { stopTyping(); stopEngine(); return renderDraw(); }
+  if (room.state === 'bell') { stopTyping(); stopEngine(); return renderBell(); }
   if (isLive(room.state)) return renderGame();
   stopTyping();
   stopEngine();
@@ -611,6 +615,9 @@ function renderLobby() {
     + (g === 'draw' ? `<div class="lobby-rule">🎨 한 명이 그리고, 모두가 맞혀요! 내 차례가 되면 <b>제시어가 나에게만</b> 보여요. 글자는 쓰면 안 돼요 ✋<br>
         맞히는 친구는 <b>○○ ○○○</b>처럼 글자 수와 띄어쓰기를 보고 정답을 써서 외쳐요. 빨리 맞힐수록 점수가 커요!<br>
         그린 친구도 많은 친구가 맞힐수록 점수를 받아요. 알아보기 쉽게 그려 주세요 🖌</div>` : '')
+    + (g === 'bell' ? `<div class="lobby-rule">🔔 모두에게 똑같은 카드가 나오고, 몇 초마다 바뀌어요. 라운드마다 <b>미션</b>이 나와요 (예: 같은 색 숫자의 합이 10이면 땡!)<br>
+        조건이 맞는 순간 <b>🔔 종</b>을 눌러요! 맞게 누른 친구 중 <b>빨리 누른 순서로 3·2·1점</b>.<br>
+        조건이 안 맞는데 누르면 <b>−2점</b>이에요 😱 마구 누르지 말고 잘 보고 누르세요! (컴퓨터는 스페이스바로도 눌러요)</div>` : '')
     + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 띄어쓰기는 상관없어요.<br>대륙과 글자 수를 알려 주고, 시간이 반쯤 지나면 💡초성 힌트가 나와요.</div>` : '')
 ;
@@ -852,7 +859,7 @@ function renderStand() {
   const st = myStanding();
   const finished = room.state === 'finished';
   const fin = room.final;
-  const party = isParty(room.settings.game);
+  const party = isParty(room.settings.game) ? room.settings.game : false;
   const lastRes = st && st.results.length ? st.results[st.results.length - 1] : null;
   const resText = lastRes && lastRes.round === room.round
     ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, R: `☕ ${room.round}라운드는 쉬었어요 (짝 없음)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
@@ -866,9 +873,9 @@ function renderStand() {
     const mt = myTeam();
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
       ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party ? '<h1>🎨 그림 맞히기 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 그림 맞히기 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
-      ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림</p>`
+      ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${party === 'bell' ? `✅ ${st.wins}번 정답 · ❌ ${st.losses}번 실수` : `✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림`}</p>`
         : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
       ${fin || party ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
       <p class="muted small">선생님이 새 방을 만들면 자동으로 새 방으로 이동해요.</p>
@@ -891,6 +898,115 @@ function renderStand() {
   $('myHistory').innerHTML = `<h3>내 경기 기록</h3>` + (hist.length
     ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : r.type === 'R' ? '쉼 (짝 없음)' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
     : '<p class="muted">아직 기록이 없어요.</p>');
+}
+
+/* ---------- 🔔 브레인벨 ---------- */
+const SB = { anim: null, key: '', rk: null, shownAt: {}, pressed: {}, done: false, fb: null, sending: false };
+function stopBellStudent() {
+  if (SB.anim) { clearInterval(SB.anim); SB.anim = null; }
+  SB.key = '';
+}
+/** 화면(카드)은 시간에 따라 바뀌어요: 0.05초마다 확인 */
+function bellFrameS() {
+  if (!room || room.state !== 'bell' || !R || !R.bround) { stopBellStudent(); return; }
+  const b = R.bround;
+  if (b.rk !== SB.rk) { SB.rk = b.rk; SB.shownAt = {}; SB.pressed = {}; SB.done = false; SB.fb = null; }
+  const st = bellNow(b, serverNow());
+  const key = `${b.rk}|${st.phase}|${st.i}`;
+  if (key === SB.key) return;
+  SB.key = key;
+  const box = $('sbCards');
+  const sc = bellScreens(b);
+  if (st.phase === 'intro') {
+    box.innerHTML = `<div class="bl-intro"><div class="bl-intro-n">${b.n}라운드</div><div class="bl-intro-m">${bellMissionHtml(b)}</div>
+      <div class="bl-intro-c"><b data-deadline="${b.startAt}" data-format="sec"></b></div></div>`;
+    soundOnce('sb-in-' + b.rk, 'roundStart');
+  } else if (st.phase === 'play') {
+    box.innerHTML = bellCardsHtml(sc[st.i]);
+    // 빠르기는 내 화면에 이 카드가 나온 순간부터 재요 (인터넷 속도와 상관없이 공평하게)
+    SB.shownAt[st.i] = performance.now();
+  } else if (st.phase === 'wait') {
+    box.innerHTML = `${bellCardsHtml(sc[st.i])}<div class="bl-judging">⏳ 채점 중…</div>`;
+  } else if (st.phase === 'reveal') {
+    box.innerHTML = bellCardsHtml(sc[b.hit], bellCheck(b, b.hit).hl || []);
+    const mine = (b.res || {})[uid];
+    soundOnce('sb-rev-' + b.rk, mine && mine.o && mine.o <= 3 ? 'win' : mine && mine.p < 0 ? 'lose' : mine && mine.o ? 'correct' : 'timeout');
+  }
+  bellButtonS(st);
+  renderBellMsg(st);
+  tickDeadlines();
+}
+function bellButtonS(st) {
+  const can = st.phase === 'play' && !SB.done && !SB.pressed[st.i];
+  const btn = $('sbBell');
+  btn.disabled = !can;
+  btn.classList.toggle('used', st.phase === 'play' && !can);
+}
+function renderBellMsg(st) {
+  const b = R.bround;
+  const el = $('sbMsg');
+  if (st.phase === 'reveal') {
+    const c = bellCheck(b, b.hit);
+    const x = (b.res || {})[uid];
+    let mine = '😅 이번 라운드는 못 눌렀어요';
+    if (x && x.o) mine = `${['🥇 1등!', '🥈 2등!', '🥉 3등!'][x.o - 1] || `✅ ${x.o}번째로 맞혔어요`} <small>${bellSec(x.rt)}</small>`;
+    if (x && x.bad) mine += ` · ❌ 실수 ${x.bad}번`;
+    if (x) mine += ` <b class="${x.p < 0 ? 'neg' : 'pos'}">${bellPts(x.p)}점</b>`;
+    el.className = 'sb-msg rev';
+    el.innerHTML = `<div class="sb-why">🔔 ${esc(c.why || '')}</div><div class="sb-mine">${mine}</div>`;
+    return;
+  }
+  el.className = 'sb-msg' + (SB.fb ? (SB.fb.ok ? ' ok' : ' bad') : '');
+  if (SB.fb && SB.fb.ok) el.innerHTML = `✅ 맞았어요! <small>${bellSec(SB.fb.rt)}</small> · 순위는 라운드가 끝나면 나와요`;
+  else if (SB.fb && SB.fb.i === st.i) el.innerHTML = `❌ ${SB.fb.bomb ? '💣 폭탄이 있었어요!' : '조건이 안 맞아요!'} −2점 · 다음 카드를 잘 보세요`;
+  else if (st.phase === 'intro') el.innerHTML = '미션을 잘 읽어 두세요! 곧 카드가 나와요';
+  else if (st.phase === 'wait') el.innerHTML = '';
+  else el.innerHTML = '<span class="muted">조건이 맞는 순간 🔔 종을 눌러요! (스페이스바도 돼요)</span>';
+}
+async function pressBell() {
+  const b = R && R.bround;
+  if (!b || !room || room.state !== 'bell' || !me) return;
+  const st = bellNow(b, serverNow());
+  const i = st.i;
+  if (st.phase !== 'play' || SB.done || SB.pressed[i] || SB.shownAt[i] == null) return;
+  const rt = Math.round(performance.now() - SB.shownAt[i]);
+  SB.pressed[i] = true;
+  const c = bellCheck(b, i);
+  const ok = !!c.ok;
+  if (ok) SB.done = true;            // 맞혔으면 이번 라운드는 끝 (다음 카드에서 실수하지 않게)
+  SB.fb = { i, ok, rt, bomb: !!c.bomb };
+  sfx(ok ? 'bell' : 'wrong');
+  if (navigator.vibrate) navigator.vibrate(ok ? 30 : [40, 40, 40]);
+  const btn = $('sbBell');
+  btn.classList.remove('ring', 'buzz'); void btn.offsetWidth; btn.classList.add(ok ? 'ring' : 'buzz');
+  bellButtonS(st);
+  renderBellMsg(st);
+  try {
+    await F.set(F.r(`rooms/${me.code}/bell/press/${b.rk}/${uid}_${i}`), { rt, t: F.serverTimestamp() });
+  } catch (e) {
+    toast('조금 늦었어요! 이번 카드는 기록되지 않았어요');
+  }
+}
+$('sbBell').addEventListener('pointerdown', (e) => { e.preventDefault(); pressBell(); });
+$('sbBell').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pressBell(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat || $('vBell').classList.contains('hidden')) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+  e.preventDefault();
+  pressBell();
+});
+function renderBell() {
+  show('vBell');
+  const b = R.bround || {};
+  const st = myStanding();
+  const goal = (R.meta && R.meta.bellGoal) || room.settings.bellRounds;
+  $('sbHead').innerHTML = `<span class="sb-round">🔔 ${b.n || 1} / ${goal} 라운드</span>${st ? `<span class="sb-me">${st.rank}위 · <b>${st.score}</b>점</span>` : ''}`;
+  $('sbMission').innerHTML = b.ms ? bellMissionHtml(b) : '';
+  renderTeamBoard($('sbTeam'), { title: '반 대항 점수', party: true });
+  $('sbRank').innerHTML = standingsTable(room.standings, { meId: me.playerId, compact: true, party: 'bell' });
+  if (b.phase === 'reveal' && !SB.key.endsWith('|reveal|' + b.hit)) SB.key = '';
+  bellFrameS();
+  if (!SB.anim) SB.anim = setInterval(bellFrameS, 50);
 }
 
 /* ---------- 🎨 그림 맞히기 ---------- */
@@ -1061,7 +1177,7 @@ function renderDraw() {
   $('sdFeed').innerHTML = drawFeedHtmlS(R.dfeed);
   $('sdFeed').scrollTop = $('sdFeed').scrollHeight;
   renderTeamBoard($('sdTeam'), { title: '반 대항 점수', party: true });
-  $('sdRank').innerHTML = standingsTable(room.standings, { meId: me.playerId, compact: true, party: true });
+  $('sdRank').innerHTML = standingsTable(room.standings, { meId: me.playerId, compact: true, party: 'draw' });
   // 소리 · 진동
   if (t.tid) {
     if (t.phase === 'ready' && amD) { soundOnce('sd-my-' + t.tid, 'incoming'); if (navigator.vibrate && !sounded.has('sd-vib-' + t.tid)) { sounded.add('sd-vib-' + t.tid); navigator.vibrate([80, 60, 80]); } }
