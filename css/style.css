@@ -1615,3 +1615,7 @@ body.board-mode .bl-grid { max-width: min(100%, calc((100vh - 360px) * var(--col
   .oly-table th, .oly-table td { padding: 5px 5px; }
   .oly-panel { padding: 12px 10px; }
 }
+.kicked-box { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
+.kicked-box h3 { margin: 0 0 4px; font-size: 1rem; }
+.kicked-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kicked-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--tint); font-weight: 700; }

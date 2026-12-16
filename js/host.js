@@ -556,10 +556,10 @@ function enterHost(c) {
   F.keepOnly(boardMode ? [F.serverOfCode(c)] : [0, F.serverOfCode(c)]);
   updateOnlinePill();
   if (!boardMode) localStorage.setItem('omok.hostRoom', c);
-  R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {} };
+  R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, kicked: {} };
   for (const k of GAME_DATA_KEYS) R[k] = {};
   const base = `rooms/${c}`;
-  for (const key of ['meta', 'players', 'presence', 'stats', 'matches', 'resign', ...GAME_DATA_KEYS]) {
+  for (const key of ['meta', 'players', 'presence', 'stats', 'matches', 'resign', ...(boardMode ? [] : ['kicked']), ...GAME_DATA_KEYS]) {
     unsubs.push(F.onValue(F.r(`${base}/${key}`), (s) => {
       R[key] = s.val() || (key === 'meta' ? null : {});
       if (key === 'meta') R.metaLoaded = true;
@@ -1263,7 +1263,9 @@ async function kick(pid) {
   if (!requireActive()) return;
   const m = playingMatchOf(pid);
   if (m) await endMatch(m[0], opponentIn(m[1], pid), '상대 퇴장');
-  const up = { [`players/${pid}`]: null, [`presence/${pid}`]: null, [`kicked/${pid}`]: true };
+  // 이름을 남겨서 학생 관리에서 '다시 들어올 수 있게' 풀어 줄 수 있어요
+  const nm = (R.players[pid] && R.players[pid].name) || '';
+  const up = { [`players/${pid}`]: null, [`presence/${pid}`]: null, [`kicked/${pid}`]: { n: nm.slice(0, 12), at: Math.round(serverNow()) } };
   // 이 학생에게 '이어하기'를 요청 중이던 새 접속은 요청 표시만 지우기
   for (const [id, p] of Object.entries(R.players)) if (p.rejoinOf === pid) up[`players/${id}/rejoinOf`] = null;
   try { await F.update(F.r(`rooms/${code}`), up); } catch (e) { toast(F.friendlyError(e)); }
@@ -1433,10 +1435,22 @@ function renderManage() {
   const ids = Object.keys(R.players).sort((a, b) => (R.presence[a] === R.presence[b] ? (R.players[a].name > R.players[b].name ? 1 : -1) : R.presence[a] ? 1 : -1));
   const scoreOf = (id) => normalizeStats(R.stats[id]).score;
   const tmode = isTeamMode(room.settings);
-  const key = JSON.stringify([tmode, room.settings.teams, ids.map((id) => [id, R.players[id].name, R.players[id].team || '', !!R.presence[id], scoreOf(id), playerStatusText(id)])]);
+  // 내보낸 접속 ('moved'는 기록을 옮긴 예전 접속이라 빼요)
+  const kicked = Object.entries(R.kicked || {}).filter(([, v]) => v && v !== 'moved').sort((a, b) => ((b[1] && b[1].at) || 0) - ((a[1] && a[1].at) || 0));
+  const key = JSON.stringify([tmode, room.settings.teams, ids.map((id) => [id, R.players[id].name, R.players[id].team || '', !!R.presence[id], scoreOf(id), playerStatusText(id)]), kicked]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  if (!ids.length) { box.innerHTML = '<p class="muted">아직 학생이 없어요.</p>'; return; }
+  const kickedHtml = kicked.length ? `<div class="kicked-box"><h3>🚫 내보낸 학생 <span class="badge">${kicked.length}</span></h3>
+      <p class="muted small">실수로 내보냈다면 <b>[다시 들어올 수 있게]</b>를 누른 뒤, 그 학생이 참가 코드로 다시 들어오면 돼요.</p>
+      <div class="kicked-list">${kicked.map(([id, v]) => `<span class="kicked-item">${esc((v && v.n) || '이름 모름')} <button class="btn small" data-unkick="${id}">다시 들어올 수 있게</button></span>`).join('')}</div></div>` : '';
+  const bindUnkick = () => box.querySelectorAll('[data-unkick]').forEach((b) => {
+    b.onclick = async () => {
+      if (!requireActive()) return;
+      try { await F.remove(F.r(`rooms/${code}/kicked/${b.dataset.unkick}`)); toast('이제 그 학생이 다시 들어올 수 있어요. 참가 코드로 들어오라고 알려 주세요.', 4000); }
+      catch (e) { toast(F.friendlyError(e)); }
+    };
+  });
+  if (!ids.length) { box.innerHTML = '<p class="muted">아직 학생이 없어요.</p>' + kickedHtml; bindUnkick(); return; }
   const teamSel = (id) => {
     const cur = teamOfPlayer(R.players[id], room.settings);
     return `<select data-team="${id}" class="${cur ? '' : 'need'}"><option value="">반 고르기</option>${room.settings.teams.map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
@@ -1455,13 +1469,14 @@ function renderManage() {
           <button class="btn small" data-move="${id}">기록 옮기기</button></span>` : ''}
         <button class="btn ghost small danger" data-kick="${id}">내보내기</button>
       </td></tr>`;
-  }).join('')}</tbody></table>`;
+  }).join('')}</tbody></table>${kickedHtml}`;
+  bindUnkick();
   box.querySelectorAll('[data-kick]').forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.kick;
       const nm = R.players[id] ? R.players[id].name : '학생';
       const live = playingMatchOf(id);
-      if (!confirm(`${nm} 학생(접속)을 내보낼까요?${live ? '\n지금 경기 중이라 상대 학생이 승리 처리돼요.' : ''}\n내보낸 접속은 이 코드로 다시 들어올 수 없어요.`)) return;
+      if (!confirm(`${nm} 학생(접속)을 내보낼까요?${live ? '\n지금 경기 중이라 상대 학생이 승리 처리돼요.' : ''}\n내보낸 접속은 이 코드로 다시 들어올 수 없어요. (학생 관리 아래쪽에서 다시 풀어 줄 수 있어요)`)) return;
       kick(id);
     };
   });

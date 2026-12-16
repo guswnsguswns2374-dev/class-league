@@ -36,7 +36,7 @@ const board = new Board($('board'), {
 });
 
 const isLive = (state) => state === 'playing' || state === 'final';
-const MSG_KICKED = '선생님이 방에서 내보냈어요.';
+const MSG_KICKED = '선생님이 방에서 내보냈어요. 실수라면 선생님께 말씀드리면 다시 들어올 수 있게 해 주실 수 있어요.';
 const MSG_MOVED = '다른 기기(새 접속)에서 이어서 하고 있어요. 이 화면은 닫아도 돼요.';
 
 /* ---------- 시작 ---------- */
@@ -82,7 +82,7 @@ async function joinRoom(code, rawName) {
     if (!meta) throw new Error('참가 코드를 찾을 수 없어요. 다시 확인해 주세요.');
     if (meta.state === 'finished') throw new Error('이미 끝난 리그예요.');
     const kicked = (await F.get(F.r(`rooms/${code}/kicked/${uid}`))).val();
-    if (kicked) throw new Error(kicked === 'moved' ? MSG_MOVED : '선생님이 내보낸 상태예요.');
+    if (kicked) throw new Error(kicked === 'moved' ? MSG_MOVED : '선생님이 내보낸 상태예요. 선생님께 [학생 관리 → 다시 들어올 수 있게]를 눌러 달라고 말씀드려요.');
     const players = (await F.get(F.r(`rooms/${code}/players`))).val() || {};
     // 이 브라우저(같은 접속)가 이미 이 방에 들어와 있으면: 같은 이름은 그대로 이어서, 다른 이름은 막아요
     // (덮어쓰면 고른 반·기록이 지워지고, 다른 탭의 학생과 한 사람으로 섞여요)
