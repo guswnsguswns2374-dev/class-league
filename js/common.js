@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270101;
+const APP_VER = 20270102;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -313,6 +313,9 @@ function rankDelta(s, round) {
   return '<span class="delta same">–</span>';
 }
 
+/** 개인 점수 글자: 반 대항전(1:1 게임)이면 '경기당 N점', 아니면 'N점' */
+function scoreText(s) { return s.pg != null ? `경기당 ${s.pg}점` : `${s.score}점`; }
+
 function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank; }
 
 function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
@@ -335,21 +338,21 @@ function standingsTable(list, { meId = null, round = 0, showDelta = false, showR
     return `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
       <td class="rank">${medal(s.rank)} ${showDelta ? rankDelta(s, round) : ''}</td>
       <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
-      <td class="score">${s.score}</td>
+      <td class="score">${s.pg != null ? `${s.pg}<small class="pg-sub">총 ${s.score}점 · ${s.games}경기</small>` : s.score}</td>
       <td class="wdl">${s.wins}승 ${s.draws}무 ${s.losses}패${s.byes ? ` <small>부${s.byes}</small>` : ''}</td>
       ${compact ? '' : `<td class="avgt">${s.avgWinTime != null ? fmtTime(s.avgWinTime) : '-'}</td>`}
       ${res}
     </tr>`;
   }).join('');
   return `<table class="standings ${compact ? 'compact' : ''}">
-    <thead><tr><th>순위</th><th>이름</th><th>점수</th><th>전적</th>${compact ? '' : '<th title="이긴 경기의 평균 시간">평균 승리시간</th>'}${showResults ? '<th>라운드별</th>' : ''}</tr></thead>
+    <thead><tr><th>순위</th><th>이름</th>${list[0].pg != null ? '<th title="쉬는 판은 빼고, 실제로 한 경기만 나눠서 계산해요">경기당 점수</th>' : '<th>점수</th>'}<th>전적</th>${compact ? '' : '<th title="이긴 경기의 평균 시간">평균 승리시간</th>'}${showResults ? '<th>라운드별</th>' : ''}</tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
 
 function podium(list) {
   const top = [1, 2, 3].map((r) => list.filter((s) => s.rank === r));
   const block = (r, arr) => arr.length
-    ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((s) => esc(s.name)).join('<br>')}</div><div class="pod-score">${arr[0].score}점</div><div class="pod-step">${medal(r)}</div></div>`
+    ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((s) => esc(s.name)).join('<br>')}</div><div class="pod-score">${scoreText(arr[0])}</div><div class="pod-step">${medal(r)}</div></div>`
     : `<div class="pod pod${r} empty"><div class="pod-step">${medal(r)}</div></div>`;
   return `<div class="podium">${block(2, top[1])}${block(1, top[0])}${block(3, top[2])}</div>`;
 }
@@ -893,18 +896,22 @@ function avgOf(list) { return list.length ? Math.round(list.reduce((a, b) => a +
 /** 순위: 총점 → 승수 → 평균 승리시간(짧을수록) */
 function computeStandings(players, stats, presence, prevRanks, settings) {
   const tm = isTeamMode(settings);
+  // 반 대항전(1:1 게임): 인원이 많은 반은 쉬는 판이 생기므로 개인 순위도 '경기당 평균 점수'로 매겨요.
+  const usePg = tm && !isParty(settings && settings.game);
   const list = Object.entries(players || {}).map(([id, p]) => {
     const s = normalizeStats(stats && stats[id]);
     const team = tm ? teamOfPlayer(p, settings) : null;
+    const games = s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
     return {
       id, name: p.name, connected: !!(presence && presence[id]),
       team, teamIdx: team ? settings.teams.indexOf(team) : -1,
       score: s.score, wins: s.wins, draws: s.draws, losses: s.losses, byes: s.byes,
       avgWinTime: avgOf(s.winTimes), results: s.results, drew: s.drew,
+      games, pg: usePg ? (games ? Math.round(s.score / games * 10) / 10 : 0) : null,
     };
   });
-  const key = (s) => `${s.score}|${s.wins}|${s.avgWinTime == null ? 1e9 : s.avgWinTime}`;
-  list.sort((a, b) => b.score - a.score || b.wins - a.wins ||
+  const key = (s) => `${s.pg}|${s.score}|${s.wins}|${s.avgWinTime == null ? 1e9 : s.avgWinTime}`;
+  list.sort((a, b) => (usePg ? b.pg - a.pg : 0) || b.score - a.score || b.wins - a.wins ||
     (a.avgWinTime ?? 1e9) - (b.avgWinTime ?? 1e9) || String(a.name).localeCompare(String(b.name), 'ko'));
   let rank = 0;
   list.forEach((s, i) => {

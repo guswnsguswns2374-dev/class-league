@@ -293,6 +293,7 @@ b[data-deadline].urgent { padding: 0 6px; border-radius: 8px; }
 .standings .name { white-space: nowrap; }
 .standings.compact .rank { width: 58px; }
 .standings .score { color: var(--primary-d); font-size: 1.15rem; }
+.standings .score .pg-sub { display: block; color: var(--muted); font-size: .68rem; font-weight: 600; white-space: nowrap; }
 .standings .wdl, .standings .avgt { white-space: nowrap; font-size: .92rem; }
 .results { white-space: nowrap; }
 .delta { font-size: .78rem; margin-left: 2px; font-family: var(--font-body); }

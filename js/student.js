@@ -552,7 +552,7 @@ function render() {
   const st = myStanding();
   $('topInfo').innerHTML = `<span class="who">${esc(me.name)}</span>`
     + (room.round && !isParty(room.settings.game) ? `<span class="pill">${room.state === 'final' ? (room.bracket ? '🏅 4강 토너먼트' : '🏆 결승전') : `${room.round}/${room.settings.rounds} 라운드`}</span>` : '')
-    + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${st.score}점</span>` : '')
+    + (st && room.round ? `<span class="pill gold">${st.rank}위 · ${scoreText(st)}</span>` : '')
     + (R.meta.hallId ? '<button id="btnHallTop" class="btn ghost small" title="명예의 전당">🏛</button>' : '');
   if ($('btnHallTop')) $('btnHallTop').onclick = () => openHall(R.meta.hallId, room.settings.game);
   $('btnHallLobby').classList.toggle('hidden', !R.meta.hallId);
@@ -883,7 +883,7 @@ function renderStand() {
     $('standHead').innerHTML = `${teamHead}${oly ? olyPanelHtml(room.settings, room.oly, { myTeam: mt }) : ''}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${party === 'bell' ? `✅ ${st.wins}번 정답 · ❌ ${st.losses}번 실수` : `✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림`}</p>`
-        : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
+        : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${scoreText(st)}${st.pg != null ? ` (총 ${st.score}점)` : ''} · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
       ${oly ? '' : fin || party ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
       <p class="muted small">선생님이 새 방을 만들면 자동으로 새 방으로 이동해요.</p>
       <button id="btnExitRoom" class="btn ghost small">다른 방 코드로 들어가기</button>`;
@@ -891,7 +891,7 @@ function renderStand() {
   } else {
     $('standHead').innerHTML = `<h1>${room.round}라운드 종료</h1>
       <p class="round-res">${resText}</p>
-      ${st ? `<p class="my-rank">현재 <b>${st.rank}위</b> · ${st.score}점 ${rankDelta(st, room.round)}</p>` : ''}
+      ${st ? `<p class="my-rank">현재 <b>${st.rank}위</b> · ${scoreText(st)} ${rankDelta(st, room.round)}</p>` : ''}
       ${room.autoNextAt ? `<div class="auto-count">⏭ <b data-deadline="${room.autoNextAt}" data-format="sec"></b> 뒤 ${room.round + 1}라운드가 자동으로 시작돼요! 준비하세요</div>`
         : `<p class="muted">선생님이 ${room.round + 1}라운드를 시작할 때까지 기다려 주세요 (총 ${room.settings.rounds}라운드)</p>`}
       ${teamPickHtml() ? `<div class="team-pick need">${teamPickHtml()}</div>` : ''}`;

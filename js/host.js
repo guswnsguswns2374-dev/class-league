@@ -2821,12 +2821,12 @@ function downloadCsv() {
   if (isParty(room.settings.game)) return downloadDrawCsv();
   const rounds = room.round;
   const tmode = !!room.teamStandings;
-  const header = ['순위', ...(tmode ? ['반'] : []), '이름', '점수', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
+  const header = ['순위', ...(tmode ? ['반'] : []), '이름', ...(tmode ? ['경기당 점수'] : []), '점수', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
   for (let r = 1; r <= rounds; r++) header.push(`${r}R`);
   const lines = [header];
   for (const s of room.standings) {
     const rests = s.results.filter((x) => x.type === 'R').length;
-    const row = [s.rank, ...(tmode ? [s.team || ''] : []), s.name, s.score, s.wins, s.draws, s.losses, s.byes, ...(tmode ? [rests] : []), s.avgWinTime ?? ''];
+    const row = [s.rank, ...(tmode ? [s.team || ''] : []), s.name, ...(tmode ? [s.pg ?? ''] : []), s.score, s.wins, s.draws, s.losses, s.byes, ...(tmode ? [rests] : []), s.avgWinTime ?? ''];
     for (let r = 1; r <= rounds; r++) {
       const res = s.results.find((x) => x.round === r);
       row.push(res ? `${RESULT_LABEL[res.type]}${res.opp ? '(' + res.opp + ')' : ''} ${res.pts}` : '');
