@@ -81,7 +81,13 @@ function formHtml(prefix, settings) {
       <div class="ts-names"><div class="ts-head"><b>겨룰 학급</b><small>학교 · 학년 · 반</small></div>
         <div class="ts-rows" id="${prefix}_teamRows">${rows.map(teamRowHtml).join('')}</div>
         <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 학급 추가</button>
-        <small class="ts-hint">2~${MAX_TEAMS}개 학급 · 다른 학교·다른 학년끼리도 돼요 · 학생은 이 학급들 중에서 자기 반만 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 남아요</small></div>
+        <small class="ts-hint">2~${MAX_TEAMS}개 학급 · 다른 학교·다른 학년끼리도 돼요 · 학생은 이 학급들 중에서 자기 반만 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 남아요</small>
+        <div class="oly-set ${settings.oly ? 'on' : ''}">
+          <label class="oly-toggle"><input type="checkbox" id="${prefix}_oly" ${settings.oly ? 'checked' : ''}>
+            <span><b>🏅 올림픽으로 하기</b><small>여러 종목을 차례로 겨뤄 반별 메달을 모아요</small></span></label>
+          <div class="oly-pick" id="${prefix}_olyPick" data-v="${esc(settings.olyGames || '')}">${Object.keys(GAMES).map((k) => `<button type="button" class="oly-chip" data-g="${k}"><i></i>${GAME_ICON[k]} ${GAMES[k]}</button>`).join('')}</div>
+          <small class="oly-hint">누른 순서대로 진행해요 (2~${OLY_MAX}종목) · 종목마다 설정은 왼쪽 위에서 그 종목을 눌러 바꿔요</small>
+        </div></div>
     </div>`;
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>${drawBox}
   <p class="muted small" data-game="draw">🎨 <b>낙서 탐정</b> (단체 게임): 한 명이 차례대로 뽑혀 휴대폰으로 그림을 그리고, 나머지 친구들이 정답을 써서 맞혀요. 정답은 글자 수와 띄어쓰기(속담은 조사도)가 ○ 모양으로 보여요.
@@ -174,6 +180,41 @@ function bindTeamRows(prefix, onChange) {
   box.onchange = () => { refresh(); onChange(); };
   refresh();
 }
+/** 🏅 올림픽: 켜기 · 종목을 누른 순서대로 */
+function bindOly(prefix, onChange) {
+  const cb = $(`${prefix}_oly`), pick = $(`${prefix}_olyPick`);
+  if (!cb || !pick) return;
+  const mark = () => {
+    const list = olyParse(pick.dataset.v);
+    pick.querySelectorAll('.oly-chip').forEach((b) => {
+      const i = list.indexOf(b.dataset.g);
+      b.classList.toggle('on', i >= 0);
+      b.querySelector('i').textContent = i >= 0 ? i + 1 : '';
+    });
+  };
+  cb.onchange = () => {
+    cb.closest('.oly-set').classList.toggle('on', cb.checked);
+    // 처음 켜면 지금 고른 종목부터
+    if (cb.checked && !olyParse(pick.dataset.v).length) {
+      const g = document.querySelector(`input[name="${prefix}_game"]:checked`);
+      if (g) pick.dataset.v = g.value;
+      mark();
+    }
+    onChange();
+  };
+  pick.onclick = (e) => {
+    const b = e.target.closest('.oly-chip');
+    if (!b) return;
+    let list = olyParse(pick.dataset.v);
+    if (list.includes(b.dataset.g)) list = list.filter((g) => g !== b.dataset.g);
+    else if (list.length < OLY_MAX) list.push(b.dataset.g);
+    else { toast(`올림픽 종목은 ${OLY_MAX}개까지예요`); return; }
+    pick.dataset.v = list.join(',');
+    mark();
+    onChange();
+  };
+  mark();
+}
 /** 종목에 따라 필요한 칸만 보이기 */
 function bindForm(prefix, box) {
   const apply = () => {
@@ -188,6 +229,7 @@ function bindForm(prefix, box) {
   const saveNow = () => { if (prefix === 'l' && room && room.state === 'lobby' && requireActive()) saveSettings(readForm('l')); };
   if (tm) tm.onchange = () => { tm.closest('.team-set').classList.toggle('on', tm.checked); saveNow(); };
   bindTeamRows(prefix, saveNow);
+  bindOly(prefix, saveNow);
   // 선생님 문제를 쓰면 '선생님 문제' 주제를 저절로 켜요
   const dw = $(`${prefix}_drawWords`);
   if (dw) {
@@ -238,6 +280,9 @@ function readForm(prefix) {
   const tm = $(`${prefix}_teamMode`), tr = readTeamRows(prefix);
   if (tm) out.teamMode = tm.checked ? 1 : 0;
   if (tr) out.teamInfo = tr;
+  const oly = $(`${prefix}_oly`), op = $(`${prefix}_olyPick`);
+  if (oly) out.oly = oly.checked ? 1 : 0;
+  if (op) out.olyGames = op.dataset.v || '';
   const dw = $(`${prefix}_drawWords`);
   if (dw) {
     out.drawWords = dw.value;
@@ -377,6 +422,7 @@ $('btnCreate').onclick = async () => {
     const terr = teamSetupError(input);
     if (terr) { toast(terr, 4000); return; }
     const settings = sanitizeSettings(input);
+    if (isOly(settings)) settings.game = olyList(settings)[0];   // 🏅 올림픽은 첫 종목부터
     if (settings.teamMode) {
       localStorage.setItem('byeol.teamInfo', JSON.stringify(settings.teamInfo));
       localStorage.setItem('byeol.school', settings.school); localStorage.setItem('byeol.grade', String(settings.grade));
@@ -612,7 +658,7 @@ function onData() {
   render();
   renderRejoinBar();
   renderManage();
-  if (active) { linkRoomToHall(); maybeSaveHall(); }
+  if (active) { linkRoomToHall(); maybeSaveHall(); maybeSaveOly(); }
   if (active) process();
   if (active && R.meta.state === 'draw') processDraw();
 }
@@ -643,6 +689,7 @@ function buildRoom() {
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
+    oly: meta.oly || null,
   };
 }
 function isLive(state) { return state === 'playing' || state === 'final'; }
@@ -1477,6 +1524,56 @@ function linkRoomToHall() {
   F.update(F.r(`rooms/${code}/meta`), { hallId, leagueId: R.meta.leagueId || `${code}-${R.meta.createdAt}` }).catch(() => {});
 }
 
+/** 같은 학생들로 새 판: 점수·경기 기록을 지우고 대기실로 (학생·반은 그대로) */
+function resetLeagueUpdate(extra = {}) {
+  return {
+    stats: null, ...clearedGameData(),
+    'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null, 'meta/restIds': null,
+    'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null, 'meta/bracket': null,
+    'meta/autoNextAt': null, 'meta/leagueId': hallRandom(10), ...extra,
+  };
+}
+
+/* ---------- 🏅 반 대항 올림픽 ----------
+   종목이 끝나면(finished) 반 순위를 meta/oly/res/{순번}에 남기고, [다음 종목]으로 같은 방에서 이어서 해요 */
+let lastOlySig = '';
+function maybeSaveOly() {
+  const meta = R.meta, s = room && room.settings;
+  if (!s || !isOly(s) || meta.state !== 'finished' || !room.teamStandings) return;
+  const idx = olyIdx(meta.oly);
+  if (idx >= olyList(s).length) return;
+  const ts = room.teamStandings;
+  if (!ts.some((t) => t.count > 0)) return;
+  const rec = { g: s.game, t: ts.map((t) => t.name), r: ts.map((t) => t.rank) };
+  const old = meta.oly && meta.oly.res && meta.oly.res[idx];
+  const sig = `${code}|${idx}|${JSON.stringify(rec)}`;
+  if (old && JSON.stringify({ g: old.g, t: Object.values(old.t || {}), r: Object.values(old.r || {}) }) === JSON.stringify(rec)) { lastOlySig = sig; return; }
+  if (sig === lastOlySig) return;
+  lastOlySig = sig;
+  F.set(F.r(`rooms/${code}/meta/oly/res/${idx}`), rec).catch(() => { lastOlySig = ''; });
+}
+async function olyNext() {
+  if (!requireActive()) return;
+  const s = room.settings, list = olyList(s), idx = olyIdx(room.oly);
+  const next = list[idx + 1];
+  if (!next) return;
+  if (!(room.oly && room.oly.res && room.oly.res[idx]) && !confirm('이번 종목 결과(메달)가 아직 없어요. 그래도 다음 종목으로 넘어갈까요?')) return;
+  lobbyFormFor = null;
+  ending.clear();
+  const settings = sanitizeSettings({ game: next }, s);
+  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate({ 'meta/settings': settings, 'meta/oly/idx': idx + 1 })); }
+  catch (e) { toast(F.friendlyError(e)); }
+}
+async function olyRestart() {
+  if (!requireActive()) return;
+  if (!confirm('메달표를 지우고 올림픽을 첫 종목부터 다시 할까요?')) return;
+  lobbyFormFor = null;
+  ending.clear();
+  const settings = sanitizeSettings({ game: olyList(room.settings)[0] }, room.settings);
+  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate({ 'meta/settings': settings, 'meta/oly': null })); }
+  catch (e) { toast(F.friendlyError(e)); }
+}
+
 /** 라운드가 끝날 때마다 이번 리그 점수를 명예의 전당에 저장 (같은 리그는 덮어써서 두 번 더해지지 않아요) */
 function maybeSaveHall() {
   const meta = R.meta;
@@ -1738,6 +1835,9 @@ const hostSounded = new Set();
 const hostSoundOnce = (k, n) => { if (!hostSounded.has(k)) { hostSounded.add(k); sfx(n, true); } };
 function renderLobby() {
   show('vLobby');
+  const ob = olyBannerHtml(room.settings, room.oly);
+  if ($('olyLobby').dataset.html !== ob) { $('olyLobby').dataset.html = ob; $('olyLobby').innerHTML = ob; }
+  $('olyLobby').classList.toggle('hidden', !ob);
   $('bigCode').textContent = room.code;
   $('joinUrl').textContent = joinBase();
   if (lobbyFormFor !== room.code) {
@@ -1910,13 +2010,20 @@ function renderStand() {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
     hostSoundOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), 'fanfare');
     const top = finalists();
-    const canFinal = !party && !fin && top.length >= 2;
+    const oly = isOly(room.settings);
+    const canFinal = !party && !fin && top.length >= 2 && !oly;   // 🏅 올림픽 중에는 결승전 대신 다음 종목으로
     const S = tourneySeeds();
     const canSemis = canFinal && S.length >= 4;
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · 경기당 평균 점수`}</p>` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 낙서 탐정 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+    const olyAll = oly && olyFinished(room.settings, room.oly);
+    const olyNextG = oly && !olyAll ? olyList(room.settings)[olyIdx(room.oly) + 1] : null;
+    const olyBox = oly ? `${olyPanelHtml(room.settings, room.oly)}<div class="btn-row oly-btns">
+        ${olyNextG ? `<button id="btnOlyNext" class="btn primary big">▶ 다음 종목: ${GAME_ICON[olyNextG]} ${esc(GAMES[olyNextG])}</button>` : ''}
+        ${olyAll ? '<button id="btnOlyRestart" class="btn ghost">🔁 올림픽 처음부터 다시</button>' : ''}</div>` : '';
+    if (olyAll) celebrateOnce('oly-' + room.code + '-' + JSON.stringify(room.oly.res).length, 200);
+    $('standHead').innerHTML = `${teamHead}${olyBox}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 낙서 탐정 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
           <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
@@ -1938,24 +2045,19 @@ function renderStand() {
         <button id="btnCsv" class="btn">📥 결과 CSV 저장</button>
         ${bellG ? '<button id="btnMoreDraw" class="btn ghost">➕ 5라운드 더</button>' : party ? `<button id="btnMoreDraw" class="btn ghost">${room.settings.drawTurns > 0 ? `➕ ${room.settings.drawTurns}개 더 그리기` : '🔁 한 바퀴 더 (모두 한 번씩 더)'}</button>`
           : fin ? '' : '<button id="btnAddRound" class="btn ghost">+1 라운드 더 하기</button>'}
-        <button id="btnReset" class="btn ghost">같은 학생들로 새 리그</button>
+        <button id="btnReset" class="btn ghost">${oly ? '🔁 이 종목 다시 하기' : '같은 학생들로 새 리그'}</button>
         <button id="btnDelete" class="btn ghost danger">🗑 리그 기록 삭제</button>
       </div>`;
     if (canFinal) $('btnFinal').onclick = startFinal;
     if (canSemis) $('btnSemis').onclick = startSemis;
+    if ($('btnOlyNext')) $('btnOlyNext').onclick = olyNext;
+    if ($('btnOlyRestart')) $('btnOlyRestart').onclick = olyRestart;
     $('btnReset').onclick = async () => {
       if (!requireActive()) return;
-      if (!confirm('점수를 모두 지우고 같은 학생들로 새 리그를 시작할까요?\n(대기실에서 종목도 다시 고를 수 있어요)')) return;
+      if (!confirm(oly ? '이 종목 점수를 지우고 같은 학생들로 다시 할까요?\n(올림픽 메달표는 이 종목이 다시 끝나면 새 결과로 바뀌어요)' : '점수를 모두 지우고 같은 학생들로 새 리그를 시작할까요?\n(대기실에서 종목도 다시 고를 수 있어요)')) return;
       lobbyFormFor = null;
       ending.clear();
-      try {
-        await F.update(F.r(`rooms/${code}`), {
-          stats: null, ...clearedGameData(),
-          'meta/state': 'lobby', 'meta/round': 0, 'meta/byeId': null, 'meta/prevRanks': null, 'meta/restIds': null,
-          'meta/roundEndsAt': null, 'meta/roundStartedAt': null, 'meta/final': null, 'meta/bracket': null,
-          'meta/leagueId': hallRandom(10),
-        });
-      } catch (e) { toast(F.friendlyError(e)); }
+      try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate()); } catch (e) { toast(F.friendlyError(e)); }
     };
     if (party) $('btnMoreDraw').onclick = bellG ? moreBell : moreDraw;
     else if (!fin) $('btnAddRound').onclick = () => { if (requireActive()) saveSettings({ ...room.settings, rounds: room.round + 1 }); };

@@ -487,6 +487,7 @@ function buildRoom() {
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
     final: meta.final || null,
     bracket: meta.bracket || null,
+    oly: meta.oly || null,
   };
 }
 
@@ -601,6 +602,9 @@ function renderLobby() {
   soundOnce('lobby-' + room.code, 'join');
   const g = room.settings.game;
   $('lobbyHello').textContent = `${me.name}님, 입장 완료!`;
+  const ob = olyBannerHtml(room.settings, room.oly);
+  if ($('olyLobby').dataset.html !== ob) { $('olyLobby').dataset.html = ob; $('olyLobby').innerHTML = ob; }
+  $('olyLobby').classList.toggle('hidden', !ob);
   $('lobbyGame').innerHTML = `<span class="game-ico gi-${g}">${GAME_SVG[g]}</span><span class="gc-txt"><small>오늘의 종목</small><b>${GAMES[g]}</b><small>${GAME_DESC[g]}</small></span>`
     + (g === 'typing' ? `<div class="lobby-rule">☔ 하늘에서 단어가 떨어져요. 땅에 닿기 전에 <b>똑같이 입력하고 Enter</b>!<br>
         💖 놓치면 하트가 줄어요 · 🔥 5콤보마다 상대에게 ⚡공격 단어!<br>하트가 먼저 다 떨어지면 지고, 시간이 끝나면 점수가 높은 사람이 이겨요.</div>` : '')
@@ -874,11 +878,13 @@ function renderStand() {
     const mt = myTeam();
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
       ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
+    const oly = isOly(room.settings);
+    if (oly && olyFinished(room.settings, room.oly)) celebrateOnce('oly-' + room.code + '-' + JSON.stringify(room.oly.res).length, 200);
+    $('standHead').innerHTML = `${teamHead}${oly ? olyPanelHtml(room.settings, room.oly, { myTeam: mt }) : ''}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${party === 'bell' ? `✅ ${st.wins}번 정답 · ❌ ${st.losses}번 실수` : `✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림`}</p>`
         : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
-      ${fin || party ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
+      ${oly ? '' : fin || party ? '' : '<p class="muted">선생님이 <b>결승전</b>이나 <b>4강 토너먼트</b>를 열면 자동으로 경기 화면으로 바뀌어요 🏆</p>'}
       <p class="muted small">선생님이 새 방을 만들면 자동으로 새 방으로 이동해요.</p>
       <button id="btnExitRoom" class="btn ghost small">다른 방 코드로 들어가기</button>`;
     $('btnExitRoom').onclick = exitToJoin;
