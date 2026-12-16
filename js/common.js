@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20261230;
+const APP_VER = 20261231;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -317,7 +317,7 @@ function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank =
 
 function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
   if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
-  // 🎨 그림 맞히기 같은 단체 게임: 맞힌 횟수 · 그린 횟수
+  // 🎨 낙서 탐정 같은 단체 게임: 맞힌 횟수 · 그린 횟수
   // 🔔 브레인벨: 정답 횟수 · 실수 횟수 (party: 'bell')
   if (party) {
     const bell = party === 'bell';
@@ -393,13 +393,13 @@ function championHtml(fin) {
 }
 
 function stateLabel(state) {
-  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전', draw: '🎨 그림 맞히기 중', bell: '🔔 브레인벨 중' }[state] || state;
+  return { lobby: '대기 중', playing: '경기 중', roundEnd: '라운드 종료', finished: '리그 종료', final: '🏆 결승전', draw: '🎨 낙서 탐정 중', bell: '🔔 브레인벨 중' }[state] || state;
 }
 
 /* ================================================================
    리그 로직 (선생님 화면이 심판 역할을 하며, 학생 화면도 표시용으로 사용)
    ================================================================ */
-const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐', draw: '그림 맞히기', bell: '브레인벨' };
+const GAMES = { omok: '오목', typing: '타자 대결', memory: '짝맞추기', chosung: '초성퀴즈', flag: '국기 퀴즈', order: '넘버러쉬', ten: '버블텐', draw: '낙서 탐정', bell: '브레인벨' };
 const GAME_ICON = { omok: '⚫⚪', typing: '☔', memory: '🃏', chosung: 'ㄱㄴ', flag: '🏳️', order: '🔢', ten: '💧', draw: '🎨', bell: '🔔' };
 const GAME_DESC = {
   omok: '15×15 판에서 다섯 줄 먼저!',
@@ -414,7 +414,7 @@ const GAME_DESC = {
 };
 /** 1:1 경기가 아니라 반 전체가 한 판에 함께하는 단체 게임 */
 const PARTY_GAMES = ['draw', 'bell'];
-const BELL_MODE_IDS = ['mix', 'fruit', 'num', 'shape', 'mult', 'color', 'memory', 'rule', 'trap'];
+const BELL_MODE_IDS = ['mix', 'fruit', 'num', 'shape', 'mult', 'color', 'memory', 'rule', 'trap', 'dice', 'coin', 'arrow', 'animal', 'clock', 'stroop'];
 function isParty(game) { return PARTY_GAMES.includes(game); }
 /* 종목 아이콘 (선 그림) — 카드·소개 화면용. 글자 사이에 쓰는 곳은 GAME_ICON(이모지) */
 const GAME_SVG = (() => {
@@ -450,7 +450,7 @@ const DEFAULT_SETTINGS = {
   memoryPairs: 10, quizCount: 10, quizTime: 20,
   orderSize: 5, orderBoards: 3, orderTime: 180,
   tenCount: 30, tenTime: 120,
-  drawTime: 80, drawTurns: 0, drawHint: 1, drawShow: 1, drawTopics: 'animal,food,thing,sport', drawWords: '',
+  drawTime: 80, drawTurns: 0, drawHint: 1, drawShow: 1, drawMiss: 10, drawTopics: 'animal,food,thing,sport', drawWords: '',
   bellMode: 'mix', bellRounds: 12, bellSpeed: 2,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
@@ -462,7 +462,7 @@ const LIMITS = {
   memoryPairs: [6, 15], quizCount: [3, 20], quizTime: [10, 60],
   orderSize: [3, 6], orderBoards: [1, 5], orderTime: [30, 600],
   tenCount: [10, 80], tenTime: [30, 600],
-  drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1],
+  drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1], drawMiss: [0, 50],
   bellRounds: [5, 40], bellSpeed: [1, 3],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
   teamMode: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
@@ -510,7 +510,7 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
     out.grade = out.teamInfo[0].g;
   } else out.teamInfo = [];
   delete out.school2;
-  // 그림 맞히기: 주제와 선생님 문제
+  // 낙서 탐정: 주제와 선생님 문제
   if (input && typeof input.drawTopics === 'string') out.drawTopics = input.drawTopics;
   if (input && typeof input.drawWords === 'string') out.drawWords = input.drawWords;
   out.drawWords = String(out.drawWords || '').slice(0, 2000);
@@ -605,7 +605,7 @@ function computeTeamStandings(players, stats, settings) {
     if (!t) continue;
     const s = normalizeStats(stats && stats[id]);
     t.total += s.score; t.wins += s.wins; t.count += 1;
-    // 단체 게임(그림 맞히기)은 경기가 없어서 '1인당 평균'으로 겨뤄요
+    // 단체 게임(낙서 탐정)은 경기가 없어서 '1인당 평균'으로 겨뤄요
     t.games += isParty(settings.game) ? 1 : s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
     t.members.push({ id, name: p.name, score: s.score });
   }

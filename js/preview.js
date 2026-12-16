@@ -422,7 +422,7 @@ const PREVIEW_DEMOS = {
     p.cap('물방울을 <b>먼저 다 터뜨리면</b> 승리! 🎉');
     await p.sleep(2000);
   },
-  /* ---------- 그림 맞히기 ---------- */
+  /* ---------- 낙서 탐정 ---------- */
   async draw(p) {
     p.add('pv-turn', `<span class="on">🖌 ${PV_A} 그리는 중</span><span>🙋 친구들이 맞혀요</span>`);
     const mask = p.add('pv-dmask', drawMaskHtml('○○○') + '<small>3글자</small>');
@@ -478,11 +478,11 @@ const PREVIEW_DEMOS = {
     p.cap('찾았다! 🔴 3 + 5 + 2 = 10 → 🔔 <b>땡!</b>');
     await p.sleep(900);
     stage.innerHTML = bellCardsHtml({ cards: screens[2] }, [0, 3, 5]);
-    res.innerHTML = `<span>🥇 ${PV_A} <b>+3</b></span><span>🥈 ${PV_B} <b>+2</b></span><span>🥉 🐼 지우 <b>+1</b></span><span class="bad">❌ 🦊 민수 <b>−2</b></span>`;
-    p.cap('빨리 누른 순서로 <b>3·2·1점</b>, 조건이 안 맞는데 누르면 <b>−2점</b>!');
+    res.innerHTML = `<span>🥇 ${PV_A} <b>+5</b></span><span>🥈 ${PV_B} <b>+4</b></span><span>🥉 🐼 지우 <b>+3</b></span><span class="bad">❌ 🦊 민수 <b>쉬어요</b></span>`;
+    p.cap('빨리 누른 순서로 <b>5·4·3·2·1점</b>, 잘못 누르면 <b>그 라운드는 쉬어요</b>!');
     await p.sleep(2400);
     bell.classList.remove('ring');
-    p.cap('🌟 미션 체인지: 라운드마다 <b>미션이 바뀌어요</b> (과일·도형·곱셈·기억·함정 💣…)');
+    p.cap('🌟 미션 체인지: 라운드마다 <b>미션이 바뀌어요</b> (과일·주사위·동전·시계·글자색·함정 💣…)');
     await p.sleep(2400);
   },
 };

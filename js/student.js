@@ -614,10 +614,11 @@ function renderLobby() {
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 틀려도 괜찮아요, 계속 써 보세요.<br>시간이 반쯤 지나면 💡첫 글자 힌트가 나와요.</div>` : '')
     + (g === 'draw' ? `<div class="lobby-rule">🎨 한 명이 그리고, 모두가 맞혀요! 내 차례가 되면 <b>제시어가 나에게만</b> 보여요. 글자는 쓰면 안 돼요 ✋<br>
         맞히는 친구는 <b>○○ ○○○</b>처럼 글자 수와 띄어쓰기를 보고 정답을 써서 외쳐요. 빨리 맞힐수록 점수가 커요!<br>
+        ${Number(room.settings.drawMiss) ? `🕵️ 탐정은 신중하게! <b>틀린 답을 내면 −${Number(room.settings.drawMiss)}점</b>이에요. 대충 찍지 말고 잘 보고 써요.<br>` : ''}
         그린 친구도 많은 친구가 맞힐수록 점수를 받아요. 알아보기 쉽게 그려 주세요 🖌</div>` : '')
     + (g === 'bell' ? `<div class="lobby-rule">🔔 모두에게 똑같은 카드가 나오고, 몇 초마다 바뀌어요. 라운드마다 <b>미션</b>이 나와요 (예: 같은 색 숫자의 합이 10이면 땡!)<br>
-        조건이 맞는 순간 <b>🔔 종</b>을 눌러요! 맞게 누른 친구 중 <b>빨리 누른 순서로 3·2·1점</b>.<br>
-        조건이 안 맞는데 누르면 <b>−2점</b>이에요 😱 마구 누르지 말고 잘 보고 누르세요! (컴퓨터는 스페이스바로도 눌러요)</div>` : '')
+        조건이 맞는 순간 <b>🔔 종</b>을 눌러요! 맞게 누른 친구 중 <b>빨리 누른 순서로 1등 5점 · 2등 4점 · 3등 3점 · 4등 2점 · 5등 1점</b>.<br>
+        조건이 안 맞는데 누르면 <b>그 라운드는 더 못 눌러요</b> 😱 마구 누르지 말고 잘 보고 누르세요! (컴퓨터는 스페이스바로도 눌러요)</div>` : '')
     + (g === 'flag' ? `<div class="lobby-rule">🏳️ 국기를 보고 <b>나라 이름</b>을 맞혀요! (예: 🇰🇷 → 대한민국)<br>
         친구보다 <b>먼저</b> 쓰고 Enter 하면 1점! 띄어쓰기는 상관없어요.<br>대륙과 글자 수를 알려 주고, 시간이 반쯤 지나면 💡초성 힌트가 나와요.</div>` : '')
 ;
@@ -873,7 +874,7 @@ function renderStand() {
     const mt = myTeam();
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
       ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 그림 맞히기 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${party === 'bell' ? `✅ ${st.wins}번 정답 · ❌ ${st.losses}번 실수` : `✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림`}</p>`
         : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${st.score}점 · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
@@ -930,7 +931,7 @@ function bellFrameS() {
   } else if (st.phase === 'reveal') {
     box.innerHTML = bellCardsHtml(sc[b.hit], bellCheck(b, b.hit).hl || []);
     const mine = (b.res || {})[uid];
-    soundOnce('sb-rev-' + b.rk, mine && mine.o && mine.o <= 3 ? 'win' : mine && mine.p < 0 ? 'lose' : mine && mine.o ? 'correct' : 'timeout');
+    soundOnce('sb-rev-' + b.rk, mine && mine.o && mine.o <= 3 ? 'win' : mine && mine.bad ? 'lose' : mine && mine.o ? 'correct' : 'timeout');
   }
   bellButtonS(st);
   renderBellMsg(st);
@@ -949,16 +950,16 @@ function renderBellMsg(st) {
     const c = bellCheck(b, b.hit);
     const x = (b.res || {})[uid];
     let mine = '😅 이번 라운드는 못 눌렀어요';
-    if (x && x.o) mine = `${['🥇 1등!', '🥈 2등!', '🥉 3등!'][x.o - 1] || `✅ ${x.o}번째로 맞혔어요`} <small>${bellSec(x.rt)}</small>`;
-    if (x && x.bad) mine += ` · ❌ 실수 ${x.bad}번`;
-    if (x) mine += ` <b class="${x.p < 0 ? 'neg' : 'pos'}">${bellPts(x.p)}점</b>`;
+    if (x && x.o) mine = `${x.o <= 5 ? `${bellMedal(x.o)} ${x.o}등!` : `✅ ${x.o}번째로 맞혔어요`} <small>${bellSec(x.rt)}</small>`;
+    if (x && x.bad) mine = '❌ 잘못 눌러서 이번 라운드는 쉬었어요';
+    if (x && x.p > 0) mine += ` <b class="pos">${bellPts(x.p)}점</b>`;
     el.className = 'sb-msg rev';
     el.innerHTML = `<div class="sb-why">🔔 ${esc(c.why || '')}</div><div class="sb-mine">${mine}</div>`;
     return;
   }
   el.className = 'sb-msg' + (SB.fb ? (SB.fb.ok ? ' ok' : ' bad') : '');
   if (SB.fb && SB.fb.ok) el.innerHTML = `✅ 맞았어요! <small>${bellSec(SB.fb.rt)}</small> · 순위는 라운드가 끝나면 나와요`;
-  else if (SB.fb && SB.fb.i === st.i) el.innerHTML = `❌ ${SB.fb.bomb ? '💣 폭탄이 있었어요!' : '조건이 안 맞아요!'} −2점 · 다음 카드를 잘 보세요`;
+  else if (SB.fb) el.innerHTML = `❌ ${SB.fb.bomb ? '💣 폭탄이 있었어요!' : '조건이 안 맞아요!'} 이번 라운드는 여기까지 · 다음 라운드에서 다시 도전!`;
   else if (st.phase === 'intro') el.innerHTML = '미션을 잘 읽어 두세요! 곧 카드가 나와요';
   else if (st.phase === 'wait') el.innerHTML = '';
   else el.innerHTML = '<span class="muted">조건이 맞는 순간 🔔 종을 눌러요! (스페이스바도 돼요)</span>';
@@ -973,7 +974,7 @@ async function pressBell() {
   SB.pressed[i] = true;
   const c = bellCheck(b, i);
   const ok = !!c.ok;
-  if (ok) SB.done = true;            // 맞혔으면 이번 라운드는 끝 (다음 카드에서 실수하지 않게)
+  SB.done = true;                    // 한 라운드에 한 번만: 맞혔으면 끝, 틀려도 이번 라운드는 쉬어요
   SB.fb = { i, ok, rt, bomb: !!c.bomb };
   sfx(ok ? 'bell' : 'wrong');
   if (navigator.vibrate) navigator.vibrate(ok ? 30 : [40, 40, 40]);
@@ -1009,7 +1010,7 @@ function renderBell() {
   if (!SB.anim) SB.anim = setInterval(bellFrameS, 50);
 }
 
-/* ---------- 🎨 그림 맞히기 ---------- */
+/* ---------- 🎨 낙서 탐정 ---------- */
 const SD = {
   key: null, tid: null, subs: [], board: null, boardTid: null, secret: null, nextKey: 0,
   lastSend: 0, pending: null, pendT: null, toolsFor: null, feedSeen: new Set(),
@@ -1064,7 +1065,7 @@ async function sendGuess() {
   inp.value = '';
   inp.focus();
   const gid = now.toString(36) + Math.random().toString(36).slice(2, 6);
-  SD.pending = { w, at: now, tid: t.tid };
+  SD.pending = { w, at: now, tid: t.tid, gid };
   renderDrawMsg();
   clearTimeout(SD.pendT);
   SD.pendT = setTimeout(() => { if (room && room.state === 'draw') renderDrawMsg(); }, 2200);
@@ -1092,12 +1093,14 @@ function renderDrawMsg() {
   if (p && p.tid === t.tid && t.phase === 'draw') {
     if (Date.now() - p.at < 2000) el.innerHTML = `“${esc(p.w)}” 외쳤어요… 🤔`;
     else {
-      el.innerHTML = `<span class="sd-no">❌ “${esc(p.w)}”는 아니에요. 다시 해 봐요!</span>`;
+      const pen = (t.pen || {})[p.gid] ? Number(room.settings.drawMiss) || 0 : 0;
+      el.innerHTML = `<span class="sd-no">❌ “${esc(p.w)}”는 아니에요${pen ? ` <b>−${pen}점</b>` : ''}. 잘 보고 다시 해 봐요!</span>`;
       if (!p.told) { p.told = true; sfx('wrong'); }
     }
     return;
   }
-  el.innerHTML = t.phase === 'draw' ? '<span class="muted">글자 수와 띄어쓰기를 보고 맞혀 봐요</span>' : '';
+  const miss = Number(room.settings.drawMiss) || 0;
+  el.innerHTML = t.phase === 'draw' ? `<span class="muted">글자 수와 띄어쓰기를 보고 맞혀 봐요${miss ? ` · 틀리면 −${miss}점이니 대충 찍지 마세요!` : ''}</span>` : '';
 }
 
 function bindDrawTools(t) {
@@ -1194,7 +1197,7 @@ function renderDraw() {
 function drawFeedHtmlS(feed) {
   const list = Object.values(feed || {}).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-30);
   if (!list.length) return '<p class="muted small">정답을 외치면 여기에 나와요</p>';
-  return list.map((f) => `<div class="dw-f ${f.ok ? 'ok' : f.near ? 'near' : ''} ${f.u === uid ? 'me' : ''}">${f.ok ? `✅ <b>${esc(f.n)}</b> 정답!` : f.near ? `🔥 <b>${esc(f.n)}</b> 아깝다!` : `<b>${esc(f.n)}</b> ${esc(f.w || '')}`}</div>`).join('');
+  return list.map((f) => `<div class="dw-f ${f.ok ? 'ok' : f.near ? 'near' : ''} ${f.u === uid ? 'me' : ''}">${f.ok ? `✅ <b>${esc(f.n)}</b> 정답!` : f.near ? `🔥 <b>${esc(f.n)}</b> 아깝다!` : `<b>${esc(f.n)}</b> ${esc(f.w || (f.m ? '❌' : ''))}${f.m ? ` <small class="neg">−${f.m}</small>` : ''}`}</div>`).join('');
 }
 
 if (F.EMU) window.__ge = () => ge;   // 개발용 테스트에서만

@@ -30,7 +30,7 @@ function hallTotals(hall, game) {
   return list;
 }
 
-/** 🌟 전체 탭에는 1:1 리그 종목만 더해요 (🎨 그림 맞히기처럼 다 같이 하는 게임은 점수 단위가 달라서 자기 탭에만) */
+/** 🌟 전체 탭에는 1:1 리그 종목만 더해요 (🎨 낙서 탐정처럼 다 같이 하는 게임은 점수 단위가 달라서 자기 탭에만) */
 function hallGameMatch(L, game) {
   return game === 'all' ? !(typeof isParty === 'function' && isParty(L.game)) : L.game === game;
 }

@@ -1400,6 +1400,25 @@ body.board-mode .bl-grid { max-width: min(100%, calc((100vh - 360px) * var(--col
 .bl-m span { font-size: 60cqw; }
 .bl-b { background: #1f2937; border-color: #111827; }
 .bl-b span { font-size: 58cqw; }
+.bl-d { background: #fff; border-color: #cbd5e1; }
+.bl-d svg { width: 84%; height: 84%; fill: #1f2937; }
+.bl-d svg .one { fill: #dc2626; }
+.bl-o { background: #f8fafc; }
+.bl-o .coin { display: grid; place-items: center; border-radius: 50%; aspect-ratio: 1; font-weight: 900; color: #3f3f46; box-shadow: inset 0 0 0 4cqw rgba(255,255,255,.35), 0 3cqw 0 rgba(0,0,0,.12); }
+.bl-o .coin b { font-size: 26cqw; letter-spacing: -.04em; }
+.bl-o .c10 { width: 70%; background: radial-gradient(circle at 35% 30%, #f3c08a, #c2783a); color: #5a2e0b; }
+.bl-o .c50 { width: 74%; background: radial-gradient(circle at 35% 30%, #f8fafc, #a8b0bb); }
+.bl-o .c100 { width: 82%; background: radial-gradient(circle at 35% 30%, #f1f5f9, #94a3b8); }
+.bl-o .c500 { width: 92%; background: radial-gradient(circle at 35% 30%, #fff7d6, #c9a646); color: #5b4708; }
+.bl-a svg { width: 74%; height: 74%; fill: var(--c); }
+.bl-q svg { width: 92%; height: 92%; }
+.bl-q .face { fill: #fff; stroke: #334155; stroke-width: 4; }
+.bl-q line { stroke: #64748b; stroke-width: 2; stroke-linecap: round; }
+.bl-q .hh { stroke: #0f172a; stroke-width: 7; }
+.bl-q .mh { stroke: #dc2626; stroke-width: 4.5; }
+.bl-q text { font-size: 13px; font-weight: 800; fill: #334155; text-anchor: middle; font-family: inherit; }
+.bl-q circle:not(.face) { fill: #0f172a; }
+.bl-w span { font-size: 30cqw; font-weight: 900; letter-spacing: -.03em; }
 .bl-card.hl { outline: 4px solid var(--gold); outline-offset: -1px; animation: blHl .9s ease-in-out infinite alternate; position: relative; z-index: 1; }
 .bl-grid:has(.hl) .bl-card:not(.hl) { opacity: .28; filter: grayscale(1); }
 @keyframes blIn { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }

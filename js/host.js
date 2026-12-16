@@ -40,6 +40,7 @@ const FIELDS = [
   { k: 'drawTurns', games: 'draw', label: '몇 번 그릴까요', options: [[0, '모두 한 번씩'], [5, '5번'], [10, '10번'], [15, '15번'], [20, '20번'], [30, '30번']] },
   { k: 'drawHint', games: 'draw', label: '첫 글자 힌트', options: [[1, '절반 지나면'], [0, '안 줘요']] },
   { k: 'drawShow', games: 'draw', label: '틀린 답', options: [[1, '큰 화면에 보여요'], [0, '숨겨요']] },
+  { k: 'drawMiss', games: 'draw', label: '틀린 답 감점', options: [[10, '−10점'], [20, '−20점'], [5, '−5점'], [0, '감점 없음']] },
   { k: 'bellMode', games: 'bell', label: '미션', str: true, options: Object.entries(BELL_MODES).map(([k, [ic, t]]) => [k, `${ic} ${t}`]) },
   { k: 'bellRounds', games: 'bell', label: '라운드 수', options: [[10, '10라운드'], [12, '12라운드'], [15, '15라운드'], [20, '20라운드']] },
   { k: 'bellSpeed', games: 'bell', label: '카드 바뀌는 빠르기', options: [[1, '🐢 느리게'], [2, '🐰 보통'], [3, '🐆 빠르게']] },
@@ -66,7 +67,7 @@ function formHtml(prefix, settings) {
     // 종목을 따로 적지 않은 칸(라운드·점수)은 1:1 리그 종목에서만 보여요
     return `<label data-game="${f.games || LEAGUE_KEYS}">${f.label}<span class="inp">${ctrl}</span></label>`;
   }).join('');
-  // 🎨 그림 맞히기: 제시어 주제 + 선생님 문제
+  // 🎨 낙서 탐정: 제시어 주제 + 선생님 문제
   const tl = drawTopicList(settings.drawTopics || DEFAULT_SETTINGS.drawTopics);
   const drawBox = `<div class="dw-topics" data-game="draw">
       <div class="dwt-head"><b>제시어 주제</b> <small>여러 개 골라도 돼요</small></div>
@@ -83,11 +84,11 @@ function formHtml(prefix, settings) {
         <small class="ts-hint">2~${MAX_TEAMS}개 학급 · 다른 학교·다른 학년끼리도 돼요 · 학생은 이 학급들 중에서 자기 반만 골라요 · 결과는 🏫 <b>학급 명예의 전당</b>에 남아요</small></div>
     </div>`;
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>${drawBox}
-  <p class="muted small" data-game="draw">🎨 <b>그림 맞히기</b> (단체 게임): 한 명이 차례대로 뽑혀 휴대폰으로 그림을 그리고, 나머지 친구들이 정답을 써서 맞혀요. 정답은 글자 수와 띄어쓰기(속담은 조사도)가 ○ 모양으로 보여요.
-    빨리 맞힐수록 점수가 크고(1·2·3등 보너스), 그린 친구는 <b>맞힌 친구가 많을수록</b> 점수를 받아요. 선생님 화면을 TV에 띄워 다 같이 보세요!</p>
+  <p class="muted small" data-game="draw">🎨 <b>낙서 탐정</b> (단체 게임): 한 명이 차례대로 뽑혀 휴대폰으로 그림을 그리고, 나머지 친구들이 정답을 써서 맞혀요. 정답은 글자 수와 띄어쓰기(속담은 조사도)가 ○ 모양으로 보여요.
+    빨리 맞힐수록 점수가 크고(1·2·3등 보너스), 그린 친구는 <b>맞힌 친구가 많을수록</b> 점수를 받아요. 대충 찍지 않게 <b>틀린 답은 감점</b>(한 그림에 최대 5번)이에요. 선생님 화면을 TV에 띄워 다 같이 보세요!</p>
   <p class="muted small" data-game="bell">🔔 <b>브레인벨</b> (단체 게임): 모두에게 똑같은 카드가 나오고 몇 초마다 바뀌어요. 라운드마다 나오는 <b>미션 조건이 맞는 순간</b> 🔔 종을 눌러요!
-    맞게 누른 친구 중 <b>빠른 순서로 3·2·1점</b>, 조건이 안 맞는데 누르면 <b>−2점</b>. 빠르기는 각자 화면에 카드가 나온 뒤 누를 때까지의 시간으로 재서 인터넷이 느려도 공평해요.
-    라운드가 지날수록 카드가 많아지고 빨라져요. 🌟 미션 체인지는 라운드마다 미션이 바뀌어요.</p>
+    맞게 누른 친구 중 <b>빠른 순서로 1~5등까지 5·4·3·2·1점</b>. 잘못 누르면 감점은 없지만 <b>그 라운드는 더 못 눌러요</b>. 정답 카드가 언제 나올지, 카드가 몇 초 보일지도 매번 달라요. 빠르기는 각자 화면에 카드가 나온 뒤 누를 때까지의 시간으로 재서 인터넷이 느려도 공평해요.
+    라운드가 지날수록 카드가 많아지고 빨라져요. 🌟 미션 체인지는 라운드마다 미션이 바뀌어요 (숫자·과일·도형·주사위·동전·시계·화살표·동물·글자색 등 27가지).</p>
   <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
@@ -519,7 +520,7 @@ function enterHost(c) {
       onData();
     }));
   }
-  // 🎨 그림 맞히기: 지금 차례 · 정답 목록 · 기록 · 순서 · 나온 제시어 (그림·답은 syncDrawSubs에서 차례마다)
+  // 🎨 낙서 탐정: 지금 차례 · 정답 목록 · 기록 · 순서 · 나온 제시어 (그림·답은 syncDrawSubs에서 차례마다)
   for (const [key, path] of [['dturn', 'turn'], ['dfeed', 'feed'], ['dlog', 'log'], ['dorder', 'order'], ['dused', 'used']]) {
     R[key] = key === 'dturn' ? null : {};
     unsubs.push(F.onValue(F.r(`${base}/draw/${path}`), (s) => {
@@ -1292,7 +1293,7 @@ async function transferPlayer(oldId, newId) {
     if (R.meta.restIds && R.meta.restIds[oldId]) { up[`meta/restIds/${oldId}`] = null; up[`meta/restIds/${newId}`] = true; }
   }
   if (R.players[oldId].team) up[`players/${newId}/team`] = R.players[oldId].team;
-  // 🎨 그림 맞히기: 그리는 차례 · 맞힌 기록 · 순서도 새 접속으로
+  // 🎨 낙서 탐정: 그리는 차례 · 맞힌 기록 · 순서도 새 접속으로
   const dt = R.dturn;
   if (dt && dt.tid) {
     if (dt.drawer === oldId) { up['draw/turn/drawer'] = newId; DW.offSince = 0; }
@@ -1915,7 +1916,7 @@ function renderStand() {
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
     const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · 경기당 평균 점수`}</p>` : '';
-    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 그림 맞히기 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
+    $('standHead').innerHTML = `${teamHead}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 낙서 탐정 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin) : podium(room.standings)}
       ${canFinal ? `<div class="final-call">
           <div class="fc-title">리그가 끝났어요. 마지막 승부를 골라 주세요</div>
@@ -2094,12 +2095,13 @@ function renderWatch() {
   tickDeadlines();
 }
 
-/* ---------- 🎨 그림 맞히기 (단체 게임) ----------
+/* ---------- 🎨 낙서 탐정 (단체 게임) ----------
    draw/turn: 지금 차례 (모두 봐요) · draw/secret/{tid}: 제시어 (그리는 사람 · 선생님 화면만 받아요)
    draw/strokes/{tid}: 그림 조각 · draw/guess/{tid}: 학생들이 외친 답 (선생님 화면이 채점) · draw/skip/{tid}: 그리는 사람의 '문제 바꾸기'
    draw/feed: 큰 화면에 보이는 정답 외치기 · draw/log: 차례별 기록 · draw/used: 이미 나온 제시어 · draw/order: 그리는 순서 */
+const DRAW_MISS_MAX = 5;
 const DRAW_READY_MS = 3500, DRAW_SWAP_READY_MS = 2500, DRAW_REVEAL_MS = 7000, DRAW_OFF_MS = 12000;
-const DW = { tid: null, subs: [], seen: new Set(), solved: {}, busy: false, offSince: 0, board: null, boardTid: null, peek: false, feedSeen: new Set(), waitToast: 0 };
+const DW = { tid: null, subs: [], seen: new Set(), solved: {}, pen: {}, busy: false, offSince: 0, board: null, boardTid: null, peek: false, feedSeen: new Set(), waitToast: 0 };
 const drawRid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 const drawHash = (w) => { let h = 5381; for (const ch of String(w)) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0; return 'w' + h.toString(36); };
 const drawShuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -2111,7 +2113,7 @@ function syncDrawSubs() {
   const tid = (t && t.tid) || null;
   if (tid === DW.tid) return;
   DW.subs.forEach((u) => u()); DW.subs = [];
-  DW.tid = tid; DW.seen = new Set(); DW.solved = {}; DW.offSince = 0;
+  DW.tid = tid; DW.seen = new Set(); DW.solved = {}; DW.pen = {}; DW.offSince = 0;
   R.dstrokes = {}; R.dguess = {}; R.dskip = null; R.dsecret = null;
   if (!tid) return;
   const base = `rooms/${code}/draw`;
@@ -2292,6 +2294,10 @@ function processDraw() {
   const solved = { ...(t.solved || {}), ...DW.solved };
   let order = Object.keys(solved).length;
   const span = Math.max(1, t.endAt - t.startAt);
+  // 틀린 답 감점: 차례마다 한 사람 최대 DRAW_MISS_MAX번 (감점한 답은 turn/pen에 남겨서 새로고침해도 두 번 깎지 않아요)
+  const miss = Number(room.settings.drawMiss) || 0;
+  const penned = { ...(t.pen || {}), ...DW.pen };
+  const missOf = (u) => Object.values(penned).filter((v) => v === u).length;
   const up = {};
   for (const k of keys) {
     DW.seen.add(k);
@@ -2312,8 +2318,18 @@ function processDraw() {
     } else {
       // 정답이 들어 있는 답(예: '고양이야')은 글자를 가리고 '아깝다!'로만 보여 줘요
       const near = alts.some((a) => drawNorm(a).length >= 2 && drawNorm(x.w).includes(drawNorm(a)));
+      const pen = !near && miss > 0 && !penned[k] && missOf(x.by) < DRAW_MISS_MAX ? miss : 0;
+      if (pen) {
+        penned[k] = DW.pen[k] = x.by;
+        up[`draw/turn/pen/${k}`] = x.by;
+        const S = normalizeStats(R.stats[x.by]);
+        S.score -= pen;
+        R.stats[x.by] = S;
+        up[`stats/${x.by}`] = S;
+      }
       if (near) up[`draw/feed/${k}`] = { u: x.by, n: name, near: true, t: x.t };
-      else if (room.settings.drawShow) up[`draw/feed/${k}`] = { u: x.by, n: name, w: x.w.slice(0, 30), t: x.t };
+      else if (room.settings.drawShow) up[`draw/feed/${k}`] = { u: x.by, n: name, w: x.w.slice(0, 30), t: x.t, ...(pen ? { m: pen } : {}) };
+      else if (pen) up[`draw/feed/${k}`] = { u: x.by, n: name, t: x.t, m: pen };
     }
   }
   // 큰 화면 목록은 최근 40개만
@@ -2367,7 +2383,7 @@ function drawFeedHtml(feed, limit = 40) {
   if (!list.length) return '<p class="muted small">정답을 외치면 여기에 나와요</p>';
   return list.map((f) => f.ok ? `<div class="dw-f ok">✅ <b>${esc(f.n)}</b> 정답! <small>+${f.p}</small></div>`
     : f.near ? `<div class="dw-f near">🔥 <b>${esc(f.n)}</b> 아깝다!</div>`
-    : `<div class="dw-f"><b>${esc(f.n)}</b> ${esc(f.w || '')}</div>`).join('');
+    : `<div class="dw-f"><b>${esc(f.n)}</b> ${esc(f.w || (f.m ? '❌' : ''))}${f.m ? ` <small class="neg">−${f.m}</small>` : ''}</div>`).join('');
 }
 function drawRevealHtml(t) {
   const solved = Object.entries(t.solved || {}).sort((a, b) => a[1].o - b[1].o);
@@ -2394,7 +2410,7 @@ function renderDraw() {
   const t = R.dturn || {};
   const s = room.settings;
   const goal = R.meta.drawGoal || 1;
-  $('dwTitle').textContent = `🎨 그림 맞히기 · ${t.n || 1}번째 그림${s.drawTurns > 0 ? ` / ${goal}` : goal > 1 ? ` (${goal}바퀴째)` : ''}`;
+  $('dwTitle').textContent = `🎨 낙서 탐정 · ${t.n || 1}번째 그림${s.drawTurns > 0 ? ` / ${goal}` : goal > 1 ? ` (${goal}바퀴째)` : ''}`;
   if (!DW.board) DW.board = new DrawBoard($('dwBoard'), { editable: false });
   if (DW.boardTid !== t.tid) {
     DW.board.reset();
@@ -2452,7 +2468,7 @@ $('btnDwSwap').onclick = () => {
 $('btnDwEnd').onclick = () => { if (requireActive()) endDrawTurn('teacher'); };
 $('btnDwFinish').onclick = () => {
   if (!requireActive()) return;
-  if (!confirm('그림 맞히기를 여기서 끝낼까요? 지금까지 점수로 순위가 정해져요.')) return;
+  if (!confirm('낙서 탐정을 여기서 끝낼까요? 지금까지 점수로 순위가 정해져요.')) return;
   // 그리는 중이었으면 지금까지 맞힌 만큼 그린 친구 점수도 주고 끝내요
   const t = R.dturn;
   (t && t.phase === 'draw' ? endDrawTurn('teacher') : Promise.resolve()).then(finishDraw);
@@ -2539,7 +2555,7 @@ async function judgeBell(why) {
   for (const [id, x] of Object.entries(res)) {
     const S = normalizeStats(R.stats[id]);
     S.score += x.p;
-    if (x.o) { S.wins += 1; S.winTimes.push(x.rt); ok += 1; if (x.o <= 3) top.push({ o: x.o, n: R.players[id].name, rt: x.rt, p: x.p }); }
+    if (x.o) { S.wins += 1; S.winTimes.push(x.rt); ok += 1; if (x.o <= 5) top.push({ o: x.o, n: R.players[id].name, rt: x.rt, p: x.p }); }
     if (x.bad) { S.losses += x.bad; bad += 1; }
     R.stats[id] = S;
     up[`stats/${id}`] = S;
@@ -2587,9 +2603,9 @@ function bellRevealHtml(b) {
   const bad = Object.values(res).filter((x) => x.bad).length;
   const nm = (id) => esc(R.players[id] ? R.players[id].name : '?');
   return `<div class="bl-why">🔔 ${esc(c.why || '')}</div>
-    <div class="bl-winners">${win.length ? win.slice(0, 3).map(([id, x]) => `<span class="bl-winner o${x.o}">${['🥇', '🥈', '🥉'][x.o - 1]} <b>${nm(id)}</b> <small>${bellSec(x.rt)} · ${bellPts(x.p)}</small></span>`).join('')
-      + (win.length > 3 ? `<span class="bl-more">✅ 그 밖에 ${win.length - 3}명도 맞혔어요</span>` : '') : '<span class="muted">아무도 못 눌렀어요 😅</span>'}</div>
-    <div class="bl-sub">${bad ? `❌ 잘못 누른 친구 ${bad}명 (−2점)` : '👏 잘못 누른 친구가 없어요'}${b.why === 'teacher' ? ' · ⏭ 선생님이 라운드를 끝냈어요' : ''}</div>
+    <div class="bl-winners">${win.length ? win.slice(0, 5).map(([id, x]) => `<span class="bl-winner o${x.o}">${bellMedal(x.o)} <b>${nm(id)}</b> <small>${bellSec(x.rt)} · ${bellPts(x.p)}</small></span>`).join('')
+      + (win.length > 5 ? `<span class="bl-more">✅ 그 밖에 ${win.length - 5}명도 맞혔어요</span>` : '') : '<span class="muted">아무도 못 눌렀어요 😅</span>'}</div>
+    <div class="bl-sub">${bad ? `❌ 잘못 눌러서 이번 라운드를 쉰 친구 ${bad}명` : '👏 잘못 누른 친구가 없어요'}${b.why === 'teacher' ? ' · ⏭ 선생님이 라운드를 끝냈어요' : ''}</div>
     ${b.nextAt && b.n < bellGoal() ? `<div class="bl-next">다음 라운드 <b data-deadline="${b.nextAt}" data-format="sec"></b></div>` : ''}`;
 }
 /** 화면(카드)만 다시 그리기: 시간에 따라 바뀌어요 */
@@ -2660,7 +2676,7 @@ function bellLogHtml() {
   return list.map((L) => `<div class="rr">
       <span class="wno">${L.n}R</span>
       <span class="bl-log-m">${bellMissionHtml({ ms: L.ms, tg: L.tg })}</span>
-      <span>${(L.top || []).map((t) => `${['🥇', '🥈', '🥉'][t.o - 1]} ${esc(t.n)}`).join(' ') || '<span class="muted">아무도 못 맞힘</span>'}</span>
+      <span>${(L.top || []).filter((t) => t.o <= 3).map((t) => `${bellMedal(t.o)} ${esc(t.n)}`).join(' ') || '<span class="muted">아무도 못 맞힘</span>'}</span>
       <span class="muted small">✅ ${L.ok}명 · ❌ ${L.bad}명</span>
     </div>`).join('');
 }
@@ -2674,10 +2690,10 @@ function downloadBellCsv() {
     for (const t of room.teamStandings) lines.push([t.rank, t.name, t.perGame, t.total, t.count]);
   }
   lines.push([]);
-  lines.push(['라운드', '미션', '1등', '2등', '3등', '맞힌 사람', '잘못 누른 사람']);
+  lines.push(['라운드', '미션', '1등', '2등', '3등', '4등', '5등', '맞힌 사람', '잘못 누른 사람']);
   for (const L of bellLogList()) {
     const t = (o) => { const x = (L.top || []).find((y) => y.o === o); return x ? `${x.n} (${bellSec(x.rt)})` : ''; };
-    lines.push([L.n, bellStrip(bellMissionHtml({ ms: L.ms, tg: L.tg })).trim(), t(1), t(2), t(3), L.ok, L.bad]);
+    lines.push([L.n, bellStrip(bellMissionHtml({ ms: L.ms, tg: L.tg })).trim(), t(1), t(2), t(3), t(4), t(5), L.ok, L.bad]);
   }
   saveCsv(lines, `${GAMES[room.settings.game]}_${room.code}_${new Date().toISOString().slice(0, 10)}.csv`);
 }
