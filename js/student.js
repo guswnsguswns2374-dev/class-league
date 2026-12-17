@@ -663,7 +663,7 @@ function playerPlate(m, color) {
 /** 경기가 끝났을 때 내 결과 배너 */
 function resultBanner(full) {
   const pts = full.points ? full.points[me.playerId] || 0 : 0;
-  const bonusTxt = full.bonus ? ` (보너스 ${full.bonus}점 포함)` : '';
+  const bonusTxt = full.bonus ? ` · ⚡보너스 ${full.bonus}` : '';
   if (full.stage === 'semi') {
     if (full.winner === me.playerId) {
       celebrateOnce('semi-' + full.id + '-' + room.code, 90);
@@ -867,7 +867,7 @@ function renderStand() {
   const party = isParty(room.settings.game) ? room.settings.game : false;
   const lastRes = st && st.results.length ? st.results[st.results.length - 1] : null;
   const resText = lastRes && lastRes.round === room.round
-    ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점)`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, R: `☕ ${room.round}라운드는 쉬었어요 (짝 없음)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
+    ? { W: `🎉 ${room.round}라운드 승리! (+${lastRes.pts}점${lastRes.b ? ` · ⚡보너스 ${lastRes.b}` : ''})`, L: `😢 ${room.round}라운드 패배 (+${lastRes.pts}점)`, D: `🤝 ${room.round}라운드 무승부 (+${lastRes.pts}점)`, B: `☕ ${room.round}라운드 부전승 (+${lastRes.pts}점)`, R: `☕ ${room.round}라운드는 쉬었어요 (짝 없음)`, '-': `${room.round}라운드 미참여` }[lastRes.type]
     : '';
   if (finished) {
     celebrateOnce('final-' + room.code + '-' + room.round + (fin ? '-champ' : ''), fin ? 160 : 120);
@@ -903,7 +903,7 @@ function renderStand() {
   if (party) return;
   const hist = st ? st.results : [];
   $('myHistory').innerHTML = `<h3>내 경기 기록</h3>` + (hist.length
-    ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : r.type === 'R' ? '쉼 (짝 없음)' : '')} <b>+${r.pts}</b></li>`).join('')}</ul>`
+    ? `<ul class="history">${hist.map((r) => `<li><span class="r r-${r.type === '-' ? 'x' : r.type}">${RESULT_LABEL[r.type]}</span> ${r.round}라운드 ${r.opp ? `vs ${esc(r.opp)}` : (r.type === 'B' ? '부전승' : r.type === 'R' ? '쉼 (짝 없음)' : '')} <b>+${r.pts}</b>${r.b ? ` <small>⚡${r.b}</small>` : ''}</li>`).join('')}</ul>`
     : '<p class="muted">아직 기록이 없어요.</p>');
 }
 

@@ -47,7 +47,7 @@ const FIELDS = [
   { k: 'autoNext', label: '다음 라운드 자동 시작', options: [[0, '끄기 (선생님이 직접 시작)'], [1, '켜기 (라운드가 끝나면 자동)']] },
   { k: 'autoDelay', label: '자동 시작까지 쉬는 시간', options: [[5, '5초'], [10, '10초'], [15, '15초'], [20, '20초'], [30, '30초'], [60, '1분']] },
   { k: 'winPts', label: '승리 점수', unit: '점' },
-  { k: 'speedBonus', label: '승리 보너스(최대)', unit: '점' },
+  { k: 'speedBonus', label: '⚡ 보너스(최대) · 동점일 때 순위', unit: '점' },
   { k: 'drawPts', label: '무승부 점수', unit: '점' },
   { k: 'lossPts', label: '패배(참여) 점수', unit: '점' },
   { k: 'byePts', label: '부전승 점수', unit: '점' },
@@ -95,7 +95,7 @@ function formHtml(prefix, settings) {
   <p class="muted small" data-game="bell">🔔 <b>브레인벨</b> (단체 게임): 모두에게 똑같은 카드가 나오고 몇 초마다 바뀌어요. 라운드마다 나오는 <b>미션 조건이 맞는 순간</b> 🔔 종을 눌러요!
     맞게 누른 친구 중 <b>빠른 순서로 1~5등까지 5·4·3·2·1점</b>. 잘못 누르면 감점은 없지만 <b>그 라운드는 더 못 눌러요</b>. 정답 카드가 언제 나올지, 카드가 몇 초 보일지도 매번 달라요. 빠르기는 각자 화면에 카드가 나온 뒤 누를 때까지의 시간으로 재서 인터넷이 느려도 공평해요.
     라운드가 지날수록 카드가 많아지고 빨라져요. 🌟 미션 체인지는 라운드마다 미션이 바뀌어요 (숫자·과일·도형·주사위·동전·시계·화살표·동물·글자색 등 27가지).</p>
-  <p class="muted small" data-game="omok">점수 = 승리 점수 + 보너스(오목을 빨리 완성할수록 큼). 순위는 총점 → 승수 → 평균 승리시간(짧을수록 위) 순으로 정해요.</p>
+  <p class="muted small" data-game="omok">점수 = 승 · 무 · 패 · 부전승 점수의 합이라 <b>이긴 횟수가 많을수록 점수가 높아요</b>. ⚡보너스(오목을 빨리 완성할수록 큼)는 점수에 더하지 않고, 점수가 같을 때 순위를 가려요. 순위는 점수 → ⚡보너스 → 평균 승리시간(짧을수록 위) 순이에요.</p>
   <p class="muted small" data-game="typing">☔ <b>단어 소나기</b>: 두 사람에게 같은 단어가 똑같이 떨어져요. 땅에 닿기 전에 입력하고 Enter! 놓치면 하트 💖가 줄고, 5콤보마다 상대에게 ⚡공격 단어를 보내요.
     하트가 먼저 다 떨어지면 패배(KO), 시간이 끝나면 점수가 높은 사람이 이겨요. 보너스 = KO는 빨리 이길수록, 시간 종료는 점수 차가 클수록 커요.</p>
   <p class="muted small" data-game="memory">🃏 <b>짝맞추기</b>: 두 사람이 같은 카드판을 번갈아 2장씩 뒤집어요. 짝을 맞히면 1점 + 한 번 더! 틀리면 상대 차례예요.
@@ -981,11 +981,13 @@ function endMatch(id, winnerId, reason, opts = {}) {
       const [win, lose, winName, loseName] = winnerId === m.black ? [B, W, bName, wName] : [W, B, wName, bName];
       bonus = Math.max(0, Math.round(opts.bonus || 0));
       if (opts.recordTime) win.winTimes.push(duration);
-      win.score += s.winPts + bonus; win.wins += 1;
+      // ⚡ 보너스는 점수에 더하지 않고 따로 모아요 (점수가 같을 때 순위를 가려요).
+      // 보너스를 점수에 더하면 '빨리 2번 이기고 1번 진' 학생이 '3번 이긴' 학생보다 점수가 높아질 수 있어서요.
+      win.score += s.winPts; win.wins += 1; win.bonus += bonus;
       lose.score += s.lossPts; lose.losses += 1;
-      win.results.push({ round: m.round, type: 'W', opp: loseName, pts: s.winPts + bonus });
+      win.results.push({ round: m.round, type: 'W', opp: loseName, pts: s.winPts, ...(bonus ? { b: bonus } : {}) });
       lose.results.push({ round: m.round, type: 'L', opp: winName, pts: s.lossPts });
-      points = { [winnerId]: s.winPts + bonus, [winnerId === m.black ? m.white : m.black]: s.lossPts };
+      points = { [winnerId]: s.winPts, [winnerId === m.black ? m.white : m.black]: s.lossPts };
     } else {
       B.score += s.drawPts; B.draws += 1; B.results.push({ round: m.round, type: 'D', opp: wName, pts: s.drawPts });
       W.score += s.drawPts; W.draws += 1; W.results.push({ round: m.round, type: 'D', opp: bName, pts: s.drawPts });
@@ -2821,15 +2823,15 @@ function downloadCsv() {
   if (isParty(room.settings.game)) return downloadDrawCsv();
   const rounds = room.round;
   const tmode = !!room.teamStandings;
-  const header = ['순위', ...(tmode ? ['반'] : []), '이름', ...(tmode ? ['경기당 점수'] : []), '점수', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
+  const header = ['순위', ...(tmode ? ['반'] : []), '이름', ...(tmode ? ['경기당 점수'] : []), '점수', '⚡보너스', '승', '무', '패', '부전승', ...(tmode ? ['쉼'] : []), '평균승리시간(초)'];
   for (let r = 1; r <= rounds; r++) header.push(`${r}R`);
   const lines = [header];
   for (const s of room.standings) {
     const rests = s.results.filter((x) => x.type === 'R').length;
-    const row = [s.rank, ...(tmode ? [s.team || ''] : []), s.name, ...(tmode ? [s.pg ?? ''] : []), s.score, s.wins, s.draws, s.losses, s.byes, ...(tmode ? [rests] : []), s.avgWinTime ?? ''];
+    const row = [s.rank, ...(tmode ? [s.team || ''] : []), s.name, ...(tmode ? [s.pg ?? ''] : []), s.score, s.bonus, s.wins, s.draws, s.losses, s.byes, ...(tmode ? [rests] : []), s.avgWinTime ?? ''];
     for (let r = 1; r <= rounds; r++) {
       const res = s.results.find((x) => x.round === r);
-      row.push(res ? `${RESULT_LABEL[res.type]}${res.opp ? '(' + res.opp + ')' : ''} ${res.pts}` : '');
+      row.push(res ? `${RESULT_LABEL[res.type]}${res.opp ? '(' + res.opp + ')' : ''} ${res.pts}${res.b ? ' ⚡' + res.b : ''}` : '');
     }
     lines.push(row);
   }
