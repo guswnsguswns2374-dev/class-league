@@ -1011,6 +1011,17 @@ table.manage select { padding: 6px; border: 1.5px solid var(--line-2); border-ra
 .tb-sub { grid-column: 2 / -1; font-size: .78rem; color: var(--muted); margin-top: -4px; }
 .tb-row.mine .tb-name { color: var(--tc); }
 .side-col .team-board .tb-row { grid-template-columns: 22px minmax(52px, 90px) minmax(0, 1fr) auto; gap: 2px 8px; }
+/* 🏐 세트제 · ⭐ 골든 라운드 · 🌟 보너스 매치 */
+.tb-total.tb-sets { font-size: 1.3rem; }
+.tb-total.tb-sets small { margin-left: 2px; }
+.tb-rounds { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.tb-rounds > small { color: var(--muted); font-size: .74rem; margin-right: 2px; }
+.tb-rd { font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--tint); color: var(--muted); white-space: nowrap; }
+.tb-rd.won { background: color-mix(in srgb, var(--tc) 16%, #fff); color: var(--tc); }
+.tb-rd.gold { box-shadow: inset 0 0 0 1.5px #f5b800; }
+.tb-rd.live { border: 1px dashed currentColor; background: #fff; }
+.tb-rd small { font-size: .68rem; }
+.match-card.star-card { border-color: #f5b800; box-shadow: 0 0 0 2px rgba(245, 184, 0, .35); }
 
 /* 선생님 대기실: 반별 명단 */
 .team-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; text-align: left; margin-bottom: 10px; }

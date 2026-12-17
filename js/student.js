@@ -465,6 +465,7 @@ function buildRoom() {
   const matches = Object.entries(R.matches || {})
     .map(([id, m]) => ({
       id, no: m.no, blackId: m.black, whiteId: m.white, game: m.game || 'omok', isFinal: !!m.isFinal, stage: m.stage || null,
+      star: !!m.star, gold: !!m.gold,
       blackName: R.players[m.black] ? R.players[m.black].name : m.blackName,
       whiteName: R.players[m.white] ? R.players[m.white].name : m.whiteName,
       status: m.status, winner: m.winner || null, reason: m.reason || '', duration: m.duration ?? null,
@@ -481,7 +482,7 @@ function buildRoom() {
     matches,
     byeId: meta.byeId || null,
     standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
-    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
+    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings), meta) : null,
     restIds: meta.restIds ? Object.keys(meta.restIds) : [],
     autoNextAt: meta.state === 'roundEnd' ? meta.autoNextAt || null : null,
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
@@ -719,7 +720,9 @@ function renderGame() {
     }
   } else if (mm) {
     const full = matchView(mm.id);
-    const pre = full && full.isFinal ? `${matchLabel(full)} · ` : '';
+    const rawM = R.matches && R.matches[mm.id];
+    const pre = full && full.isFinal ? `${matchLabel(full)} · `
+      : `${rawM && rawM.gold ? '⭐ <b>골든 라운드</b> · ' : ''}${rawM && rawM.star ? '🌟 <b>보너스 매치</b>(반 점수 2배) · ' : ''}`;
     const resignedBy = full && full.status === 'playing' && R.resign ? R.resign[full.id] : null;
     if (!full) bannerHtml = '경기 불러오는 중...';
     else if (resignedBy) {
@@ -792,7 +795,8 @@ function renderGame() {
   $('typingCol').classList.toggle('hidden', !typing);
   $('gameCol').classList.toggle('hidden', !other);
   $('gameCol').dataset.game = other ? m.game : '';
-  const title = m ? `${m.isFinal ? matchLabel(m) : `${m.round}라운드 · ${m.no}경기`}${spectatingId ? ' (관전)' : ''}` : '';
+  const rawT = m && R.matches ? R.matches[m.id] : null;
+  const title = m ? `${m.isFinal ? matchLabel(m) : `${rawT && rawT.gold ? '⭐ ' : ''}${m.round}라운드 · ${m.no}경기${rawT && rawT.star ? ' 🌟 보너스 매치' : ''}`}${spectatingId ? ' (관전)' : ''}` : '';
   const canLeaveWatch = !!spectatingId && !isFinalState;
   if (other) {
     const status = m.status === 'playing' && m.game !== 'chosung' && m.game !== 'flag' ? ` · ${gameStatusHtml(m)}` : '';

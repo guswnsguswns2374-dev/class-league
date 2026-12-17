@@ -77,7 +77,7 @@ function formHtml(prefix, settings) {
   const rows = teamRowsFor(settings);
   const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
-        <span><b>반 대항전</b><small>다른 반 친구하고만 경기하고, 반별 경기당 평균 점수로 승부를 가려요</small></span></label>
+        <span><b>반 대항전</b><small>다른 반 친구하고만 경기해요. 라운드마다 이긴 반이 🏐세트를 가져가요 (⭐마지막 라운드 2세트 · 🌟보너스 매치 2배)</small></span></label>
       <div class="ts-names"><div class="ts-head"><b>겨룰 학급</b><small>학교 · 학년 · 반</small></div>
         <div class="ts-rows" id="${prefix}_teamRows">${rows.map(teamRowHtml).join('')}</div>
         <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 학급 추가</button>
@@ -669,6 +669,7 @@ function buildRoom() {
   const matches = Object.entries(R.matches || {}).map(([id, m]) => {
     return {
       id, no: m.no, blackId: m.black, whiteId: m.white, game: m.game || 'omok', isFinal: !!m.isFinal, stage: m.stage || null,
+      star: !!m.star, gold: !!m.gold,
       blackName: nm(m.black, m.blackName), whiteName: nm(m.white, m.whiteName),
       status: m.status, winner: m.winner || null, reason: m.reason || '',
       moves: (m.game || 'omok') === 'omok' ? replayMoves(R.moves[id]).list.length : 0, duration: m.duration ?? null,
@@ -683,7 +684,7 @@ function buildRoom() {
     byeId: meta.byeId || null,
     byeName: meta.byeId ? nm(meta.byeId, '?') : null,
     standings: computeStandings(R.players, R.stats, R.presence, meta.prevRanks, sanitizeSettings(meta.settings)),
-    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings)) : null,
+    teamStandings: isTeamMode(meta.settings) ? computeTeamStandings(R.players, R.stats, sanitizeSettings(meta.settings), meta) : null,
     restIds: meta.restIds ? Object.keys(meta.restIds) : [],
     autoNextAt: meta.state === 'roundEnd' ? meta.autoNextAt || null : null,
     roundEndsAt: isLive(meta.state) ? meta.roundEndsAt || null : null,
@@ -973,6 +974,7 @@ function endMatch(id, winnerId, reason, opts = {}) {
   const B = normalizeStats(R.stats[m.black]);
   const W = normalizeStats(R.stats[m.white]);
   let points = {}, bonus = 0;
+  const setFlags = { ...(m.star ? { x: 2 } : {}), ...(m.gold ? { gr: 1 } : {}) };   // 🏐 반 대항 세트제 기록
   if (!opts.noScore) {
     B.opponents[m.white] = (B.opponents[m.white] || 0) + 1;
     W.opponents[m.black] = (W.opponents[m.black] || 0) + 1;
@@ -985,12 +987,12 @@ function endMatch(id, winnerId, reason, opts = {}) {
       // 보너스를 점수에 더하면 '빨리 2번 이기고 1번 진' 학생이 '3번 이긴' 학생보다 점수가 높아질 수 있어서요.
       win.score += s.winPts; win.wins += 1; win.bonus += bonus;
       lose.score += s.lossPts; lose.losses += 1;
-      win.results.push({ round: m.round, type: 'W', opp: loseName, pts: s.winPts, ...(bonus ? { b: bonus } : {}) });
-      lose.results.push({ round: m.round, type: 'L', opp: winName, pts: s.lossPts });
+      win.results.push({ round: m.round, type: 'W', opp: loseName, pts: s.winPts, ...(bonus ? { b: bonus } : {}), ...setFlags });
+      lose.results.push({ round: m.round, type: 'L', opp: winName, pts: s.lossPts, ...setFlags });
       points = { [winnerId]: s.winPts, [winnerId === m.black ? m.white : m.black]: s.lossPts };
     } else {
-      B.score += s.drawPts; B.draws += 1; B.results.push({ round: m.round, type: 'D', opp: wName, pts: s.drawPts });
-      W.score += s.drawPts; W.draws += 1; W.results.push({ round: m.round, type: 'D', opp: bName, pts: s.drawPts });
+      B.score += s.drawPts; B.draws += 1; B.results.push({ round: m.round, type: 'D', opp: wName, pts: s.drawPts, ...setFlags });
+      W.score += s.drawPts; W.draws += 1; W.results.push({ round: m.round, type: 'D', opp: bName, pts: s.drawPts, ...setFlags });
       points = { [m.black]: s.drawPts, [m.white]: s.drawPts };
     }
   } else {
@@ -1065,7 +1067,13 @@ async function startRound() {
   const now = Math.round(serverNow());
   const { pairs, bye, rests } = makePairings(connected, statsMap, teamMode ? teamOf : null);
   const matches = {};
-  pairs.forEach(([b, w], i) => { matches[`r${round}m${i + 1}`] = newMatch(i + 1, round, b, w, now, s); });
+  // 🏐 반 대항 세트제: 마지막 라운드는 ⭐골든 라운드(세트 2점), 라운드마다 한 경기는 🌟보너스 매치(반 점수 2배)
+  const setMode = isSetMode(s);
+  const gold = setMode && s.rounds >= 2 && round >= s.rounds;
+  const star = setMode && pairs.length >= 2 ? Math.floor(Math.random() * pairs.length) : -1;
+  pairs.forEach(([b, w], i) => {
+    matches[`r${round}m${i + 1}`] = newMatch(i + 1, round, b, w, now, s, { ...(gold ? { gold: 1 } : {}), ...(i === star ? { star: 1 } : {}) });
+  });
   const up = {
     ...clearedGameData(), matches,
     'meta/round': round, 'meta/state': 'playing', 'meta/roundStartedAt': now,
@@ -1912,8 +1920,8 @@ function buildGrid() {
   for (const s of room.matches) {
     const card = document.createElement('div');
     const typing = s.game !== 'omok';
-    card.className = 'match-card' + (s.isFinal ? ' final-card' : '') + (typing ? ' typing-card' : '');
-    card.innerHTML = `<div class="mc-head"><b>${matchLabel(s)}</b><span class="mc-stat"></span></div>
+    card.className = 'match-card' + (s.isFinal ? ' final-card' : '') + (typing ? ' typing-card' : '') + (s.star ? ' star-card' : '');
+    card.innerHTML = `<div class="mc-head"><b>${s.star ? `${s.no}경기 🌟×2` : matchLabel(s)}</b><span class="mc-stat"></span></div>
       ${typing ? '<div class="mc-typing"></div>' : '<div class="mc-board"></div>'}
       <div class="mc-names"></div>`;
     card.onclick = () => openWatch(s.id);
@@ -1983,7 +1991,8 @@ function renderPlay() {
     $('playProgress').textContent = f ? `${f.blackName} vs ${f.whiteName}` : '';
     $('btnFinishLeague').textContent = room.bracket ? '토너먼트 취소' : '결승 취소';
   } else {
-    $('playTitle').textContent = `${room.round}라운드 / 총 ${room.settings.rounds}라운드`;
+    const gold = room.matches.some((m) => m.gold);
+    $('playTitle').textContent = `${gold ? '⭐ 골든 라운드 · ' : ''}${room.round}라운드 / 총 ${room.settings.rounds}라운드`;
     $('playProgress').textContent = `경기 완료 ${done}/${room.matches.length}`;
     $('btnFinishLeague').textContent = '리그 종료';
   }
@@ -2033,7 +2042,7 @@ function renderStand() {
     const canSemis = canFinal && S.length >= 4;
     const pn = (p) => `${esc(p.name)} <small>${p.rank}위</small>`;
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
-    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · 경기당 평균 점수`}</p>` : '';
+    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1><p class="muted">${party ? `반 대항 ${GAMES[room.settings.game]} 결과 · 1인당 평균 점수` : `반 대항 ${room.round}라운드 결과 · ${room.teamStandings.map((t) => `${esc(t.name)} ${t.sets}세트`).join(' : ')}`}</p>` : '';
     const olyAll = oly && olyFinished(room.settings, room.oly);
     const olyNextG = oly && !olyAll ? olyList(room.settings)[olyIdx(room.oly) + 1] : null;
     const olyBox = oly ? `${olyPanelHtml(room.settings, room.oly)}<div class="btn-row oly-btns">
@@ -2087,7 +2096,7 @@ function renderStand() {
       <p class="muted">총 ${room.settings.rounds}라운드 중 ${room.round}라운드가 끝났어요.</p>
       ${room.autoNextAt ? `<div class="auto-count">⏭ <b data-deadline="${room.autoNextAt}" data-format="sec"></b> 뒤 ${room.round + 1}라운드가 자동으로 시작돼요</div>` : ''}
       <div class="btn-row">
-        <button id="btnNext" class="btn primary big">▶ ${room.round + 1}라운드 ${room.autoNextAt ? '지금 ' : ''}시작</button>
+        <button id="btnNext" class="btn primary big">▶ ${room.round + 1}라운드 ${room.autoNextAt ? '지금 ' : ''}시작${isSetMode(room.settings) && room.round + 1 >= room.settings.rounds ? ' · ⭐ 골든 라운드 (세트 2점)' : ''}</button>
         ${autoBtnHtml('btnAutoStand')}
         <button id="btnCsv" class="btn ghost">📥 CSV</button>
         <button id="btnFinish2" class="btn ghost danger">리그 종료</button>
@@ -2169,7 +2178,8 @@ function renderWatch() {
   const m = matchCache[watchId];
   if (!m) return;
   const typing = m.game !== 'omok';
-  const title = m.isFinal ? matchLabel(m) : `${m.round}라운드 · ${m.no}경기`;
+  const rawW = R.matches && R.matches[m.id];
+  const title = m.isFinal ? matchLabel(m) : `${rawW && rawW.gold ? "⭐ " : ""}${m.round}라운드 · ${m.no}경기${rawW && rawW.star ? " 🌟 보너스 매치" : ""}`;
   $('watchBoard').classList.toggle('hidden', typing);
   syncWatchEngine(m);
   if (typing && m.game !== 'typing') {
@@ -2837,8 +2847,9 @@ function downloadCsv() {
   }
   if (tmode) {
     lines.push([]);
-    lines.push(['반 순위', '반', '경기당 평균 점수', '합산 점수', '경기 수', '인원']);
-    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.perGame, t.total, t.games, t.count]);
+    lines.push(['반 순위', '반', '세트', '경기당 평균 점수', '합산 점수', '경기 수', '인원']);
+    for (const t of room.teamStandings) lines.push([t.rank, t.name, t.sets, t.perGame, t.total, t.games, t.count]);
+    if (room.teamStandings.log) for (const x of room.teamStandings.log) lines.push([`${x.r}R${x.gold ? ' ⭐골든' : ''}`, x.win.length ? x.win.join('·') : '무승부', x.win.length ? x.pts : 0]);
   }
   if (room.final) {
     lines.push([]);

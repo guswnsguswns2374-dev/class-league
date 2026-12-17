@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270103;
+const APP_VER = 20270104;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -362,7 +362,7 @@ function podium(list) {
 function matchLabel(m, short) {
   if (m.stage === 'semi') return short ? `4강 ${m.no}` : `🏅 4강 ${m.no}경기`;
   if (m.isFinal) return short ? '결승' : '🏆 결승전';
-  return `${m.no}경기`;
+  return `${m.no}경기${m.star ? (short ? ' 🌟' : ' · 🌟 보너스 매치') : ''}`;
 }
 /** 4강 토너먼트 대진표. br = meta/bracket, fin = meta/final */
 function bracketHtml(br, fin, meId) {
@@ -606,47 +606,95 @@ function teamTag(name, idx) {
 /** 반 대항 순위: 경기당 평균 점수(반 총점 ÷ 그 반이 치른 경기 수) 높은 순.
  *  반 인원이 달라도 공평하도록 쉼(0점)은 경기 수에 넣지 않아요.
  *  [{ name, idx, total, games, perGame, count, avg, wins, rank, members }] */
-function computeTeamStandings(players, stats, settings) {
-  const list = settings.teams.map((name, idx) => ({ name, idx, total: 0, games: 0, count: 0, wins: 0, members: [] }));
+/* 🏐 세트제 (1:1 게임 반 대항전)
+   라운드마다 그 라운드만 따로 반끼리 겨뤄요(그 라운드의 경기당 평균 점수). 1등 반이 세트 1점, ⭐ 골든 라운드(마지막 라운드)는 2점.
+   🌟 보너스 매치(라운드마다 랜덤으로 한 경기)는 그 라운드 반 점수에 2배로 들어가요. 개인 점수는 그대로예요.
+   결과 기록: results[].x = 2 (보너스 매치), results[].gr = 1 (골든 라운드)
+   순위: 세트 → 경기당 평균 점수 → 합산 점수. 한 번 점수가 벌어져도 라운드마다 새 승부라 따라잡을 수 있어요. */
+const isSetMode = (settings) => isTeamMode(settings) && !isParty(settings.game);
+function computeTeamStandings(players, stats, settings, meta) {
+  const list = settings.teams.map((name, idx) => ({ name, idx, total: 0, games: 0, count: 0, wins: 0, sets: 0, members: [] }));
+  const sets = isSetMode(settings);
+  const rounds = {};   // { 라운드: { gold, t: { 반: { s, g } } } }
   for (const [id, p] of Object.entries(players || {})) {
     const t = list.find((x) => x.name === teamOfPlayer(p, settings));
     if (!t) continue;
     const s = normalizeStats(stats && stats[id]);
     t.total += s.score; t.wins += s.wins; t.count += 1;
     // 단체 게임(낙서 탐정)은 경기가 없어서 '1인당 평균'으로 겨뤄요
-    t.games += isParty(settings.game) ? 1 : s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
+    const played = s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D');
+    t.games += isParty(settings.game) ? 1 : played.length;
     t.members.push({ id, name: p.name, score: s.score });
+    if (sets) for (const r of played) {
+      const R = rounds[r.round] || (rounds[r.round] = { gold: false, t: {} });
+      const w = Number(r.x) === 2 ? 2 : 1;
+      const x = R.t[t.name] || (R.t[t.name] = { s: 0, g: 0 });
+      x.s += (Number(r.pts) || 0) * w; x.g += w;
+      if (r.gr) R.gold = true;
+    }
   }
   for (const t of list) {
     t.avg = t.count ? Math.round(t.total / t.count) : 0;
     t.perGame = t.games ? Math.round(t.total / t.games * 10) / 10 : 0;
     t.members.sort((a, b) => b.score - a.score);
   }
-  list.sort((a, b) => b.perGame - a.perGame || b.total - a.total || a.idx - b.idx);
-  const same = (a, b) => a.perGame === b.perGame && a.total === b.total;
+  let log = null, live = null;
+  if (sets) {
+    const cur = Number(meta && meta.round) || 0, playing = !!(meta && meta.state === 'playing');
+    log = [];
+    for (const r of Object.keys(rounds).map(Number).sort((a, b) => a - b)) {
+      const R = rounds[r];
+      const avg = Object.entries(R.t).filter(([, x]) => x.g > 0).map(([n, x]) => [n, x.s / x.g]);
+      if (!avg.length) continue;
+      const best = Math.max(...avg.map((a) => a[1]));
+      const win = avg.filter((a) => Math.abs(a[1] - best) < 1e-9).map((a) => a[0]);
+      const draw = avg.length > 1 && win.length === avg.length;   // 모두 같으면 무승부 라운드
+      if (playing && r >= cur) { live = { r, gold: R.gold, lead: draw ? [] : win }; continue; }
+      const pts = R.gold ? 2 : 1;
+      if (!draw) for (const n of win) { const t = list.find((x) => x.name === n); if (t) t.sets += pts; }
+      log.push({ r, gold: R.gold, win: draw ? [] : win, pts });
+    }
+    list.sort((a, b) => b.sets - a.sets || b.perGame - a.perGame || b.total - a.total || a.idx - b.idx);
+  } else list.sort((a, b) => b.perGame - a.perGame || b.total - a.total || a.idx - b.idx);
+  const same = (a, b) => a.sets === b.sets && a.perGame === b.perGame && a.total === b.total;
   list.forEach((t, i) => { t.rank = i > 0 && same(list[i - 1], t) ? list[i - 1].rank : i + 1; });
+  list.sets = sets; list.log = log; list.live = live;
   return list;
 }
 /** 1등 반 이름 (공동 1위면 null) */
 function teamWinner(teams) {
-  if (!teams || !teams.length || teams[0].perGame <= 0) return null;
+  if (!teams || !teams.length || (teams[0].perGame <= 0 && !teams[0].sets)) return null;
   return teams.length < 2 || teams[1].rank > 1 ? teams[0].name : null;
 }
 /** 반 대항 점수판 (막대) */
 function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, finished = false, party = false } = {}) {
   if (!teams || !teams.length) return '';
+  const sets = !party && teams.sets;
+  const maxSet = sets ? Math.max(0, ...teams.map((t) => t.sets)) : 0;
   const max = Math.max(1, ...teams.map((t) => t.perGame));
   const lead = teamWinner(teams);
+  const colorOf = (n) => { const t = teams.find((x) => x.name === n); return TEAM_COLORS[(t ? t.idx : 0) % TEAM_COLORS.length]; };
   const rows = teams.map((t) => `<div class="tb-row ${t.name === myTeam ? 'mine' : ''} ${t.name === lead ? 'lead' : ''}" style="--tc:${TEAM_COLORS[t.idx % TEAM_COLORS.length]}">
       <span class="tb-rank">${t.rank}</span>
       <span class="tb-name">${esc(t.name)}${t.name === myTeam ? ' <small>우리 반</small>' : ''}</span>
-      <span class="tb-bar"><i style="width:${Math.round(t.perGame / max * 100)}%"></i></span>
-      <span class="tb-total"><small>${party ? '1인당' : '경기당'}</small> ${t.perGame}<small>점</small></span>
-      <span class="tb-sub">합산 ${t.total}점 · ${party ? '' : `${t.games}경기 · `}${t.count}명</span>
+      <span class="tb-bar"><i style="width:${sets && maxSet ? Math.round(t.sets / maxSet * 100) : sets ? 0 : Math.round(t.perGame / max * 100)}%"></i></span>
+      ${sets ? `<span class="tb-total tb-sets">🏐 ${t.sets}<small>세트</small></span>
+      <span class="tb-sub">경기당 ${t.perGame}점 · 합산 ${t.total}점 · ${t.games}경기 · ${t.count}명</span>`
+    : `<span class="tb-total"><small>${party ? '1인당' : '경기당'}</small> ${t.perGame}<small>점</small></span>
+      <span class="tb-sub">합산 ${t.total}점 · ${party ? '' : `${t.games}경기 · `}${t.count}명</span>`}
     </div>`).join('');
   const head = finished && lead ? `<div class="tb-win">🏆 <b>${esc(lead)}</b> 우승!</div>`
     : finished ? '<div class="tb-win">🤝 공동 1위!</div>' : '';
-  return `<div class="team-board-in"><div class="tb-title">${title} <small>· ${party ? '1인당' : '경기당'} 평균 점수로 순위를 정해요</small></div>${head}${rows}</div>`;
+  // 라운드별 세트 기록: 1R 3반 · 2R 무 · 3R ⭐4반(2세트) · 4R 진행 중
+  const chip = (x, liveChip) => {
+    const who = x.win.length ? x.win.map(esc).join('·') : x.lead && x.lead.length ? x.lead.map(esc).join('·') : liveChip ? '' : '무';
+    const c = (x.win || x.lead || [])[0];
+    return `<span class="tb-rd ${x.gold ? 'gold' : ''} ${liveChip ? 'live' : ''} ${c ? 'won' : ''}" ${c ? `style="--tc:${colorOf(c)}"` : ''}>${x.r}R ${x.gold ? '⭐' : ''}${liveChip ? (who ? `${who} 앞서는 중` : '진행 중') : who}${!liveChip && x.gold && x.win.length ? ' <small>+2</small>' : ''}</span>`;
+  };
+  const roundsLine = sets && ((teams.log && teams.log.length) || teams.live)
+    ? `<div class="tb-rounds"><small>라운드별 세트</small>${(teams.log || []).map((x) => chip(x)).join('')}${teams.live ? chip({ ...teams.live, win: [] }, true) : ''}</div>` : '';
+  const rule = sets ? '라운드마다 이긴 반이 세트 1점 (⭐골든 라운드 2점) · 세트가 같으면 경기당 평균' : `${party ? '1인당' : '경기당'} 평균 점수로 순위를 정해요`;
+  return `<div class="team-board-in"><div class="tb-title">${title} <small>· ${rule}</small></div>${head}${rows}${roundsLine}</div>`;
 }
 
 /** 한글 입력(조합 중) Enter가 브라우저마다 달라서 keydown + keyup 둘 다 확인 */
