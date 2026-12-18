@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270104;
+const APP_VER = 20270105;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
@@ -457,7 +457,7 @@ const DEFAULT_SETTINGS = {
   bellMode: 'mix', bellRounds: 12, bellSpeed: 2,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
-  oly: 0, olyGames: '',
+  oly: 0, olyGames: '', olyRnd: 0,
   autoNext: 0, autoDelay: 15,
 };
 const LIMITS = {
@@ -469,7 +469,7 @@ const LIMITS = {
   drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1], drawMiss: [0, 50],
   bellRounds: [5, 40], bellSpeed: [1, 3],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
-  teamMode: [0, 1], oly: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
+  teamMode: [0, 1], oly: [0, 1], olyRnd: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
 const MAX_TEAMS = 6;
 /** 반 이름 목록 정리: "1반, 2반" 또는 배열 → 겹치지 않는 2~6개 */
@@ -757,6 +757,58 @@ function olyMedals(settings, oly) {
   list.forEach((T, i) => { T.rank = i > 0 && same(list[i - 1], T) ? list[i - 1].rank : i + 1; });
   return list;
 }
+/** 🎲 랜덤 순서: idx번째 종목을 남은 종목 중에서 뽑아 그 자리로 옮겨요 → { g, games(새 순서 문자열), pool(뽑을 수 있던 종목) } */
+function olyPick(settings, idx) {
+  const list = olyList(settings), rest = list.slice(idx);
+  const g = rest[Math.floor(Math.random() * rest.length)];
+  return { g, games: list.slice(0, idx).concat([g], rest.filter((x) => x !== g)).join(','), pool: rest };
+}
+
+/* ---------------- 🎲 종목 룰렛 ----------------
+   meta/spin { g: 뽑힌 종목, p: 후보 종목 'a,b,c', at: 뽑은 시각(서버), t: 제목 }
+   선생님·학생 화면 모두 15초 안에 받은 새 룰렛이면 한 번만 보여 줘요. */
+function maybeGameSpin(spin) {
+  if (!spin || !spin.at || !GAMES[spin.g] || serverNow() - spin.at > 15000) return;
+  const key = String(spin.at);
+  try { if (sessionStorage.getItem('byeol.spin') === key) return; sessionStorage.setItem('byeol.spin', key); } catch (e) { return; }
+  gameSpinShow(spin.g, String(spin.p || '').split(',').filter((g) => GAMES[g]), spin.t);
+}
+function gameSpinShow(g, pool, title) {
+  pool = pool && pool.length >= 2 ? pool.slice() : Object.keys(GAMES);
+  if (!pool.includes(g)) pool.push(g);
+  document.querySelectorAll('.spin-ov').forEach((x) => x.remove());
+  const ov = document.createElement('div');
+  ov.className = 'spin-ov';
+  ov.innerHTML = `<div class="spin-box"><div class="spin-title">${esc(title || '🎲 다음 종목은…?')}</div>
+    <div class="spin-reel"><div class="spin-item"></div></div><div class="spin-sub">두구두구…</div></div>`;
+  document.body.appendChild(ov);
+  const item = ov.querySelector('.spin-item');
+  const steps = 20 + Math.floor(Math.random() * 6);
+  let i = 0, k = Math.floor(Math.random() * pool.length), prev = null;
+  const tick = () => {
+    i += 1;
+    let cur = i >= steps ? g : pool[(k + i) % pool.length];
+    if (i === steps - 1 && cur === g && pool.length > 1) cur = pool[(k + i + 1) % pool.length] === g ? pool[(k + i + 2) % pool.length] : pool[(k + i + 1) % pool.length];
+    if (cur === prev && i < steps && pool.length > 1) { k += 1; cur = pool[(k + i) % pool.length]; }
+    prev = cur;
+    item.innerHTML = `<span class="si-ic">${GAME_ICON[cur]}</span><span class="si-nm">${esc(GAMES[cur])}</span>`;
+    item.classList.remove('bump'); void item.offsetWidth; item.classList.add('bump');
+    if (typeof sfx === 'function') sfx(i >= steps ? 'fanfare' : 'click', true);
+    if (i >= steps) {
+      ov.classList.add('done');
+      ov.querySelector('.spin-sub').textContent = '이 종목으로 해요! 🎉';
+      if (typeof confetti === 'function') confetti(90);
+      const close = () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 450); };
+      ov.onclick = close;
+      setTimeout(close, 2800);
+      return;
+    }
+    const t = i / steps;
+    setTimeout(tick, 55 + 420 * t * t * t);
+  };
+  tick();
+}
+
 /** 끝난 종목 수 */
 const olyDone = (oly) => Object.values((oly && oly.res) || {}).filter(Boolean).length;
 const olyIdx = (oly) => Math.max(0, Number(oly && oly.idx) || 0);
@@ -764,6 +816,7 @@ const olyIdx = (oly) => Math.max(0, Number(oly && oly.idx) || 0);
 function olyStripHtml(settings, oly) {
   const games = olyList(settings), idx = olyIdx(oly), res = (oly && oly.res) || {};
   return `<div class="oly-strip">${games.map((g, i) => {
+    if (settings.olyRnd && !res[i] && i > idx) return `<span class="oly-ev rnd"><small>${i + 1}</small> 🎲 ?</span>`;   // 아직 안 뽑힌 종목
     const st = res[i] ? 'done' : i === idx ? 'now' : '';
     const win = res[i] ? Object.entries(olyRanks(res[i])).filter(([, r]) => r === 1).map(([t]) => t) : [];
     return `<span class="oly-ev ${st}"><small>${i + 1}</small> ${GAME_ICON[g]} ${esc(GAMES[g])}${win.length ? ` <em>🥇 ${esc(win.join('·'))}</em>` : ''}</span>`;
@@ -781,7 +834,8 @@ function olyBannerHtml(settings, oly) {
 function olyTableHtml(settings, oly, { compact = false, myTeam = null, title = '' } = {}) {
   const list = olyMedals(settings, oly);
   const games = olyList(settings), res = (oly && oly.res) || {};
-  const head = games.map((g, i) => `<th class="oly-g" title="${esc(GAMES[g])}">${GAME_ICON[g]}</th>`).join('');
+  const hide = (i) => settings.olyRnd && !res[i] && i > olyIdx(oly);
+  const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${GAME_ICON[g]}</th>`)).join('');
   const rows = list.map((T) => `<tr class="${T.name === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
       <td class="rk">${T.rank}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
       <td class="md">🥇 <b>${T.g}</b></td><td class="md">🥈 <b>${T.s}</b></td>${settings.teams.length >= 3 ? `<td class="md">🥉 <b>${T.b}</b></td>` : ''}
@@ -813,7 +867,7 @@ function olyPanelHtml(settings, oly, { myTeam = null } = {}) {
   } else head = `<div class="oly-ph">🏅 올림픽 <b>${idx + 1} / ${games.length}번째 종목</b> ${GAME_ICON[g]} ${esc(GAMES[g])} <span class="oly-cur">${curLine}</span></div>`;
   return `<div class="oly-panel ${all ? 'final' : ''}">${head}${olyStripHtml(settings, oly)}
     ${olyTableHtml(settings, oly, { myTeam, title: all ? '🏅 최종 메달표' : '🏅 지금까지 메달표' })}
-    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length ? `다음 종목: ${GAME_ICON[games[idx + 1]]} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 같은 반 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
+    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length && settings.olyRnd ? `다음 종목은 🎲 <b>룰렛으로 뽑아요!</b> (남은 ${games.length - idx - 1}종목 중 하나) · 같은 반 그대로 이어서 해요` : idx + 1 < games.length ? `다음 종목: ${GAME_ICON[games[idx + 1]]} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 같은 반 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
   </div>`;
 }
 

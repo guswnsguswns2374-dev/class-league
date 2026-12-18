@@ -549,6 +549,7 @@ function render() {
     return;
   }
   if (!room) { show('vLoading'); return; }
+  maybeGameSpin(R.meta.spin);
   setGameTag(room.settings.game);
   const st = myStanding();
   $('topInfo').innerHTML = `<span class="who">${esc(me.name)}</span>`

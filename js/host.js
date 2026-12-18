@@ -86,7 +86,8 @@ function formHtml(prefix, settings) {
           <label class="oly-toggle"><input type="checkbox" id="${prefix}_oly" ${settings.oly ? 'checked' : ''}>
             <span><b>🏅 올림픽으로 하기</b><small>여러 종목을 차례로 겨뤄 반별 메달을 모아요</small></span></label>
           <div class="oly-pick" id="${prefix}_olyPick" data-v="${esc(settings.olyGames || '')}">${Object.keys(GAMES).map((k) => `<button type="button" class="oly-chip" data-g="${k}"><i></i>${GAME_ICON[k]} ${GAMES[k]}</button>`).join('')}</div>
-          <small class="oly-hint">누른 순서대로 진행해요 (2~${OLY_MAX}종목) · 종목마다 설정은 왼쪽 위에서 그 종목을 눌러 바꿔요</small>
+          <label class="oly-rnd"><input type="checkbox" id="${prefix}_olyRnd" ${settings.olyRnd ? 'checked' : ''}> 🎲 <b>순서는 랜덤으로</b> <small>고른 종목 중에서 다음 종목을 룰렛으로 뽑아요</small></label>
+          <small class="oly-hint">누른 순서대로 진행해요 (2~${OLY_MAX}종목, 🎲 랜덤이면 순서는 상관없어요) · 종목마다 설정은 왼쪽 위에서 그 종목을 눌러 바꿔요</small>
         </div></div>
     </div>`;
   return `<div class="fh-games">${pick}${teamBox}</div><div class="fh-opts"><div class="form-grid">${fields}</div>${drawBox}
@@ -283,6 +284,8 @@ function readForm(prefix) {
   const oly = $(`${prefix}_oly`), op = $(`${prefix}_olyPick`);
   if (oly) out.oly = oly.checked ? 1 : 0;
   if (op) out.olyGames = op.dataset.v || '';
+  const orn = $(`${prefix}_olyRnd`);
+  if (orn) out.olyRnd = orn.checked ? 1 : 0;
   const dw = $(`${prefix}_drawWords`);
   if (dw) {
     out.drawWords = dw.value;
@@ -423,12 +426,17 @@ $('btnCreate').onclick = async () => {
     if (terr) { toast(terr, 4000); return; }
     const settings = sanitizeSettings(input);
     if (isOly(settings)) settings.game = olyList(settings)[0];   // 🏅 올림픽은 첫 종목부터
+    let firstSpin = null;
+    if (isOly(settings) && settings.olyRnd) {   // 🎲 랜덤 순서: 첫 종목도 룰렛으로
+      const pk = olyPick(settings, 0);
+      settings.olyGames = pk.games; settings.game = pk.g; firstSpin = pk.pool;
+    }
     if (settings.teamMode) {
       localStorage.setItem('byeol.teamInfo', JSON.stringify(settings.teamInfo));
       localStorage.setItem('byeol.school', settings.school); localStorage.setItem('byeol.grade', String(settings.grade));
     }
     const c = await createRoomWith(settings, chosenServer());
-    if (c) return enterHost(c);
+    if (c) { if (firstSpin) gameSpinShow(settings.game, firstSpin, '🏅 올림픽 첫 종목은…?'); return enterHost(c); }
     toast('방을 만들지 못했어요. 다시 시도해 주세요.');
   } catch (e) {
     toast(F.friendlyError(e), 5000);
@@ -1580,13 +1588,21 @@ function maybeSaveOly() {
 async function olyNext() {
   if (!requireActive()) return;
   const s = room.settings, list = olyList(s), idx = olyIdx(room.oly);
-  const next = list[idx + 1];
+  let next = list[idx + 1];
   if (!next) return;
   if (!(room.oly && room.oly.res && room.oly.res[idx]) && !confirm('이번 종목 결과(메달)가 아직 없어요. 그래도 다음 종목으로 넘어갈까요?')) return;
   lobbyFormFor = null;
   ending.clear();
-  const settings = sanitizeSettings({ game: next }, s);
-  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate({ 'meta/settings': settings, 'meta/oly/idx': idx + 1 })); }
+  const extra = { 'meta/oly/idx': idx + 1 };
+  let input = { game: next };
+  if (s.olyRnd) {   // 🎲 남은 종목 중에서 룰렛으로
+    const pk = olyPick(s, idx + 1);
+    next = pk.g; input = { game: next, olyGames: pk.games };
+    extra['meta/spin'] = { g: next, p: pk.pool.join(','), at: Math.round(serverNow()), t: `🏅 ${idx + 2}번째 종목은…?` };
+  }
+  const settings = sanitizeSettings(input, s);
+  extra['meta/settings'] = settings;
+  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate(extra)); }
   catch (e) { toast(F.friendlyError(e)); }
 }
 async function olyRestart() {
@@ -1594,9 +1610,37 @@ async function olyRestart() {
   if (!confirm('메달표를 지우고 올림픽을 첫 종목부터 다시 할까요?')) return;
   lobbyFormFor = null;
   ending.clear();
-  const settings = sanitizeSettings({ game: olyList(room.settings)[0] }, room.settings);
-  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate({ 'meta/settings': settings, 'meta/oly': null })); }
+  const extra = { 'meta/oly': null };
+  let input = { game: olyList(room.settings)[0] };
+  if (room.settings.olyRnd) {
+    const pk = olyPick(room.settings, 0);
+    input = { game: pk.g, olyGames: pk.games };
+    extra['meta/spin'] = { g: pk.g, p: pk.pool.join(','), at: Math.round(serverNow()), t: '🏅 올림픽 첫 종목은…?' };
+  }
+  extra['meta/settings'] = sanitizeSettings(input, room.settings);
+  try { await F.update(F.r(`rooms/${code}`), resetLeagueUpdate(extra)); }
   catch (e) { toast(F.friendlyError(e)); }
+}
+
+/** 🎲 랜덤 종목으로 이어서: 같은 학생들로, 이 방에서 아직 안 한 종목 중 하나를 룰렛으로 (다 했으면 지금 종목만 빼고) */
+async function randomNext() {
+  if (!requireActive()) return;
+  const cur = room.settings.game;
+  let played = String(R.meta.played || '').split(',').filter((g) => GAMES[g]);
+  if (!played.includes(cur)) played.push(cur);
+  let pool = Object.keys(GAMES).filter((g) => !played.includes(g));
+  if (!pool.length) { pool = Object.keys(GAMES).filter((g) => g !== cur); played = [cur]; }
+  if (!confirm('점수를 지우고 같은 학생들로 🎲 랜덤 종목 새 리그를 할까요?\n(이 방에서 이미 한 종목은 빼고 뽑아요 · 대기실에서 종목을 바꿀 수도 있어요)')) return;
+  const g = pool[Math.floor(Math.random() * pool.length)];
+  lobbyFormFor = null;
+  ending.clear();
+  const settings = sanitizeSettings({ game: g }, room.settings);
+  try {
+    await F.update(F.r(`rooms/${code}`), resetLeagueUpdate({
+      'meta/settings': settings, 'meta/played': [...played, g].join(','),
+      'meta/spin': { g, p: pool.join(','), at: Math.round(serverNow()), t: '🎲 다음 종목은…?' },
+    }));
+  } catch (e) { toast(F.friendlyError(e)); }
 }
 
 /** 라운드가 끝날 때마다 이번 리그 점수를 명예의 전당에 저장 (같은 리그는 덮어써서 두 번 더해지지 않아요) */
@@ -1820,6 +1864,7 @@ function render() {
     return;
   }
   if (!room) { show('vLoading'); return; }
+  maybeGameSpin(R.meta.spin);
   $('passiveNotice').classList.toggle('hidden', active || boardMode);
   setGameTag(room.settings.game);
   if (boardMode) {
@@ -2046,7 +2091,7 @@ function renderStand() {
     const olyAll = oly && olyFinished(room.settings, room.oly);
     const olyNextG = oly && !olyAll ? olyList(room.settings)[olyIdx(room.oly) + 1] : null;
     const olyBox = oly ? `${olyPanelHtml(room.settings, room.oly)}<div class="btn-row oly-btns">
-        ${olyNextG ? `<button id="btnOlyNext" class="btn primary big">▶ 다음 종목: ${GAME_ICON[olyNextG]} ${esc(GAMES[olyNextG])}</button>` : ''}
+        ${olyNextG ? `<button id="btnOlyNext" class="btn primary big">${room.settings.olyRnd ? '🎲 다음 종목 뽑기' : `▶ 다음 종목: ${GAME_ICON[olyNextG]} ${esc(GAMES[olyNextG])}`}</button>` : ''}
         ${olyAll ? '<button id="btnOlyRestart" class="btn ghost">🔁 올림픽 처음부터 다시</button>' : ''}</div>` : '';
     if (olyAll) celebrateOnce('oly-' + room.code + '-' + JSON.stringify(room.oly.res).length, 200);
     $('standHead').innerHTML = `${teamHead}${olyBox}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : bellG ? `<h1>🔔 브레인벨 끝! (${bellLogList().length}라운드)</h1>` : party ? `<h1>🎨 낙서 탐정 끝! (그림 ${Object.keys(R.dlog || {}).length}개)</h1>` : `<h1>🏁 리그 종료! (${room.round}라운드)</h1>`}
@@ -2072,11 +2117,13 @@ function renderStand() {
         ${bellG ? '<button id="btnMoreDraw" class="btn ghost">➕ 5라운드 더</button>' : party ? `<button id="btnMoreDraw" class="btn ghost">${room.settings.drawTurns > 0 ? `➕ ${room.settings.drawTurns}개 더 그리기` : '🔁 한 바퀴 더 (모두 한 번씩 더)'}</button>`
           : fin ? '' : '<button id="btnAddRound" class="btn ghost">+1 라운드 더 하기</button>'}
         <button id="btnReset" class="btn ghost">${oly ? '🔁 이 종목 다시 하기' : '같은 학생들로 새 리그'}</button>
+        ${oly ? '' : '<button id="btnRandomNext" class="btn ghost">🎲 랜덤 종목으로 이어서</button>'}
         <button id="btnDelete" class="btn ghost danger">🗑 리그 기록 삭제</button>
       </div>`;
     if (canFinal) $('btnFinal').onclick = startFinal;
     if (canSemis) $('btnSemis').onclick = startSemis;
     if ($('btnOlyNext')) $('btnOlyNext').onclick = olyNext;
+    if ($('btnRandomNext')) $('btnRandomNext').onclick = randomNext;
     if ($('btnOlyRestart')) $('btnOlyRestart').onclick = olyRestart;
     $('btnReset').onclick = async () => {
       if (!requireActive()) return;
