@@ -1,0 +1,388 @@
+/* ===========================================================
+   별별리그 · 아케이드 테마 (시즌 2)
+   크림 바탕 + 굵은 잉크 테두리 + 딱 떨어지는 그림자
+   style.css 다음에 불러와서 덮어써요.
+   =========================================================== */
+:root {
+  --bg: #fff3c4;
+  --card: #ffffff;
+  --ink: #1b1b3a;
+  --ink-2: #2e2e52;
+  --muted: #55557a;
+  --line: rgba(27, 27, 58, .2);
+  --line-2: rgba(27, 27, 58, .38);
+  --tint: #fff8dc;
+  --primary: #3d5afe;
+  --primary-d: #2336c9;
+  --primary-t: #dde3ff;
+  --pink: #ff5c8a;
+  --pink-d: #d6265a;
+  --mint: #2bd37a;
+  --mint-d: #0e7f44;
+  --lime: #b6f23a;
+  --sky: #3d9bff;
+  --butter: #ffc93c;
+  --butter-d: #b07800;
+  --peach: #ffb38a;
+  --red: #e0284f;
+  --green: #0e7f44;
+  --gold: #ffb800;
+  --star: #ffc93c;
+  --radius: 20px;
+  --bd: 3px solid var(--ink);
+  --bd2: 2.5px solid var(--ink);
+  --shadow: 5px 5px 0 var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+  --shadow-lg: 8px 8px 0 var(--ink);
+  --font-disp: 'Do Hyeon', var(--font-body);
+  --font-px: 'Press Start 2P', ui-monospace, monospace;
+  --font-cute: var(--font-disp);
+}
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(rgba(27, 27, 58, .07) 1.2px, transparent 1.3px);
+  background-size: 22px 22px;
+}
+::selection { background: var(--lime); }
+
+/* ---------- 글꼴: 제목·숫자는 도현체 ---------- */
+h1, h2, h3, .brand-name, .big-code, .btn, .score, .rank, .round-res, .pod-names, .champ-name,
+.tb-total, .tc-head b, .timer, .tg-score, .qz-tile, .qz-count, .mem-countdown, .tg-countdown, .my-rank b, .my-final b,
+.hero-title, .sec-title, .wno, .mc-head b, .pname, .tg-name, .lobby-wait, .spin-title, .si-nm, .oly-title b {
+  font-family: var(--font-disp); font-weight: 400; font-synthesis: none; letter-spacing: 0;
+}
+h1 { font-size: 2rem; }
+h2 { font-size: 1.7rem; }
+h3 { font-size: 1.3rem; }
+.vs, .tg-vs, .plates .vs, .mc-names .vs, .rr .vs, .fc-vs .vs, .final-vs .vs {
+  font-family: var(--font-px) !important; font-size: .62rem !important; text-transform: uppercase; color: var(--pink-d) !important;
+  font-weight: 400 !important; letter-spacing: 0; animation: none;
+}
+
+/* ---------- 상단바 ---------- */
+.topbar { background: var(--bg); border-bottom: var(--bd); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.brand { gap: 10px; }
+.brand-name { font-size: 1.7rem; line-height: 1; }
+.brand-icon { width: 40px; height: 40px; }
+.tag { background: #fff; border: var(--bd2); color: var(--ink); border-radius: 9px; font-weight: 700; }
+.host-tag { background: var(--ink); border-color: var(--ink); color: var(--lime); }
+.pill { background: #fff; border: var(--bd2); color: var(--ink); font-weight: 700; }
+.pill.gold, .online-pill.warn { background: #fff0c2; border-color: var(--ink); color: #6b4a00; }
+.online-pill.danger { background: #ffe0ea; border-color: var(--ink); }
+.badge { background: var(--ink); color: var(--lime); border-radius: 8px; }
+.icon-btn { border: var(--bd2); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow-sm); width: 40px; height: 40px; }
+.icon-btn:hover { background: var(--lime); }
+.icon-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.board-pill { background: var(--butter); color: var(--ink); }
+
+/* ---------- 카드 ---------- */
+.card, .board-col, .typing-col, .game-col, .modal-box, .sd-head, .bl-stage, .bl-result, .steps li, .hero-pv, .ig-card, .br-m {
+  border: var(--bd); box-shadow: var(--shadow); border-radius: 22px;
+}
+.card { padding: 24px; }
+.modal { background: rgba(27, 27, 58, .55); backdrop-filter: none; }
+.modal-box { border-width: 4px; box-shadow: var(--shadow-lg); border-radius: 26px; }
+.modal-close { border: var(--bd2); background: var(--pink); color: #fff; box-shadow: var(--shadow-sm); }
+
+/* ---------- 버튼 ---------- */
+.btn {
+  border: var(--bd); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); color: var(--ink);
+  font-size: 1.12rem; line-height: 1.2; padding: 10px 18px; transition: transform .08s, box-shadow .08s, background .12s;
+}
+.btn:hover:not(:disabled) { background: var(--tint); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.btn:disabled { opacity: .5; box-shadow: 2px 2px 0 var(--ink); }
+.btn.primary { background: var(--primary); border-color: var(--ink); color: #fff; box-shadow: 4px 4px 0 var(--ink); }
+.btn.primary:hover:not(:disabled) { background: #5671ff; }
+.btn.star { background: var(--butter); border-color: var(--ink); }
+.btn.star:hover:not(:disabled) { background: #ffd666; }
+.btn.danger { color: var(--red); border-color: var(--ink); }
+.btn.danger:hover:not(:disabled) { background: #ffe0ea; }
+.btn.small { font-size: .98rem; padding: 6px 12px; border-radius: 11px; border-width: 2.5px; box-shadow: var(--shadow-sm); }
+.btn.big { font-size: 1.45rem; padding: 14px; border-radius: 18px; box-shadow: var(--shadow); }
+#btnCreate, #btnStart, #btnJoin, #btnNext, #btnOlyNext, .btn.go {
+  background: var(--lime); color: var(--ink);
+}
+#btnCreate:hover:not(:disabled), #btnStart:hover:not(:disabled), #btnJoin:hover:not(:disabled), #btnNext:hover:not(:disabled), #btnOlyNext:hover:not(:disabled) { background: #c8ff5a; }
+.btn-row .btn.big { padding: 13px 28px; }
+.hall-btn { background: var(--butter); border-color: var(--ink); color: var(--ink); }
+.match-btn { background: #c9f5ff; border-color: var(--ink); color: var(--ink); }
+#btnResign.armed { background: var(--red); color: #fff; border-color: var(--ink); }
+.link-back { font-family: var(--font-body); }
+
+/* ---------- 입력 ---------- */
+.field { color: var(--ink); }
+.field input { border: var(--bd); border-radius: 14px; box-shadow: inset 0 3px 0 rgba(27, 27, 58, .08); }
+.field input:focus { border-color: var(--ink); box-shadow: 0 0 0 4px var(--lime); }
+#inCode { font-family: var(--font-disp); font-weight: 400; font-size: 2.6rem; color: var(--primary); padding: 6px 15px; }
+.form-grid label { background: #fff; border: var(--bd2); color: var(--ink); }
+.form-grid input, .form-grid select, table.manage select, .ts-row input, .ts-row select, .ha-row input {
+  border: 2px solid var(--ink); border-radius: 9px;
+}
+.form-grid input:focus, .ts-row input:focus, .ts-row select:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--lime); }
+.server-pick { border: var(--bd2); }
+.server-pick .sp-opt { border: 2px solid var(--ink); background: #fff; }
+.server-pick .sp-opt:has(input:checked) { background: var(--primary-t); box-shadow: var(--shadow-sm); border-color: var(--ink); }
+
+/* ---------- 종목 고르기 ---------- */
+.game-card { border: var(--bd2); border-radius: 14px; }
+.game-opt:hover .game-card { border-color: var(--ink); background: var(--tint); }
+.game-opt input:checked + .game-card { border-color: var(--ink); background: var(--primary-t); box-shadow: var(--shadow-sm); }
+.game-opt input:checked + .game-card .gc-check { border-color: var(--ink); }
+.game-ico { border: 2px solid var(--ink); border-radius: 11px; }
+.team-set, .oly-set { border: var(--bd2) !important; border-radius: 14px; }
+
+/* ---------- 참가 코드 · 대기실 ---------- */
+.big-code {
+  color: #fff; background: var(--primary); border: var(--bd); box-shadow: var(--shadow); border-radius: 24px;
+  letter-spacing: .12em; text-shadow: 4px 4px 0 var(--ink); padding: 8px 0 4px; line-height: 1.05;
+}
+.join-url b { color: var(--primary-d); }
+.lobby-wait { font-family: var(--font-body); }
+.lobby-game, .rejoin-help, .host-help, .share-box .share-steps { border: var(--bd2); background: #fff; border-radius: 16px; }
+.lobby-rule { border: 2px dashed var(--ink); background: var(--tint); }
+.lobby-rule b { color: var(--pink-d); }
+.notice { border: var(--bd2); border-radius: 16px; box-shadow: var(--shadow-sm); }
+
+/* 학생 이름 칩: 게임기 캐릭터 카드 */
+.chip {
+  background: #dde3ff; color: var(--ink); border: var(--bd2); border-radius: 12px; box-shadow: var(--shadow-sm);
+  font-weight: 800; padding: 7px 13px;
+}
+.chip:nth-child(5n+2) { background: #c9f5ff; color: var(--ink); }
+.chip:nth-child(5n+3) { background: #e9ffc2; color: var(--ink); }
+.chip:nth-child(5n+4) { background: #fff0c2; color: var(--ink); }
+.chip:nth-child(5n+5) { background: #ffe0ea; color: var(--ink); }
+.chip.me { background: var(--primary); color: #fff; }
+.chip.off { opacity: .45; box-shadow: none; }
+.kick { background: #fff; border: 2px solid var(--ink); width: 22px; height: 22px; line-height: 16px; }
+.team-col { border: var(--bd); border-top: 10px solid var(--tc); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.tc-head b { font-size: 1.5rem; }
+.tc-head span { color: var(--ink); }
+.team-tag { border: 2px solid var(--ink); }
+.tp-btn { border: var(--bd2) !important; box-shadow: var(--shadow-sm); font-family: var(--font-disp); font-weight: 400; font-size: 1.25rem; }
+.tp-btn.on { color: #fff; }
+
+/* ---------- 알림 띠 ---------- */
+.banner { border: var(--bd); box-shadow: var(--shadow); border-radius: 18px; color: var(--ink); }
+.banner b { font-family: var(--font-disp); font-weight: 400; font-size: 1.3em; }
+.banner.myturn { background: var(--lime); border-color: var(--ink); color: var(--ink); animation: none; }
+.banner.win { background: var(--butter); border-color: var(--ink); color: var(--ink); }
+.banner.lose { background: #ffe0ea; border-color: var(--ink); color: #8a1238; }
+.banner.bye { background: #c9f5ff; border-color: var(--ink); color: #0b4a63; }
+.banner.watch { background: var(--primary-t); border-color: var(--ink); color: var(--ink); }
+.banner.final { background: var(--butter); border-color: var(--ink); color: var(--ink); }
+.banner .pill { background: #fff; }
+
+/* ---------- 경기 화면 ---------- */
+.board-wrap { border: var(--bd); box-shadow: var(--shadow); border-radius: 22px; }
+.match-card .board-wrap, .mc-board { border-width: 2px; box-shadow: none; }
+.plate { background: #fff; border: var(--bd); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.plate.turn { background: var(--lime); border-color: var(--ink); box-shadow: var(--shadow-sm); }
+.plate.won { background: var(--butter); border-color: var(--ink); }
+.pname { font-size: 1.35rem; }
+.match-title { color: var(--ink); font-weight: 800; }
+.timer { background: #fff; border: 2px solid var(--ink); color: var(--ink); font-size: 1.15rem; }
+.timer.urgent, [data-deadline].urgent { background: var(--red); color: #fff; }
+.stone-icon { box-shadow: none; }
+.tg-pl, .qz-box { border: var(--bd2) !important; }
+.tg-pl.me { background: #e9ffc2; }
+.tg-pl.lead { box-shadow: var(--shadow-sm); }
+.tg-pl.won { background: var(--butter); }
+.tg-pl.turn { background: var(--lime); box-shadow: var(--shadow-sm); }
+.tg-input-row input, .sd-guess input { border: var(--bd); }
+.qz-tile { border: var(--bd); box-shadow: var(--shadow-sm); color: var(--ink); }
+.qz-bar { border: 2px solid var(--ink); background: #fff; height: 14px; }
+.qz-bar i { background: var(--lime); }
+.qz-bar.urgent i { background: var(--red); }
+.mem-back { background: var(--primary); border: var(--bd2); box-shadow: var(--shadow-sm); }
+.mem-face { border: var(--bd2); }
+
+/* 선생님: 경기 카드 */
+.match-card { border: var(--bd); box-shadow: var(--shadow); border-radius: 18px; }
+.match-card:hover { border-color: var(--ink); transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ink); }
+.match-card.done { opacity: .72; }
+.match-card.star-card { background: #fff6d6; }
+.mc-head b { background: var(--ink); color: var(--lime); border-radius: 9px; font-size: 1.05rem; }
+.final-card .mc-head b { background: var(--butter); color: var(--ink); }
+.bye-card { background: #c9f5ff; border-color: var(--ink); }
+.bye-card:hover { border-color: var(--ink); }
+.watch-item { border: var(--bd2); box-shadow: var(--shadow-sm); }
+.watch-item:hover { border-color: var(--ink); }
+.watch-item.active { border-color: var(--ink); background: var(--primary-t); }
+.wno { background: var(--ink); color: var(--lime); }
+
+/* ---------- 순위표 ---------- */
+.standings { border-spacing: 0 8px; }
+.standings th { color: var(--ink); font-size: .85rem; }
+.standings td { background: #fff; border-top: var(--bd2); border-bottom: var(--bd2); padding: 8px; }
+.standings td:first-child { border-left: var(--bd2); border-radius: 14px 0 0 14px; }
+.standings td:last-child { border-right: var(--bd2); border-radius: 0 14px 14px 0; }
+.standings tr.top1 td { background: var(--butter); }
+.standings tr.top2 td { background: #e6e9f5; }
+.standings tr.top3 td { background: #ffd9b8; }
+.standings tr.me td { background: #e9ffc2; }
+.standings .rank { font-size: 1.5rem; }
+.standings .score { color: var(--ink); font-size: 1.55rem; line-height: 1; }
+.standings .score .pg-sub { font-family: var(--font-body); color: var(--ink-2); margin-top: 3px; }
+.standings tr.me td.name::after { color: var(--primary-d); }
+.delta { font-weight: 800; }
+.delta.up { color: #b5174a; }
+.delta.down { color: #1f47d6; }
+.delta.new { color: var(--green); }
+.r { border: 2px solid var(--ink); line-height: 20px; }
+.r-W { background: var(--green); }
+.r-L { background: #8c8ca8; }
+.r-D { background: #b07800; }
+.r-B { background: #1f7fd6; }
+.r-x { background: #fff; color: var(--muted); }
+.rr { background: #fff; border: var(--bd2); }
+.rr .wno { background: var(--ink); color: var(--lime); }
+.winner { color: #9a5a00; }
+.my-rank b, .my-final b { color: var(--primary-d); }
+.round-res { font-size: 2.2rem; }
+
+/* 반 대항 */
+.tb-bar { border: 2px solid var(--ink); background: #fff; height: 18px; }
+.tb-bar i { border-radius: 0; }
+.tb-total { font-size: 1.6rem; }
+.tb-total.tb-sets { font-size: 2rem; }
+.tb-total small { font-family: var(--font-body); }
+.tb-rd { border: 2px solid var(--ink); color: var(--ink); background: #fff; }
+.tb-rd.won { background: var(--tc); color: #fff; }
+.tb-rd.gold { box-shadow: 2px 2px 0 var(--ink); background-image: linear-gradient(var(--butter), var(--butter)); background-size: 100% 4px; background-repeat: no-repeat; background-position: bottom; }
+.tb-rd.live { border-style: dashed; }
+.tb-row.lead .tb-rank { color: var(--pink-d); }
+
+/* 시상대 */
+.pod-step { border: var(--bd); border-bottom: none; box-shadow: none !important; font-family: var(--font-disp); }
+.pod1 .pod-step { background: var(--butter); }
+.pod2 .pod-step { background: #e6e9f5; }
+.pod3 .pod-step { background: #ffd9b8; }
+.pod-names { font-size: 1.5rem; }
+.champion { border: 4px solid var(--ink); box-shadow: var(--shadow-lg); background: var(--butter); }
+.champ-label { color: var(--ink); }
+.champ-sub { color: var(--ink-2); }
+
+/* ---------- 토스트 · 띠 ---------- */
+#toast { background: var(--ink); color: #fff; border: 3px solid var(--lime); }
+
+/* ---------- 소개 화면 ---------- */
+.eyebrow { border: var(--bd2); background: #fff; color: var(--ink); }
+.hero-title { font-size: clamp(2.6rem, 5vw, 4rem); line-height: 1.12; }
+.hero-title .hl::after { background: var(--lime); opacity: 1; height: .34em; }
+.hero-sub { color: var(--ink-2); }
+.hero-glow { display: none; }
+.steps .num { background: var(--ink); color: var(--lime); font-family: var(--font-px); font-size: .7rem; font-weight: 400; }
+.ig-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-lg); border-color: var(--ink); }
+.ig-go { color: var(--primary-d); }
+.feat { border-left: 4px solid var(--pink); }
+.intro-band { border: var(--bd); box-shadow: var(--shadow); background: var(--primary); }
+.intro-band p { color: #fff; }
+.sec-kicker { font-family: var(--font-px); font-weight: 400; font-size: .62rem; color: var(--pink-d); letter-spacing: .05em; }
+.intro-sec { border-top: 3px dashed var(--line-2); }
+
+/* ---------- 미리보기 ---------- */
+.pv-stage { border: var(--bd2); background: var(--tint); }
+.pv-badge { border: 2px solid var(--ink); background: #fff; color: var(--ink); }
+.pv-dots button.on { background: var(--ink); }
+
+/* ---------- 종목 룰렛 ---------- */
+.spin-box { border: 4px solid var(--ink); box-shadow: var(--shadow-lg); }
+
+/* ---------- 선생님 상단 메뉴 ---------- */
+.top-menu { position: relative; }
+.tm-btn { display: inline-flex; align-items: center; gap: 6px; }
+.tm-btn[aria-expanded="true"] { background: var(--lime); }
+.tm-btn .mb-badge { margin-left: 2px; }
+.tm-pop {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; min-width: 190px;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: #fff; border: var(--bd); border-radius: 16px; box-shadow: var(--shadow);
+}
+.tm-pop .btn { width: 100%; text-align: left; box-shadow: none; }
+.tm-pop .btn:hover:not(:disabled) { background: var(--lime); box-shadow: none; transform: none; }
+.tm-pop #btnNewRoom { color: var(--red); }
+
+/* ---------- 다듬기 ---------- */
+.r { font-family: var(--font-body); font-weight: 800; }
+.vs, .tg-vs, .mc-names .vs, .rr .vs { display: inline-block; vertical-align: middle; line-height: 1; }
+
+/* ---------- 결승 · 대진표 · 올림픽 · 명예의 전당 · 교류전 ---------- */
+.fc-opt { background: #fff; border: var(--bd); border-radius: 18px; box-shadow: var(--shadow-sm); }
+.fc-opt > b { font-family: var(--font-disp); font-weight: 400; font-size: 1.4rem; }
+.fc-vs { border: var(--bd2); background: var(--tint); }
+.br-m { border-width: 2.5px; box-shadow: var(--shadow-sm); }
+.br-p + .br-p { border-top: 2px solid var(--ink); }
+.br-champ { border: 3px dashed var(--ink); color: var(--ink); }
+.br-champ.on { background: var(--butter); border-style: solid; }
+.oly-banner, .oly-panel { background: #fff; border: var(--bd); box-shadow: var(--shadow-sm); }
+.oly-panel.final { background: var(--butter); border-color: var(--ink); box-shadow: var(--shadow); }
+.oly-ev { border: 2px solid var(--ink); color: var(--ink); }
+.oly-ev.now { background: var(--lime); }
+.oly-ev em { color: #8a4b00; }
+.oly-table td { border-top: 2px solid var(--line); }
+.hall-tab, .hv-btn { border: var(--bd2); background: #fff; color: var(--ink); }
+.hall-tab.on, .hv-btn.on { background: var(--ink); border-color: var(--ink); color: var(--lime); }
+.hall-me { border: var(--bd2); background: #e9ffc2; }
+.mb-card { border: var(--bd2); box-shadow: var(--shadow-sm); }
+.mb-tab.on { color: var(--ink); border-bottom-color: var(--pink); }
+.kicked-item { border: 2px solid var(--ink); }
+.od-cell { border: var(--bd2); box-shadow: var(--shadow-sm); font-family: var(--font-disp); font-weight: 400; }
+.bl-card { border: var(--bd2); box-shadow: 3px 3px 0 var(--ink); }
+.sb-bell { border: 4px solid var(--ink); }
+.dw-board { box-shadow: 0 0 0 3px var(--ink), var(--shadow) !important; }
+
+/* ---------- 순위 배지 ---------- */
+span.rk {
+  display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 999px;
+  border: var(--bd2); background: #fff; color: var(--ink); font-family: var(--font-disp); font-weight: 400; font-size: 1.3rem; line-height: 1; vertical-align: middle;
+}
+span.rk1 { background: var(--ink); color: var(--butter); }
+.standings .rank { font-size: 1rem; }
+.pod-step { align-items: center; padding-top: 0; }
+.pod-step .rk { min-width: 56px; height: 56px; font-size: 2.2rem; border-width: 3px; }
+.pod1 .pod-names::before { content: none; }
+.oly-cm .rk { min-width: 26px; height: 26px; font-size: 1rem; }
+.mem-card.own-a .mem-face { border-color: var(--ink); background: #dde3ff; }
+.mem-card.own-b .mem-face { border-color: var(--ink); background: #ffe0ea; }
+.mem-card.mine .mem-face { border-color: var(--ink); background: #e9ffc2; }
+.mem-card.miss .mem-face { border-color: var(--red); }
+.tg-pl { background: #fff; }
+.qz-tile { font-family: var(--font-body); font-weight: 900; }
+.qz-box { background: #fff; }
+.qz-box.got { background: #e9ffc2; }
+.qz-box.timeout { background: #fff0c2; }
+.qz-cat { border: 2px solid var(--ink); }
+.od-cell.got { background: #e9ffc2; border-color: rgba(27, 27, 58, .25); color: rgba(27, 27, 58, .3); box-shadow: none; }
+.od-next b { border: 2px solid var(--ink); font-family: var(--font-disp); font-weight: 400; }
+.dw-mw i { border: 2.5px solid var(--ink) !important; box-shadow: 2px 2px 0 var(--ink); background: #fff; }
+.dw-mw i.blank { box-shadow: 2px 2px 0 var(--ink); }
+.dw-f { border: 1.5px solid rgba(27, 27, 58, .15); }
+.oly-table tr.lead td.rk::before { content: none; }
+.oly-table td.rk span.rk { min-width: 28px; height: 28px; font-size: 1.05rem; }
+.bl-mission { background: #fff; border: var(--bd); box-shadow: var(--shadow-sm); }
+.spin-reel { border: var(--bd) !important; background: var(--butter) !important; box-shadow: var(--shadow-sm) !important; }
+.spin-title { font-size: 1.5rem; }
+.oly-ev.done { border-color: var(--ink); background: #e9ffc2; }
+
+/* ---------- 휴대폰 ---------- */
+@media (max-width: 520px) {
+  .card { padding: 16px; }
+  .brand-name { font-size: 1.45rem; }
+  .brand-icon { width: 34px; height: 34px; }
+  .standings td.results, .standings:has(td.results) th:last-child { display: none; }
+  .standings td { padding: 6px 5px; }
+  .standings .rank { width: 44px; }
+  .standings .score { font-size: 1.3rem; }
+  .standings .wdl { font-size: .85rem; white-space: normal; }
+  .standings { font-size: .95rem; }
+  .standings .score .pg-sub { white-space: normal; font-size: .62rem; }
+  .standings .team-tag { font-size: .68rem; padding: 0 4px; }
+  main { padding-left: 8px; padding-right: 8px; }
+  span.rk { min-width: 30px; height: 30px; font-size: 1.15rem; }
+  .big-code { font-size: 4.4rem; }
+  .btn.big { font-size: 1.3rem; }
+  .round-res { font-size: 1.8rem; }
+}

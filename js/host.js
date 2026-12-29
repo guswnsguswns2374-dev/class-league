@@ -77,7 +77,7 @@ function formHtml(prefix, settings) {
   const rows = teamRowsFor(settings);
   const teamBox = `<div class="team-set ${settings.teamMode ? 'on' : ''}">
       <label class="ts-toggle"><input type="checkbox" id="${prefix}_teamMode" ${settings.teamMode ? 'checked' : ''}>
-        <span><b>반 대항전</b><small>다른 반 친구하고만 경기해요. 라운드마다 이긴 반이 🏐세트를 가져가요 (⭐마지막 라운드 2세트 · 🌟보너스 매치 2배)</small></span></label>
+        <span><b>반 대항전</b><small>다른 반 친구하고만 경기해요. 라운드마다 이긴 반이 세트를 가져가요 (⭐마지막 라운드 2세트 · 🌟보너스 매치 2배)</small></span></label>
       <div class="ts-names"><div class="ts-head"><b>겨룰 학급</b><small>학교 · 학년 · 반</small></div>
         <div class="ts-rows" id="${prefix}_teamRows">${rows.map(teamRowHtml).join('')}</div>
         <button type="button" class="btn ghost small ts-add" id="${prefix}_teamAdd">＋ 학급 추가</button>
@@ -1878,16 +1878,20 @@ function render() {
   }
   $('topInfo').innerHTML = `<span class="pill">코드 <b>${room.code}</b></span><span class="pill">${room.state === 'final' && room.bracket ? '🏅 4강 토너먼트' : stateLabel(room.state)}</span>
     <span class="pill">학생 ${room.players.length}명</span>${isTeamMode(room.settings) ? `<span class="pill team-pill">반 대항${classesLabel(room.settings) ? ` · ${esc(classesLabel(room.settings))}` : ''}</span>` : ''}
-    <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
-    <button id="btnMatchTop" class="btn ghost small">🤝 교류전 <span class="mb-badge hidden" data-mbadge></span></button>
-    <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">📺 화면 공유</button>
+    <div class="top-menu"><button id="btnMenu" class="btn ghost small tm-btn" type="button" aria-haspopup="true" aria-expanded="${topMenuOpen}">${MENU_SVG}메뉴<span class="mb-badge hidden" data-mbadge></span></button>
+    <div id="topMenuPop" class="tm-pop${topMenuOpen ? '' : ' hidden'}">
     <button id="btnManage" class="btn ghost small">학생 관리</button>
-    <button id="btnNewRoom" class="btn ghost small">새 방</button>`;
+    <button id="btnHallTop" class="btn ghost small">명예의 전당</button>
+    <button id="btnMatchTop" class="btn ghost small">교류전 <span class="mb-badge hidden" data-mbadge></span></button>
+    <button id="btnShare" class="btn ghost small" title="다른 반 전자칠판에 이 화면 띄우기">화면 공유</button>
+    <button id="btnNewRoom" class="btn ghost small">새 방 만들기</button></div></div>`;
+  $('btnMenu').onclick = (e) => { e.stopPropagation(); setTopMenu(!topMenuOpen); };
+  $('topMenuPop').addEventListener('click', () => setTopMenu(false));
   $('btnManage').onclick = openManage;
   $('btnShare').onclick = openShare;
   $('btnHallTop').onclick = openHall;
   $('btnMatchTop').onclick = () => mbOpen();
-  if (typeof mbBadge === 'function' && MB.loaded) { const n = mbBadge(); document.querySelectorAll('#btnMatchTop [data-mbadge]').forEach((b) => { b.textContent = n; b.classList.toggle('hidden', !n); }); }
+  if (typeof mbBadge === 'function' && MB.loaded) { const n = mbBadge(); document.querySelectorAll('#topInfo [data-mbadge]').forEach((b) => { b.textContent = n; b.classList.toggle('hidden', !n); }); }
   $('btnNewRoom').onclick = () => {
     if (!confirm('지금 방에서 나가 새 방을 만들까요?\n(지금 리그 기록은 12시간 뒤 자동 삭제돼요. 필요하면 먼저 CSV로 저장하세요.)')) return;
     leaveHost();
@@ -1898,6 +1902,18 @@ function render() {
   if (isLive(room.state)) return renderPlay();
   renderStand();
 }
+
+// 선생님 상단 메뉴 (자주 안 쓰는 버튼은 접어 두기)
+const MENU_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+let topMenuOpen = false;
+function setTopMenu(on) {
+  topMenuOpen = on;
+  const pop = $('topMenuPop'), b = $('btnMenu');
+  if (pop) pop.classList.toggle('hidden', !on);
+  if (b) b.setAttribute('aria-expanded', String(on));
+}
+document.addEventListener('click', (e) => { if (topMenuOpen && !e.target.closest('.top-menu')) setTopMenu(false); });
+document.addEventListener('keydown', (e) => { if (topMenuOpen && e.key === 'Escape') setTopMenu(false); });
 
 let lobbyFormFor = null;
 let lobbySeen = { code: null, n: 0 };

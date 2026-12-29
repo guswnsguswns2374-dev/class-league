@@ -3,10 +3,10 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270105;
+const APP_VER = 20270106;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
-const BRAND_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f2b5e"/><path d="M16 7.2l2.65 5.37 5.93.86-4.29 4.18 1.01 5.9L16 20.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86z" fill="#ffc21a"/><circle cx="25" cy="7.5" r="1.3" fill="#fff" opacity=".75"/><circle cx="7" cy="25" r="1" fill="#fff" opacity=".5"/></svg>';
+const BRAND_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="33" height="33" rx="9" fill="#1b1b3a"/><rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="#ffc93c" stroke="#1b1b3a" stroke-width="3"/><path d="M18 7.2l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45-5.8-3.05-5.8 3.05 1.1-6.45-4.7-4.6 6.5-.95z" fill="#ff5c8a" stroke="#1b1b3a" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 document.querySelectorAll('.brand-name').forEach((el) => { el.textContent = APP_NAME; });
 document.querySelectorAll('.brand-icon').forEach((el) => { el.innerHTML = BRAND_SVG; });
 document.title = APP_NAME + (document.body.classList.contains('host') ? ' (선생님)' : '');
@@ -316,7 +316,8 @@ function rankDelta(s, round) {
 /** 개인 점수 글자: 반 대항전(1:1 게임)이면 '경기당 N점', 아니면 'N점' */
 function scoreText(s) { return s.pg != null ? `경기당 ${s.pg}점` : `${s.score}점`; }
 
-function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank; }
+/** 순위 배지 (아케이드 스타일 숫자 동그라미) */
+function medal(rank) { return `<span class="rk rk${rank >= 1 && rank <= 3 ? rank : 'n'}">${rank}</span>`; }
 
 function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
   if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
@@ -599,7 +600,7 @@ function isTeamMode(settings) { return !!(settings && settings.teamMode); }
 function teamOfPlayer(p, settings) {
   return p && p.team && settings.teams.includes(p.team) ? p.team : null;
 }
-const TEAM_COLORS = ['#2f6fdb', '#e0533d', '#1f9d6b', '#9b51e0', '#e08a00', '#0f9bb5'];
+const TEAM_COLORS = ['#3d5afe', '#d6265a', '#0e8a4a', '#8b3dff', '#c96a00', '#0b8aa3'];
 function teamTag(name, idx) {
   return `<span class="team-tag" style="--tc:${TEAM_COLORS[idx % TEAM_COLORS.length]}">${esc(name)}</span>`;
 }
@@ -678,7 +679,7 @@ function teamBoardHtml(teams, { title = '반 대항 점수', myTeam = null, fini
       <span class="tb-rank">${t.rank}</span>
       <span class="tb-name">${esc(t.name)}${t.name === myTeam ? ' <small>우리 반</small>' : ''}</span>
       <span class="tb-bar"><i style="width:${sets && maxSet ? Math.round(t.sets / maxSet * 100) : sets ? 0 : Math.round(t.perGame / max * 100)}%"></i></span>
-      ${sets ? `<span class="tb-total tb-sets">🏐 ${t.sets}<small>세트</small></span>
+      ${sets ? `<span class="tb-total tb-sets">${t.sets}<small>세트</small></span>
       <span class="tb-sub">경기당 ${t.perGame}점 · 합산 ${t.total}점 · ${t.games}경기 · ${t.count}명</span>`
     : `<span class="tb-total"><small>${party ? '1인당' : '경기당'}</small> ${t.perGame}<small>점</small></span>
       <span class="tb-sub">합산 ${t.total}점 · ${party ? '' : `${t.games}경기 · `}${t.count}명</span>`}
@@ -837,7 +838,7 @@ function olyTableHtml(settings, oly, { compact = false, myTeam = null, title = '
   const hide = (i) => settings.olyRnd && !res[i] && i > olyIdx(oly);
   const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${GAME_ICON[g]}</th>`)).join('');
   const rows = list.map((T) => `<tr class="${T.name === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
-      <td class="rk">${T.rank}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
+      <td class="rk">${medal(T.rank)}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
       <td class="md">🥇 <b>${T.g}</b></td><td class="md">🥈 <b>${T.s}</b></td>${settings.teams.length >= 3 ? `<td class="md">🥉 <b>${T.b}</b></td>` : ''}
       ${compact ? '' : games.map((g, i) => `<td class="oly-g">${res[i] ? (T.per[i] ? (OLY_MEDAL[T.per[i] - 1] && (T.per[i] < 3 || settings.teams.length >= 3) ? OLY_MEDAL[T.per[i] - 1] : `${T.per[i]}위`) : '-') : '<span class="muted">·</span>'}</td>`).join('')}
       <td class="pt">${T.pts}점</td></tr>`).join('');
@@ -1138,7 +1139,7 @@ function buildMatchView(id, m, movesObj, players, presence, settings) {
 
 /* 축하 색종이 🎉 */
 function confetti(count = 70) {
-  const colors = ['#ff8fb1', '#1f2b5e', '#5fd4b4', '#ffd86b', '#7ec8ff', '#ffb48f'];
+  const colors = ['#ff5c8a', '#3d5afe', '#b6f23a', '#ffc93c', '#3dd8ff', '#1b1b3a'];
   for (let i = 0; i < count; i++) {
     const c = document.createElement('div');
     c.className = 'confetti';
