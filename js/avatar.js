@@ -27,6 +27,14 @@ const AV_ITEMS = {
     { id: 'gold', n: '번쩍 황금', p: 550, r: 3, lv: 7, v: '#ffcf3c' },
     { id: 'rainbow', n: '무지개', p: 650, r: 3, lv: 9, v: '#ffd43b' },
     { id: 'galaxy', n: '은하수', p: 800, r: 3, lv: 11, v: '#3a1f7a', dark: 1 },
+    { id: 'cookie', n: '초코칩 쿠키', p: 80, v: '#e0a96d' }, { id: 'checker', n: '체크무늬', p: 90, v: '#ffe4f0' },
+    { id: 'strawberry', n: '딸기', p: 100, r: 1, v: '#ff4f6d' },
+    { id: 'cotton', n: '솜사탕', p: 130, r: 1, lv: 2, v: '#ffc6e6' },
+    { id: 'slime', n: '말랑 슬라임', p: 180, r: 1, lv: 3, v: '#6ee87a' },
+    { id: 'tanghulu', n: '탕후루', p: 240, r: 2, lv: 4, v: '#ff2d55' },
+    { id: 'pixel', n: '8비트 픽셀', p: 260, r: 2, lv: 5, v: '#5fd0ff' },
+    { id: 'holo', n: '홀로그램', p: 450, r: 2, lv: 6, v: '#e9e4ff' },
+    { id: 'chameleon', n: '카멜레온', p: 700, r: 3, lv: 10, v: '#7bd95a' },
   ],
   e: [
     { id: 'dot', n: '초롱눈', p: 0 }, { id: 'happy', n: '방긋', p: 0 }, { id: 'sleepy', n: '졸린눈', p: 30 },
@@ -34,6 +42,9 @@ const AV_ITEMS = {
     { id: 'sparkle', n: '반짝눈', p: 110, r: 1 }, { id: 'heart', n: '하트눈', p: 130, r: 1 }, { id: 'tear', n: '감동눈', p: 160, r: 1, lv: 3 },
     { id: 'star', n: '별눈', p: 240, r: 2, lv: 4 }, { id: 'cool', n: '시크', p: 280, r: 2, lv: 5 },
     { id: 'fire', n: '불꽃눈', p: 450, r: 3, lv: 7 }, { id: 'coin', n: '코인눈', p: 600, r: 3, lv: 9 },
+    { id: 'xd', n: '꺄르륵', p: 40 }, { id: 'shy', n: '부끄부끄', p: 60 }, { id: 'dizzy', n: '뱅글뱅글', p: 90 },
+    { id: 'lol', n: '빵 터짐', p: 120, r: 1 }, { id: 'kiss', n: '뽀뽀 쪽', p: 140, r: 1, lv: 2 }, { id: 'pixel', n: '픽셀눈', p: 150, r: 1, lv: 3 },
+    { id: 'robot', n: '로봇 바이저', p: 300, r: 2, lv: 5 }, { id: 'prism', n: '무지개 눈', p: 550, r: 3, lv: 8 },
   ],
   h: [
     { id: 'none', n: '없음', p: 0 }, { id: 'sprout', n: '새싹', p: 0 }, { id: 'ribbon', n: '리본', p: 50 },
@@ -43,6 +54,11 @@ const AV_ITEMS = {
     { id: 'pirate', n: '해적 선장', p: 260, r: 2, lv: 4 }, { id: 'wizard', n: '마법사 모자', p: 300, r: 2, lv: 5 },
     { id: 'halo', n: '천사 링', p: 340, r: 2, lv: 6 },
     { id: 'crown', n: '황금 왕관', p: 600, r: 3, lv: 8 }, { id: 'unicorn', n: '유니콘 뿔', p: 800, r: 3, lv: 10 },
+    { id: 'bear', n: '곰돌이 귀', p: 90 }, { id: 'chef', n: '요리사 모자', p: 100 }, { id: 'berry', n: '딸기 모자', p: 110 },
+    { id: 'cowboy', n: '카우보이', p: 130 }, { id: 'frog', n: '개구리 모자', p: 150, r: 1 },
+    { id: 'headset', n: '게이밍 헤드셋', p: 200, r: 1, lv: 3 }, { id: 'dino', n: '공룡 가시', p: 260, r: 2, lv: 4 },
+    { id: 'devil', n: '꼬마 악마 뿔', p: 280, r: 2, lv: 5 }, { id: 'astro', n: '우주 헬멧', p: 420, r: 2, lv: 7 },
+    { id: 'tiara', n: '보석 티아라', p: 750, r: 3, lv: 9 },
   ],
   a: [
     { id: 'none', n: '없음', p: 0 }, { id: 'bow', n: '나비넥타이', p: 40 }, { id: 'glasses', n: '동글 안경', p: 60 },
@@ -50,20 +66,34 @@ const AV_ITEMS = {
     { id: 'shades', n: '선글라스', p: 110, r: 1 }, { id: 'balloon', n: '하트 풍선', p: 130, r: 1 }, { id: 'medal', n: '금메달', p: 160, r: 1, lv: 3 },
     { id: 'cape', n: '영웅 망토', p: 300, r: 2, lv: 5 }, { id: 'jet', n: '로켓 배낭', p: 380, r: 2, lv: 6 },
     { id: 'wings', n: '천사 날개', p: 650, r: 3, lv: 8 }, { id: 'dwings', n: '드래곤 날개', p: 850, r: 3, lv: 11 },
+    { id: 'ball', n: '축구공', p: 60 }, { id: 'boba', n: '버블티', p: 80 }, { id: 'skewer', n: '탕후루 꼬치', p: 90 }, { id: 'mic', n: '노래방 마이크', p: 100 },
+    { id: 'console', n: '휴대용 게임기', p: 120, r: 1 }, { id: 'hglass', n: '하트 선글라스', p: 130, r: 1 },
+    { id: 'stick', n: '응원봉', p: 160, r: 1, lv: 2 }, { id: 'guitar', n: '일렉 기타', p: 280, r: 2, lv: 4 },
+    { id: 'saber', n: '빛의 검', p: 350, r: 2, lv: 6 }, { id: 'fairy', n: '요정 날개', p: 700, r: 3, lv: 9 },
   ],
   f: [
     { id: 'none', n: '없음', p: 0 }, { id: 'bubble', n: '비눗방울', p: 60 }, { id: 'notes', n: '음표', p: 80 },
     { id: 'hearts', n: '하트 퐁퐁', p: 120, r: 1 }, { id: 'butterfly', n: '나비 친구', p: 150, r: 1, lv: 3 }, { id: 'glitter', n: '반짝 가루', p: 180, r: 1, lv: 3 },
     { id: 'fire', n: '불꽃 오라', p: 320, r: 2, lv: 5 }, { id: 'thunder', n: '번개 오라', p: 360, r: 2, lv: 6 }, { id: 'orbit', n: '별 궤도', p: 400, r: 2, lv: 6 },
     { id: 'rainbow', n: '무지개 오라', p: 650, r: 3, lv: 8 }, { id: 'gold', n: '황금 오라', p: 900, r: 3, lv: 12 },
+    { id: 'snow', n: '눈송이', p: 90 }, { id: 'confetti', n: '꽃가루 팡팡', p: 100 }, { id: 'like', n: '좋아요 폭탄', p: 120 },
+    { id: 'pxheart', n: '픽셀 하트', p: 140, r: 1 }, { id: 'lucky', n: '럭키 클로버', p: 160, r: 1, lv: 3 },
+    { id: 'ghost', n: '꼬마 유령', p: 260, r: 2, lv: 4 }, { id: 'firework', n: '불꽃놀이', p: 320, r: 2, lv: 5 },
+    { id: 'diamond', n: '다이아 비', p: 800, r: 3, lv: 11 },
   ],
   b: [
     { id: 'none', n: '없음', p: 0 }, { id: 'dots', n: '보글보글', p: 30 }, { id: 'grass', n: '구름 언덕', p: 60 }, { id: 'sunset', n: '노을', p: 90 },
     { id: 'sea', n: '바닷속', p: 140, r: 1 }, { id: 'sakura', n: '벚꽃 비', p: 160, r: 1 }, { id: 'snow', n: '눈 오는 밤', p: 160, r: 1, lv: 3 },
     { id: 'stars', n: '별똥별', p: 260, r: 2, lv: 4 }, { id: 'aurora', n: '오로라', p: 320, r: 2, lv: 5 }, { id: 'space', n: '우주 여행', p: 380, r: 2, lv: 6 },
     { id: 'neon', n: '네온 아케이드', p: 600, r: 3, lv: 8 }, { id: 'rainbow', n: '무지개 하늘', p: 650, r: 3, lv: 9 }, { id: 'treasure', n: '황금 보물창고', p: 900, r: 3, lv: 12 },
+    { id: 'room', n: '내 방', p: 70 }, { id: 'class', n: '우리 교실', p: 80 },
+    { id: 'soccer', n: '축구장', p: 120, r: 1 }, { id: 'candy', n: '사탕 나라', p: 130, r: 1 }, { id: 'pool', n: '수영장', p: 140, r: 1, lv: 2 },
+    { id: 'game', n: '픽셀 게임', p: 300, r: 2, lv: 5 }, { id: 'park', n: '놀이공원', p: 360, r: 2, lv: 6 }, { id: 'stage', n: '콘서트 무대', p: 420, r: 2, lv: 7 },
+    { id: 'castle', n: '구름 위 성', p: 750, r: 3, lv: 10 }, { id: 'cyber', n: '사이버 시티', p: 850, r: 3, lv: 11 },
   ],
 };
+// 가게에서는 싼 것부터 (같은 값이면 등급 순)
+for (const k of Object.keys(AV_ITEMS)) AV_ITEMS[k].sort((x, y) => x.p - y.p || (x.r || 0) - (y.r || 0));
 const AV_FREE_COLORS = ['sun', 'pink', 'sky'];
 const AV_DEFAULT = { c: 'sun', e: 'dot', h: 'none', a: 'none', f: 'none', b: 'none' };
 function avItem(slot, id) { return (AV_ITEMS[slot] || []).find((x) => x.id === id) || null; }
@@ -257,6 +287,78 @@ function avBg(id, u) {
         + `<path d="M44 92L48 86H54L58 92L51 98Z" fill="#4fd2ff" stroke="#1b5f9e" stroke-width="1.2"/><path d="M26 96L29 92H33L36 96L31 99Z" fill="#ff4f7b" stroke="#8a1238" stroke-width="1"/>`
         + tw(51, 89, 3, '#fff', 1.6, 0) + tw(14, 16, 4, '#fff6c8', 2, 0.8) + tw(88, 22, 3.4, '#fff6c8', 1.8, 0.2);
       break;
+    case 'room':
+      s = box('#ffe9d6') + `<rect x="0" y="76" width="100" height="24" fill="#d9a77a"/><path d="M0 82H100M0 90H100" stroke="#c48d5e" stroke-width=".8"/>`
+        + `<rect x="58" y="10" width="32" height="28" rx="3" fill="#bfe8ff" stroke="#fff" stroke-width="3"/><path d="M74 10V38M58 24H90" stroke="#fff" stroke-width="2"/>`
+        + `<g clip-path="url(#${u}w)">${mv('k-drift', 40, 18, cloud(0.5), 9, 2, '--akx:60px')}</g>`
+        + `<path d="M2 8Q25 18 50 8" fill="none" stroke="#6b4b3a" stroke-width=".8"/>` + [[8, 10.6, '#ffd23c'], [18, 13.4, '#ff8fb3'], [28, 14, '#7cc8ff'], [38, 12.6, '#b6f23a'], [47, 9.4, '#ffd23c']].map(([x, y, c], i) => `<g class="k-glow" style="--akd:1.2s;--akw:${-i * 0.3}s"><circle cx="${x}" cy="${y + 2}" r="2" fill="${c}"/></g>`).join('')
+        + `<rect x="6" y="60" width="18" height="16" rx="2" fill="#ffb3c9"/><path d="M9 60V52Q15 47 21 52V60" fill="#9be86d"/>`;
+      defs = `<clipPath id="${u}w"><rect x="58" y="10" width="32" height="28"/></clipPath>`;
+      break;
+    case 'class':
+      s = box('#fff3d6') + `<rect x="6" y="8" width="88" height="46" rx="3" fill="#2f6b4f" stroke="#a8693a" stroke-width="3"/><rect x="6" y="54" width="88" height="3" fill="#a8693a"/>`
+        + `<g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"><path d="M14 20H20M17 17V23M26 20H32M38 18H44M38 22H44"/><path d="M68 18Q72 14 76 18T84 18"/></g><text x="14" y="44" font-size="8" fill="#ffe066" font-family="sans-serif" opacity=".9">A+</text>`
+        + mv('k-sway', 82, 34, `<path d="${starPath(0, 0, 5, 2.2)}" fill="none" stroke="#ffe066" stroke-width="1.2"/>`, 2)
+        + `<rect x="0" y="80" width="100" height="20" fill="#e0b583"/><rect x="10" y="74" width="30" height="6" rx="1" fill="#c98a4b"/><rect x="60" y="74" width="30" height="6" rx="1" fill="#c98a4b"/>`;
+      break;
+    case 'soccer':
+      s = box('#4fbf3f') + Array.from({ length: 6 }, (_, i) => (i % 2 ? `<rect x="0" y="${i * 18}" width="100" height="18" fill="#5fd04a"/>` : '')).join('')
+        + `<path d="M0 50H100" stroke="#fff" stroke-width="1.6" opacity=".8"/><circle cx="50" cy="50" r="14" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/>`
+        + `<rect x="30" y="2" width="40" height="14" fill="none" stroke="#fff" stroke-width="2"/><path d="M32 4H68M32 8H68M32 12H68M36 2V16M44 2V16M52 2V16M60 2V16" stroke="#fff" stroke-width=".5" opacity=".7"/>`
+        + mv('k-drift', -10, 88, `<g class="k-spin0" style="--akd:1s"><circle r="4.4" fill="#fff" stroke="${INK}" stroke-width="1"/><path d="M0 -1.6L1.5 -.5L1 1.4H-1L-1.5 -.5Z" fill="${INK}"/></g>`, 4, 0, '--akx:120px');
+      break;
+    case 'candy':
+      defs = grad(u + 'k', [[0, '#ffd1ea'], [1, '#fff2c7']]);
+      s = box(`url(#${u}k)`) + [[16, 30, 9, '#ff5c8a', 0], [84, 24, 8, '#3fd0c9', 1], [80, 76, 7, '#b494ff', 0.5]].map(([x, y, r, c, w]) => `<path d="M${x} ${y + r}V${y + r + 30}" stroke="#fff" stroke-width="2.4"/>` + mv('k-spin', x, y, `<circle r="${r}" fill="#fff" stroke="${c}" stroke-width="1.4"/><path d="M0 0Q${r * 0.5} ${-r * 0.5} 0 ${-r * 0.8}Q${-r * 0.9} ${-r * 0.5} ${-r * 0.6} ${r * 0.3}Q0 ${r} ${r * 0.7} ${r * 0.4}" fill="none" stroke="${c}" stroke-width="2.2"/>`, 4, w)).join('')
+        + [[30, 5, 0, '#ff5c8a'], [56, 6, 2, '#ffd23c'], [70, 5.4, 1, '#3fd0c9'], [8, 6.4, 3, '#b494ff'], [44, 5.8, 4, '#ff8a3d']].map(([x, d, w, c]) => mv('k-fall', x, -6, `<ellipse rx="3" ry="2.2" fill="${c}"/><path d="M-3 0L-5.4 -2V2ZM3 0L5.4 -2V2Z" fill="${c}"/>`, d, w, '--akr:200deg')).join('')
+        + `<path d="M0 90Q12 84 25 90T50 90T75 90T100 90V100H0Z" fill="#ff9cc0"/>`;
+      break;
+    case 'pool':
+      defs = grad(u + 'k', [[0, '#7fe3ff'], [1, '#2a9de8']]);
+      s = box(`url(#${u}k)`) + Array.from({ length: 6 }, (_, i) => `<path d="M${i * 20} 0V100" stroke="#fff" stroke-width=".6" opacity=".3"/><path d="M0 ${i * 20}H100" stroke="#fff" stroke-width=".6" opacity=".3"/>`).join('')
+        + mv('k-wave', 0, 0, Array.from({ length: 5 }, (_, i) => `<path d="M-10 ${12 + i * 20}Q0 ${8 + i * 20} 10 ${12 + i * 20}T30 ${12 + i * 20}T50 ${12 + i * 20}T70 ${12 + i * 20}T90 ${12 + i * 20}T110 ${12 + i * 20}" fill="none" stroke="#e6fbff" stroke-width="1.4" opacity=".7"/>`).join(''), 2.6, 0, '--akx:8px')
+        + `<path d="M0 0H100V8H0Z" fill="#fff"/><path d="M0 8H100" stroke="#3d8bff" stroke-width="2"/>`
+        + mv('k-float', 16, 84, `<circle r="9" fill="none" stroke="#ff5c5c" stroke-width="5"/><path d="M-9 0A9 9 0 0 1 0 -9" fill="none" stroke="#fff" stroke-width="5"/><path d="M9 0A9 9 0 0 1 0 9" fill="none" stroke="#fff" stroke-width="5"/>`, 2.6)
+        + mv('k-float', 86, 22, `<ellipse rx="6" ry="4.4" fill="#ffd23c" ${SK(1.1)}/><circle cx="4" cy="-4" r="3" fill="#ffd23c" ${SK(1.1)}/><path d="M6.4 -4L8.6 -3.4L6.4 -2.6Z" fill="#ff8a3d"/><circle cx="4.6" cy="-4.6" r=".6" fill="${INK}"/>`, 2, 1);
+      break;
+    case 'game':
+      s = box('#6fb8ff') + mv('k-drift', -20, 16, `<g fill="#fff"><rect x="0" y="0" width="16" height="4"/><rect x="4" y="-4" width="8" height="4"/></g>`, 12, 3, '--akx:130px') + mv('k-drift', -20, 30, `<g fill="#fff"><rect x="0" y="0" width="12" height="4"/><rect x="3" y="-3" width="6" height="3"/></g>`, 16, 10, '--akx:130px')
+        + [[24, 50], [32, 50], [40, 50]].map(([x, y]) => `<rect x="${x}" y="${y}" width="8" height="8" fill="#d0632a" stroke="#6b2a0a" stroke-width="1"/><path d="M${x} ${y + 4}H${x + 8}M${x + 4} ${y}V${y + 4}" stroke="#6b2a0a" stroke-width=".8"/>`).join('')
+        + `<rect x="62" y="50" width="8" height="8" fill="#ffc400" stroke="#8a5a00" stroke-width="1"/><text x="64.4" y="57" font-size="6.4" font-weight="700" fill="#8a5a00" font-family="monospace">?</text>`
+        + mv('k-float', 66, 42, coinS(2.6), 1, 0) + `<rect x="0" y="84" width="100" height="16" fill="#c96a2a"/>`
+        + `<g class="k-slide" style="--akd:1.6s;--akx:-16px">${Array.from({ length: 8 }, (_, i) => `<rect x="${i * 16}" y="80" width="16" height="4" fill="#5fd04a"/><rect x="${i * 16}" y="84" width="8" height="8" fill="#b3561f"/>`).join('')}</g>`;
+      break;
+    case 'park':
+      defs = grad(u + 'k', [[0, '#ffb3d1'], [1, '#ffe7a3']]);
+      s = box(`url(#${u}k)`) + `<path d="M50 50L40 92M50 50L60 92" stroke="#7a5cff" stroke-width="2.4"/>`
+        + `<g class="k-spin" style="transform-origin:50px 50px;--akd:14s"><circle cx="50" cy="50" r="32" fill="none" stroke="#fff" stroke-width="2.4"/>${Array.from({ length: 8 }, (_, i) => { const a = i * 45 * Math.PI / 180, x = 50 + 32 * Math.cos(a), y = 50 + 32 * Math.sin(a); return `<path d="M50 50L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#fff" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4" fill="${['#ff5c8a', '#3fd0c9', '#ffd23c', '#b494ff'][i % 4]}" stroke="#fff" stroke-width="1.2"/>`; }).join('')}</g><circle cx="50" cy="50" r="3.4" fill="#fff"/>`
+        + mv('k-float', 12, 20, `<ellipse rx="5" ry="6" fill="#ff5c8a"/><path d="M0 6V18" stroke="#fff" stroke-width=".8"/>`, 2.6) + mv('k-float', 88, 26, `<ellipse rx="4.4" ry="5.4" fill="#3fd0c9"/><path d="M0 5.4V16" stroke="#fff" stroke-width=".8"/>`, 3, 1)
+        + `<rect x="0" y="90" width="100" height="10" fill="#7bd95a"/>`;
+      break;
+    case 'stage':
+      defs = grad(u + 'k', [[0, '#1a0b3a'], [1, '#3b1670']]) + grad(u + 'l', [[0, '#fff', 0.7], [1, '#fff', 0]]);
+      s = box(`url(#${u}k)`) + [[20, '-8deg', 0], [80, '8deg', 1.2], [50, '0deg', 0.6]].map(([x, r, w]) => `<g class="k-sway" style="transform-origin:${x}px 0px;--akd:3s;--akw:${-w}s"><path d="M${x - 3} 0L${x - 16} 100H${x + 16}L${x + 3} 0Z" fill="url(#${u}l)" opacity=".45"/></g>`).join('')
+        + `<rect x="0" y="70" width="100" height="6" fill="#ff3fd8" opacity=".5"/>`
+        + Array.from({ length: 9 }, (_, i) => mv('k-float', 6 + i * 11, 88, `<rect x="-1" y="0" width="2" height="8" fill="#fff"/><g class="k-hue" style="--akd:2s;--akw:${-i * 0.2}s"><circle r="3.4" fill="#ff5cc8"/></g><circle r="5.4" fill="#ff9cf0" opacity=".3"/>`, 0.8, i * 0.12)).join('')
+        + tw(14, 14, 3, '#fff', 1.4, 0) + tw(86, 12, 2.6, '#fff', 1.8, 0.7);
+      break;
+    case 'castle':
+      defs = grad(u + 'k', [[0, '#b9d6ff'], [0.6, '#ffd6ec'], [1, '#fff3c7']]);
+      s = box(`url(#${u}k)`) + `<g class="k-spin" style="transform-origin:50px 30px;--akd:20s">${rays(12, 50, 30, 80, 6, '#fff', 0.3)}</g>`
+        + mv('k-float', 0, 0, `<g fill="#fff6fb" stroke="#d9a8ff" stroke-width="1.2"><rect x="30" y="34" width="40" height="34"/><rect x="24" y="22" width="12" height="46"/><rect x="64" y="22" width="12" height="46"/><rect x="44" y="18" width="12" height="20"/></g>`
+          + `<path d="M22 23L30 8L38 23Z M62 23L70 8L78 23Z M42 19L50 2L58 19Z" fill="#ff8fc8" stroke="#d9a8ff" stroke-width="1.2"/><path d="M44 68V56Q50 50 56 56V68Z" fill="#b494ff"/>`
+          + [[30, 36], [70, 36], [50, 28]].map(([x, y]) => `<rect x="${x - 2}" y="${y}" width="4" height="6" rx="2" fill="#ffe066"/>`).join('')
+          + `<g transform="translate(50 76)">${cloud(2.6)}</g><g transform="translate(22 80)">${cloud(1.6)}</g><g transform="translate(80 80)">${cloud(1.8)}</g>`, 3.4)
+        + tw(12, 16, 3.4, '#fff', 1.8, 0, true) + tw(88, 14, 3, '#fff', 2.2, 1, true) + mv('k-drift', -24, 50, cloud(0.8), 14, 4, '--akx:150px');
+      break;
+    case 'cyber':
+      defs = grad(u + 'k', [[0, '#05051e'], [1, '#1a1060']]);
+      s = box(`url(#${u}k)`) + `<circle cx="78" cy="18" r="10" fill="#ff3fd8" opacity=".8"/><circle cx="78" cy="18" r="14" fill="#ff3fd8" opacity=".2"/>`
+        + [[0, 46, 16], [18, 30, 14], [34, 52, 12], [48, 38, 16], [66, 26, 14], [82, 44, 18]].map(([x, y, w], i) => `<rect x="${x}" y="${y}" width="${w}" height="${100 - y}" fill="#0c0c34" stroke="${i % 2 ? '#3ff3ff' : '#ff3fd8'}" stroke-width=".9"/>`
+          + Array.from({ length: 5 }, (_, j) => `<g class="k-glint" style="--akd:${1.4 + ((i + j) % 3) * 0.5}s;--akw:${-(i * 0.3 + j * 0.2)}s"><rect x="${x + 3 + (j % 2) * (w / 2 - 1)}" y="${y + 6 + j * 8}" width="3" height="2" fill="${j % 2 ? '#ffe066' : '#3ff3ff'}"/></g>`).join('')).join('')
+        + mv('k-drift', -16, 22, `<path d="M-6 0H6L8 -2.6H-4Z" fill="#3ff3ff"/><rect x="-7" y="0" width="14" height="3" rx="1.4" fill="#ff3fd8"/><path d="M-7 1.4H-16" stroke="#3ff3ff" stroke-width="1.2" opacity=".6"/>`, 5, 0, '--akx:130px')
+        + `<rect x="0" y="94" width="100" height="6" fill="#ff3fd8" opacity=".5"/>`;
+      break;
     default: return '';
   }
   return `<defs><clipPath id="${u}c"><rect x="0" y="0" width="100" height="100" rx="18"/></clipPath>${defs}</defs><g clip-path="url(#${u}c)">${s}</g>`;
@@ -300,6 +402,52 @@ function avBodyPaint(c, u) {
         + [[40, 40, 2.2, 1.8, 0], [62, 50, 2.6, 2.2, 0.8], [46, 74, 2, 1.6, 0.4], [70, 70, 1.8, 2, 1.2], [28, 60, 1.6, 2.4, 1.6], [56, 30, 1.6, 1.8, 0.2]].map(([x, y, s, d, w]) => tw(x, y, s, '#fff', d, w)).join('')
         + [[52, 60], [34, 50], [60, 80], [76, 54], [44, 64], [64, 40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7" fill="#fff"/>`).join('');
       break;
+    case 'cookie':
+      decor = [[34, 44, 3.4, 20], [60, 38, 2.8, -30], [66, 64, 3.6, 10], [40, 74, 3, 40], [24, 58, 2.4, -10], [54, 84, 2.8, 0], [76, 50, 2.6, 60], [48, 28, 2.4, 0], [50, 56, 0, 0]]
+        .filter((a) => a[2]).map(([x, y, r, a]) => `<path d="M${x - r} ${y}Q${x - r * 0.6} ${y - r} ${x} ${y - r * 0.8}Q${x + r} ${y - r * 0.6} ${x + r * 0.8} ${y + r * 0.3}Q${x} ${y + r} ${x - r} ${y}Z" fill="#5a2e14" transform="rotate(${a} ${x} ${y})"/>`).join('')
+        + [[44, 40], [70, 74], [30, 66], [58, 70]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#f6cf98"/>`).join('');
+      break;
+    case 'checker':
+      decor = Array.from({ length: 13 }, (_, i) => Array.from({ length: 13 }, (_, j) => ((i + j) % 2 ? `<rect x="${i * 8}" y="${j * 8}" width="8" height="8" fill="#ff9cc0" opacity=".75"/>` : '')).join('')).join('');
+      break;
+    case 'strawberry':
+      defs = grad(u + 'g', [[0, '#ff7a8f'], [1, '#e6203f']], 0, 1); fill = `url(#${u}g)`;
+      decor = [[50, 28], [38, 40], [62, 40], [26, 50], [50, 46], [74, 50], [38, 58], [62, 58], [30, 74], [50, 68], [70, 74], [42, 84], [58, 84], [22, 60], [78, 60]]
+        .map(([x, y]) => `<path d="M${x} ${y - 1.8}Q${x + 1.3} ${y} ${x} ${y + 1.8}Q${x - 1.3} ${y} ${x} ${y - 1.8}Z" fill="#ffe27a"/>`).join('');
+      break;
+    case 'cotton':
+      defs = grad(u + 'g', [[0, '#ffc6e6'], [0.5, '#e3c9ff'], [1, '#b9e6ff']], 1, 1); fill = `url(#${u}g)`;
+      decor = [[30, 40, 9], [64, 36, 8], [70, 70, 10], [36, 78, 9], [50, 56, 6]].map(([x, y, r], i) => mv('k-wave', x, y, `<circle r="${r}" fill="#fff" opacity=".45"/><circle cx="${r * 0.7}" cy="${r * 0.3}" r="${r * 0.7}" fill="#fff" opacity=".35"/>`, 3 + i * 0.4, i * 0.5, `--akx:${i % 2 ? 4 : -4}px`)).join('');
+      break;
+    case 'slime':
+      defs = grad(u + 'g', [[0, '#b4ffb0'], [0.6, '#4fe06a'], [1, '#1fae4a']], 0, 1); fill = `url(#${u}g)`;
+      decor = `<ellipse cx="40" cy="38" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-25 40 38)"/><circle cx="54" cy="32" r="2" fill="#fff" opacity=".6"/>`
+        + [[36, 2.2, 3.6, 0], [60, 3, 4.4, 1.2], [70, 1.6, 3.2, 2.3], [46, 1.8, 4, 3]].map(([x, r, d, w]) => mv('k-rise', x, 90, `<circle r="${r}" fill="#e6ffe0" opacity=".8"/>`, d, w, '--aky:-55px')).join('')
+        + `<g class="k-pulse" style="--akd:2.2s"><ellipse cx="64" cy="78" rx="10" ry="6" fill="#fff" opacity=".18"/></g>`;
+      break;
+    case 'tanghulu':
+      defs = rgrad(u + 'g', [[0, '#ff8a9c'], [0.55, '#ff2d55'], [1, '#a8002a']], 0.38, 0.35, 0.7); fill = `url(#${u}g)`;
+      decor = `<path d="M30 44Q32 30 46 26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/><ellipse cx="66" cy="76" rx="9" ry="4" fill="#fff" opacity=".25" transform="rotate(-30 66 76)"/>`
+        + [[38, 48], [60, 44], [72, 56], [30, 64], [50, 80], [66, 84]].map(([x, y]) => `<path d="M${x} ${y - 1.6}Q${x + 1.1} ${y} ${x} ${y + 1.6}Q${x - 1.1} ${y} ${x} ${y - 1.6}Z" fill="#ffd27a" opacity=".9"/>`).join('')
+        + `<g transform="rotate(25 50 58)"><rect class="k-sweep" x="-30" y="0" width="8" height="120" fill="#fff" opacity=".55" style="--akd:2.8s"/></g>`
+        + tw(70, 40, 2.6, '#fff', 1.8, 0) + tw(34, 76, 2, '#fff', 2.2, 0.9);
+      break;
+    case 'pixel':
+      decor = Array.from({ length: 13 }, (_, i) => Array.from({ length: 13 }, (_, j) => { const k = (i * 7 + j * 3) % 5; return k < 2 ? `<rect x="${i * 8}" y="${j * 8}" width="8" height="8" fill="${k ? '#3fb4ff' : '#8fe2ff'}"/>` : ''; }).join('')).join('')
+        + `<rect x="32" y="32" width="8" height="8" fill="#fff" opacity=".8"/><rect x="40" y="24" width="8" height="8" fill="#fff" opacity=".8"/>`;
+      break;
+    case 'holo':
+      defs = grad(u + 'h', [[0, '#ffd1f2'], [0.2, '#c7d2ff'], [0.4, '#b8fff0'], [0.6, '#fff6b8'], [0.8, '#ffd1f2'], [1, '#c7d2ff']], 1, 0);
+      decor = `<g transform="rotate(-30 50 58)"><g class="k-slide" style="--akd:3s;--akx:-100px"><rect x="-60" y="-30" width="300" height="180" fill="url(#${u}h)"/></g></g>`
+        + `<g transform="rotate(25 50 58)"><rect class="k-sweep" x="-30" y="0" width="6" height="120" fill="#fff" opacity=".8" style="--akd:2.2s"/></g>`
+        + tw(36, 40, 2.6, '#fff', 1.6, 0) + tw(66, 70, 2.2, '#fff', 2, 0.7) + tw(60, 34, 1.8, '#fff', 1.4, 1.2);
+      break;
+    case 'chameleon':
+      defs = grad(u + 'h', [[0, '#7bd95a'], [0.5, '#3fd0c9'], [1, '#ffd23c']], 1, 1);
+      decor = `<g class="k-hue" style="--akd:5s"><rect x="0" y="0" width="100" height="100" fill="url(#${u}h)"/>`
+        + [[30, 44, 5], [62, 38, 4], [70, 66, 6], [40, 76, 5], [24, 62, 3], [52, 56, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ff6fcf" opacity=".45"/>`).join('') + '</g>'
+        + tw(40, 36, 2.4, '#fff', 1.8, 0) + tw(68, 78, 2.2, '#fff', 2.2, 1);
+      break;
   }
   return { defs, fill, decor, dark: !!it.dark };
 }
@@ -334,6 +482,24 @@ function avFace(id, dark) {
     case 'fire': return [L, R].map((x) => `<ellipse cx="${x}" cy="${Y + 0.6}" rx="4.4" ry="5" fill="${ink}"/>` + mv('k-flame', x, Y + 3.4, '<path d="M-2.6 0Q-3.4 -3.6 0 -6.6Q0.6 -4 2.4 -3.4Q3.2 -1 2.6 0Z" fill="#ff8a3d"/><path d="M-1.2 0Q-1.4 -2 0 -3.4Q1.4 -2 1.2 0Z" fill="#ffe066"/>', 0.5)).join('')
       + ln(`M${L - 5.4} ${Y - 9}L${L + 4} ${Y - 6.4}M${R + 5.4} ${Y - 9}L${R - 4} ${Y - 6.4}`, 2.8) + mGrin;
     case 'coin': return [L, R].map((x, i) => mv('k-flip', x, Y, `<circle r="5.4" fill="#ffd23c" stroke="${INK}" stroke-width="1.6"/><circle r="3.4" fill="none" stroke="#c98a00" stroke-width="1.1"/><path d="${starPath(0, 0.2, 2.4, 1)}" fill="#fff6c2"/>`, 1.4, i * 0.2)).join('') + mGrin;
+    case 'xd': return ln(`M${L - 4} ${Y - 4}L${L + 3.6} ${Y}L${L - 4} ${Y + 4}`, 3) + ln(`M${R + 4} ${Y - 4}L${R - 3.6} ${Y}L${R + 4} ${Y + 4}`, 3) + mOpen;
+    case 'shy': return [L, R].map((x) => `<ellipse cx="${x}" cy="${Y + 1.6}" rx="2.6" ry="2.2" fill="${ink}"/>`).join('')
+      + ln('M27 62L29.4 59M31 62.6L33.4 59.6M35 63L37.4 60M63 63L65.4 60M67 62.6L69.4 59.6M71 62L73.4 59', 1.5, '#ff4f7b') + ln('M46.6 65Q48.3 63.6 50 65Q51.7 66.4 53.4 65', 2)
+      + mv('k-drip', 70, 44, '<path d="M0 -2.4Q2.4 1.2 0 3Q-2.4 1.2 0 -2.4Z" fill="#8fd8ff" stroke="#3aa0e0" stroke-width=".7"/>', 2.4);
+    case 'dizzy': return [L, R].map((x, i) => mv('k-spin0', x, Y, `<path d="M0 0.6Q1.6 0.6 1.6 -1Q1.6 -3 -0.6 -3Q-3.4 -3 -3.4 0Q-3.4 3.6 0.4 3.6Q4.8 3.6 4.8 -0.6Q4.8 -5.6 -0.6 -5.6" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`, 1.4 + i * 0.2)).join('')
+      + ln('M44.6 65.4Q46.4 63.6 48.2 65.4T51.8 65.4T55.4 65.4', 2.2) + tw(30, 40, 2.4, '#ffe066', 1.2, 0, true) + tw(70, 38, 2, '#ffe066', 1.2, 0.6, true);
+    case 'lol': return ln(`M${L - 4.4} ${Y + 0.6}Q${L} ${Y - 5.4} ${L + 4.4} ${Y + 0.6}`, 3) + ln(`M${R - 4.4} ${Y + 0.6}Q${R} ${Y - 5.4} ${R + 4.4} ${Y + 0.6}`, 3) + mGrin
+      + [[L - 6, 0], [R + 6, 0.5]].map(([x, w]) => mv('k-drip', x, Y + 1, '<path d="M0 -2.4Q2.4 1.2 0 3Q-2.4 1.2 0 -2.4Z" fill="#7fd4ff" stroke="#3aa0e0" stroke-width=".6"/>', 1.1, w)).join('');
+    case 'kiss': return blink(eye(L)) + ln(`M${R + 3.6} ${Y - 3.6}L${R - 3} ${Y}L${R + 3.6} ${Y + 3.6}`, 2.8)
+      + ln('M48.4 62.6Q51.6 63.6 49.6 65.2Q51.8 66.4 48.6 67.6', 2.2) + mv('k-rise', 56, 64, `<path d="${heartD(2.8)}" fill="#ff4f7b" stroke="${INK}" stroke-width=".9"/>`, 2, 0, '--akx:8px;--aky:-26px');
+    case 'pixel': return blink([L, R].map((x) => `<rect x="${x - 4}" y="${Y - 5}" width="8" height="10" fill="${ink}"/><rect x="${x}" y="${Y - 5}" width="4" height="4" fill="${hi}"/>`).join(''))
+      + `<path d="M44 62H47V65H53V62H56V65H53V68H47V65H44Z" fill="${ink}"/>`;
+    case 'robot': return `<rect x="30" y="50" width="40" height="12" rx="6" fill="#1b1b3a" stroke="${dark ? '#fff' : INK}" stroke-width="1.6"/><rect x="32" y="52" width="36" height="8" rx="4" fill="#26305e"/>`
+      + mv('k-wave', 38, 56, '<rect x="-4" y="-2.4" width="8" height="4.8" rx="2.4" fill="#3ff3ff"/><rect x="-6" y="-3.4" width="12" height="6.8" rx="3.4" fill="#3ff3ff" opacity=".3"/>', 1.4, 0, '--akx:24px')
+      + `<rect x="44" y="64" width="12" height="4.4" rx="1.4" fill="${INK}" stroke="${ink}" stroke-width="1"/><path d="M47 64V68.4M50 64V68.4M53 64V68.4" stroke="#7cc8ff" stroke-width=".9"/>`;
+    case 'prism': return `<defs>${grad('pr' + L + Y + 'x', [[0, '#ff6b6b'], [0.25, '#ffd43b'], [0.5, '#8ce99a'], [0.75, '#74c0fc'], [1, '#b197fc']], 0, 1)}</defs>`
+      + blink([L, R].map((x) => `<ellipse cx="${x}" cy="${Y}" rx="5" ry="6.2" fill="${INK}" stroke="${ink}" stroke-width=".8"/><ellipse cx="${x}" cy="${Y + 0.6}" rx="3.8" ry="4.8" fill="url(#pr${L}${Y}x)"/><circle cx="${x + 1.6}" cy="${Y - 2.2}" r="1.8" fill="#fff"/><circle cx="${x - 1.4}" cy="${Y + 2.4}" r=".9" fill="#fff"/>`).join(''))
+      + tw(L - 6, Y - 7, 2.4, '#fff', 1.4, 0, true) + tw(R + 6, Y - 6, 2.2, '#ffe066', 1.6, 0.7, true) + mOpen;
     default: return blink(eye(L) + eye(R)) + mW;
   }
 }
@@ -362,12 +528,30 @@ function avHat(id, u, bodyFill) {
     case 'unicorn': return ['', `<defs>${grad(u + 'un', [[0, '#ffe066'], [0.35, '#ff9cc0'], [0.7, '#b494ff'], [1, '#7cc8ff']], 0, 1)}</defs><path d="M40 25L51 -8L60 25Z" fill="url(#${u}un)" ${s}/><path d="M42 18L57.6 13M44 10.4L55.6 6.4M46.2 3L53.4 .6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`
       + `<path d="M36 24Q40 16 46 22Q46 28 40 28Z" fill="#ff9cc0" ${SK(1.6)}/><path d="M64 24Q60 16 54 22Q54 28 60 28Z" fill="#b494ff" ${SK(1.6)}/>`
       + tw(62, 0, 3.4, '#fff', 1.6, 0, true) + tw(38, 6, 2.6, '#ffe066', 1.9, 0.7, true) + tw(68, 12, 2, '#ff9cc0', 1.4, 0.3)];
+    case 'bear': return [`<circle cx="29" cy="24" r="10" fill="#b07a4f" ${s}/><circle cx="71" cy="24" r="10" fill="#b07a4f" ${s}/><circle cx="29" cy="24" r="5" fill="#f2c9a0"/><circle cx="71" cy="24" r="5" fill="#f2c9a0"/>`, ''];
+    case 'chef': return ['', `<g transform="translate(50 26) scale(.86) translate(-50 -26)"><path d="M37 26V16Q28 16 29 8Q31 0 40 3Q43 -4 50 -3Q57 -4 60 3Q69 0 71 8Q72 16 63 16V26Z" fill="#fff" ${s}/><rect x="36" y="20" width="28" height="7" rx="2" fill="#fff" ${s}/><path d="M44 16V8M50 16V6M56 16V8" stroke="#d9dbe8" stroke-width="1.6" stroke-linecap="round"/></g>`];
+    case 'berry': return ['', `<g transform="translate(0 3)"><path d="M33 26Q31 8 50 6Q69 8 67 26Z" fill="#ff4f6d" ${s}/>` + [[42, 14], [50, 11], [58, 14], [38, 21], [46, 19], [54, 19], [62, 21]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1" ry="1.5" fill="#ffe27a"/>`).join('')
+      + `<path d="M50 7L42 1L47 4L44 -2L50 3L56 -2L53 4L58 1Z" fill="#3fbf4a" ${SK(1.6)}/><path d="M50 3V-1" stroke="#2a8a2f" stroke-width="2" stroke-linecap="round"/></g>`];
+    case 'cowboy': return ['', `<path d="M16 23Q20 30 50 29Q80 30 84 23Q80 20 70 22Q68 6 60 6Q55 9 50 6Q45 9 40 6Q32 6 30 22Q20 20 16 23Z" fill="#c98a4b" ${s}/><path d="M31 19Q50 23 69 19L69.6 22.6Q50 26 30.4 22.6Z" fill="#7a3f17"/><path d="${starPath(50, 21, 3, 1.4)}" fill="#ffd23c" ${SK(.9)}/>`];
+    case 'frog': return ['', `<path d="M30 27Q30 9 50 9Q70 9 70 27Z" fill="#6ed35a" ${s}/>` + [36, 64].map((x) => `<circle cx="${x}" cy="10" r="7.6" fill="#6ed35a" ${s}/><circle cx="${x}" cy="10" r="4.6" fill="#fff" ${SK(1.2)}/><g class="k-blink" style="--akd:3.6s"><circle cx="${x + 0.6}" cy="10.6" r="2.6" fill="${INK}"/></g>`).join('')
+      + `<path d="M43 20Q50 24 57 20" fill="none" ${SK(1.8)}/><ellipse cx="38" cy="22" rx="2.6" ry="1.4" fill="#ff8fb3" opacity=".7"/><ellipse cx="62" cy="22" rx="2.6" ry="1.4" fill="#ff8fb3" opacity=".7"/>`];
+    case 'headset': return ['', `<path d="M16 50Q16 6 50 6Q84 6 84 50" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M16 50Q16 6 50 6Q84 6 84 50" fill="none" stroke="#3a3a5e" stroke-width="2.6" stroke-linecap="round"/>`
+      + [12, 88].map((x) => `<rect x="${x - 7}" y="38" width="14" height="22" rx="6" fill="#2a2a48" ${s}/><g class="k-hue" style="--akd:3s"><rect x="${x - 4}" y="42" width="8" height="14" rx="4" fill="#ff3fd8"/></g>`).join('')
+      + `<path d="M12 58Q14 74 34 70" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><circle cx="35" cy="70" r="3" fill="#2a2a48" ${SK(1.4)}/>`];
+    case 'dino': return [[[28, 26, -40], [36, 18, -22], [46, 12, -6], [56, 12, 8], [65, 17, 24], [73, 25, 42]].map(([x, y, r]) => `<path d="M${x - 6} ${y + 4}L${x} ${y - 9}L${x + 6} ${y + 4}Z" fill="#7bd95a" ${s} transform="rotate(${r} ${x} ${y})"/>`).join(''), ''];
+    case 'devil': return ['', [[34, 24, -1], [66, 24, 1]].map(([x, y, d]) => `<path d="M${x - 6 * d} ${y}Q${x - 8 * d} ${y - 12} ${x + 2 * d} ${y - 18}Q${x - 1 * d} ${y - 8} ${x + 6 * d} ${y - 2}Z" fill="#ff3d5a" ${s}/><path d="M${x - 3 * d} ${y - 6}Q${x - 3 * d} ${y - 12} ${x + 1 * d} ${y - 14}" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`).join('')
+      + mv('k-pulse', 50, 8, `<path d="${heartD(3)}" fill="#ff3d5a" ${SK(1)}/>`, 1.2)];
+    case 'astro': return ['', `<circle cx="50" cy="54" r="42" fill="#cfefff" fill-opacity=".18" stroke="${INK}" stroke-width="2.6"/><circle cx="50" cy="54" r="42" fill="none" stroke="#fff" stroke-width="1.2" opacity=".8"/><path d="M22 36Q30 20 46 16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/><circle cx="26" cy="46" r="2" fill="#fff" opacity=".8"/>`
+      + `<path d="M76 18L84 4" stroke="${INK}" stroke-width="2.2"/><g class="k-glint" style="--akd:1.2s"><circle cx="84" cy="4" r="3.6" fill="#ff4f7b" ${SK(1.2)}/></g><circle cx="84" cy="4" r="3.6" fill="none" ${SK(1.2)}/>`];
+    case 'tiara': return ['', `<defs>${grad(u + 'ti', [[0, '#ffffff'], [0.5, '#d9e6ff'], [1, '#9fb3dd']], 0, 1)}</defs><path d="M30 26Q34 14 40 18Q44 6 50 4Q56 6 60 18Q66 14 70 26Q50 20 30 26Z" fill="url(#${u}ti)" ${s}/>`
+      + `<path d="M50 6L54 12L50 18L46 12Z" fill="#ff5cc8" ${SK(1.3)}/><circle cx="40" cy="20" r="2.4" fill="#5fd8ff" ${SK(1.1)}/><circle cx="60" cy="20" r="2.4" fill="#5fd8ff" ${SK(1.1)}/><circle cx="33" cy="24" r="1.6" fill="#ff9cc0" ${SK(.9)}/><circle cx="67" cy="24" r="1.6" fill="#ff9cc0" ${SK(.9)}/>`
+      + tw(51, 10, 2.8, '#fff', 1.4, 0) + tw(24, 12, 3.4, '#fff', 1.8, 0.5, true) + tw(78, 10, 3, '#ffd1f2', 2, 1.1, true)];
     default: return ['', ''];
   }
 }
 
 /* ----- 소품: [몸 뒤, 몸 앞] ----- */
-function avAcc(id, dark) {
+function avAcc(id, dark, u = "ac") {
   const s = `stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"`;
   switch (id) {
     case 'bow': return ['', `<path d="M50 77L40 71V83Z" fill="#ff5c5c" ${s}/><path d="M50 77L60 71V83Z" fill="#ff5c5c" ${s}/><rect x="47" y="74" width="6" height="6" rx="2" fill="#d6265a" ${s}/>`];
@@ -384,6 +568,21 @@ function avAcc(id, dark) {
       + tw(8, 10, 3, '#ffe066', 1.6, 0, true) + tw(93, 8, 2.6, '#fff', 2, 0.8, true), ''];
     case 'dwings': return [`<g class="k-flapL" style="transform-origin:36px 46px;--akd:1.6s"><path d="M36 46Q22 6 2 10Q8 18 5 26Q12 25 12 33Q18 31 19 40Q26 38 26 46Q31 45 34 52Z" fill="#7a3cff" ${s}/><path d="M34 46Q18 22 4 12M30 48Q16 32 8 26M28 50Q20 40 14 34" fill="none" stroke="#4a1ca8" stroke-width="1.4"/></g>`
       + `<g class="k-flapR" style="transform-origin:64px 46px;--akd:1.6s"><path d="M64 46Q78 6 98 10Q92 18 95 26Q88 25 88 33Q82 31 81 40Q74 38 74 46Q69 45 66 52Z" fill="#7a3cff" ${s}/><path d="M66 46Q82 22 96 12M70 48Q84 32 92 26M72 50Q80 40 86 34" fill="none" stroke="#4a1ca8" stroke-width="1.4"/></g>`, ''];
+    case 'ball': return ['', `<g transform="translate(86 86)"><circle r="9" fill="#fff" ${s}/><path d="M0 -3.4L3.2 -1L2 2.8H-2L-3.2 -1Z" fill="${INK}"/><path d="M0 -3.4V-9M3.2 -1L8.6 -2.6M2 2.8L5 7.4M-2 2.8L-5 7.4M-3.2 -1L-8.6 -2.6" stroke="${INK}" stroke-width="1.2"/></g>`];
+    case 'boba': return ['', mv('k-float', 0, 0, `<g transform="translate(85 68) rotate(8)"><path d="M3 -24L7 -36" stroke="#ff5c8a" stroke-width="3" stroke-linecap="round"/><path d="M-10 -20H10L8 10Q0 13 -8 10Z" fill="#f3d5b5" ${s}/><path d="M-9.6 -10H9.6" stroke="#fff" stroke-width="2"/>${[[-5, 6], [0, 7.4], [5, 6], [-3, 2.4], [3, 2.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#3a2414"/>`).join('')}<rect x="-11" y="-23" width="22" height="4.6" rx="2" fill="#fff" ${SK(1.6)}/></g>`, 2.4)];
+    case 'skewer': return ['', `<g transform="rotate(-18 14 66)"><path d="M14 92V26" stroke="#c98a4b" stroke-width="2.4" stroke-linecap="round"/>${[[34, '#ff2d55'], [46, '#ff2d55'], [58, '#6ad04a'], [70, '#ffb800']].map(([y, c]) => `<circle cx="14" cy="${y}" r="6.4" fill="${c}" ${SK(1.8)}/><circle cx="12" cy="${y - 2.4}" r="1.8" fill="#fff" opacity=".85"/>`).join('')}</g>` + tw(8, 26, 2.4, '#fff', 1.4, 0)];
+    case 'mic': return ['', `<g transform="rotate(-28 80 72)"><rect x="77" y="66" width="6" height="22" rx="2.4" fill="#3a3a5e" ${s}/><circle cx="80" cy="62" r="7.6" fill="#d9dcef" ${s}/><path d="M74 60H86M74.6 64H85.4M76 57H84" stroke="#9aa0c4" stroke-width="1.2"/><rect x="76" y="70" width="8" height="2.4" fill="#ff5cc8"/></g>` + mv('k-rise', 86, 46, `<path d="M1.6 0V-8L6.4 -9.4V-1.4" fill="none" stroke="${INK}" stroke-width="1.4"/><ellipse rx="2" ry="1.5" fill="#ff5c8a"/><ellipse cx="4.8" cy="-1.4" rx="2" ry="1.5" fill="#ff5c8a"/>`, 2.4, 0, '--akx:5px;--aky:-30px')];
+    case 'console': return ['', `<g transform="translate(50 82)"><rect x="-17" y="-8" width="34" height="16" rx="7" fill="#ff5c8a" ${s}/><rect x="-7.6" y="-5" width="15.2" height="10" rx="2" fill="#1b1b3a"/><g class="k-glint" style="--akd:1.4s"><rect x="-5.6" y="-3" width="4" height="3" fill="#3ff3ff"/><rect x="1" y="0" width="4" height="3" fill="#b6f23a"/></g><path d="M-13 0H-9M-11 -2V2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="-2" r="1.6" fill="#ffe066"/><circle cx="13" cy="2" r="1.6" fill="#3d8bff"/></g>`];
+    case 'hglass': return ['', `<path d="M37 52H63" stroke="${dark ? '#fff' : INK}" stroke-width="2"/>` + [40.5, 59.5].map((x) => `<g transform="translate(${x} 56)"><path d="${heartD(7)}" fill="#ff3d8a" fill-opacity=".85" stroke="${dark ? '#fff' : INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M-4 -3Q-3 -5 -1 -5" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></g>`).join('')];
+    case 'stick': return ['', `<g class="k-sway" style="transform-origin:84px 92px;--akd:1s"><rect x="82" y="56" width="5" height="36" rx="2.4" fill="#fff" ${s}/><rect x="81.4" y="66" width="6.2" height="4" fill="#ff5cc8"/>`
+      + `<g class="k-pulse" style="--akd:.9s"><circle cx="84.5" cy="44" r="15" fill="#ffd6f6" opacity=".35"/></g><circle cx="84.5" cy="46" r="10" fill="#fff" fill-opacity=".7" ${s}/><g class="k-hue" style="--akd:2.4s"><path d="${heartD(5)}" transform="translate(84.5 46)" fill="#ff3fd8"/></g></g>`];
+    case 'guitar': return ['', `<g transform="translate(24 80) rotate(-25)"><rect x="-3" y="-46" width="6" height="34" fill="#c98a4b" ${s}/><rect x="-5.4" y="-55" width="10.8" height="10" rx="2" fill="#1b1b3a" ${s}/>${[-40, -33, -26, -19].map((y) => `<path d="M-3 ${y}H3" stroke="#ffe066" stroke-width="1"/>`).join('')}`
+      + `<path d="M-11 -12Q-15 -2 -8 2Q-15 12 -4 16Q9 19 13 8Q17 0 9 -4Q13 -12 6 -14Q0 -16 -4 -10Q-6 -16 -11 -12Z" fill="#ff3d5a" ${s}/><rect x="-5" y="2" width="10" height="3" rx="1" fill="#1b1b3a"/><circle cx="7" cy="7" r="1.6" fill="#fff"/><path d="M-1.4 -44V4M1.4 -44V4" stroke="#fff" stroke-width=".5" opacity=".8"/></g>`];
+    case 'saber': return ['', `<g transform="translate(82 90) rotate(-14)"><g class="k-glow" style="--akd:.7s"><rect x="-4.4" y="-64" width="8.8" height="58" rx="4.4" fill="#3ff3ff" opacity=".45"/></g><rect x="-2" y="-62" width="4" height="56" rx="2" fill="#e8ffff" stroke="#3ff3ff" stroke-width="1.6"/><rect x="-3" y="-8" width="6" height="14" rx="1.6" fill="#b4b9d4" ${s}/><path d="M-3 -2H3" stroke="${INK}" stroke-width="1"/></g>`];
+    case 'fairy': return [`<defs>${grad(u + 'fy', [[0, '#ffd1f2', 0.95], [0.5, '#c7f0ff', 0.85], [1, '#e9d1ff', 0.9]], 1, 1)}</defs>`
+      + `<g class="k-flapL" style="transform-origin:36px 50px;--akd:.9s"><path d="M36 48Q16 10 4 22Q0 38 32 50Z" fill="url(#${u}fy)" ${s}/><path d="M34 54Q14 58 10 74Q22 80 36 58Z" fill="url(#${u}fy)" ${s}/><path d="M30 46Q16 30 10 24" fill="none" stroke="#fff" stroke-width="1.4"/></g>`
+      + `<g class="k-flapR" style="transform-origin:64px 50px;--akd:.9s"><path d="M64 48Q84 10 96 22Q100 38 68 50Z" fill="url(#${u}fy)" ${s}/><path d="M66 54Q86 58 90 74Q78 80 64 58Z" fill="url(#${u}fy)" ${s}/><path d="M70 46Q84 30 90 24" fill="none" stroke="#fff" stroke-width="1.4"/></g>`
+      + tw(8, 16, 2.8, '#fff', 1.4, 0, true) + tw(92, 70, 2.4, '#ffd1f2', 1.8, 0.6, true) + tw(6, 66, 2, '#c7f0ff', 1.6, 1, true), ''];
     default: return ['', ''];
   }
 }
@@ -407,6 +606,17 @@ function avFx(id, u) {
       + `<g class="k-spin" style="transform-origin:50px 56px;--akd:9s">${rays(12, 50, 56, 52, 5, '#ffd84a', 0.8)}</g>`,
       [[16, 90, 0], [84, 88, 0.9], [30, 96, 1.6], [70, 96, 0.4]].map(([x, y, w]) => mv('k-rise', x, y, `<g class="k-flip" style="--akd:.8s">${coinS(3.2)}</g>`, 2.2, w, '--aky:-70px')).join('')
       + [[12, 30, 0], [88, 40, 0.6], [24, 12, 1.1], [78, 14, 0.3]].map(([x, y, w]) => tw(x, y, 3.2, '#fff6b8', 1.4, w, true)).join('')];
+    case 'snow': return ['', [[10, 6, 0, 3], [28, 7.4, 2.4, 2.4], [72, 6.6, 1.2, 2.8], [90, 8, 3.4, 2.2], [50, 7, 4.4, 2], [18, 8.4, 5.4, 2.6], [82, 6.2, 4.8, 2.2]].map(([x, d, w, r]) => mv('k-fall', x, -6, `<g stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M0 ${-r}V${r}M${-r * 0.87} ${-r / 2}L${r * 0.87} ${r / 2}M${-r * 0.87} ${r / 2}L${r * 0.87} ${-r / 2}"/></g><circle r="${r * 0.35}" fill="#bfe8ff"/>`, d, w, '--akx:6px;--akr:180deg')).join('')];
+    case 'confetti': return ['', [[8, 4.4, 0, '#ff5c8a'], [22, 5, 1.4, '#ffd23c'], [36, 4, 2.8, '#3d8bff'], [64, 4.8, 0.7, '#b6f23a'], [78, 4.2, 2.1, '#b494ff'], [92, 5.4, 3.4, '#3fd0c9'], [50, 4.6, 3.9, '#ff8a3d'], [14, 5.2, 3, '#3d8bff'], [86, 4.6, 1, '#ff5c8a']].map(([x, d, w, c], i) => mv('k-fall', x, -6, i % 3 ? `<rect x="-3" y="-1.6" width="6" height="3.2" rx=".6" fill="${c}" stroke="${INK}" stroke-width=".5"/>` : `<circle r="2.2" fill="${c}" stroke="${INK}" stroke-width=".5"/>`, d, w, `--akx:${i % 2 ? 8 : -8}px;--akr:${i % 2 ? 540 : -480}deg`)).join('')];
+    case 'like': return ['', [[16, 80, 0], [84, 74, 1.1], [30, 60, 2], [72, 54, 0.6]].map(([x, y, w]) => mv('k-rise', x, y, `<rect x="-5.4" y="-5" width="10.8" height="10" rx="3" fill="#ff3d6e" ${SK(1.1)}/><path d="${heartD(2.6)}" transform="translate(0 -.4)" fill="#fff"/><path d="M-1 5L0 7.4L1.2 5" fill="#ff3d6e"/>`, 2.4, w, '--akx:3px;--aky:-40px')).join('')];
+    case 'pxheart': return ['', [[14, 78, 0, '#ff3d6e'], [86, 70, 1, '#ff3fd8'], [24, 48, 1.8, '#ff8a3d'], [78, 42, 0.5, '#ff3d6e']].map(([x, y, w, c]) => mv('k-rise', x, y, `<path d="M-4 -3H-1V-2H1V-3H4V0H3V1H2V2H1V3H-1V2H-2V1H-3V0H-4Z" fill="${c}" stroke="${INK}" stroke-width=".7"/><rect x="-3" y="-2" width="1" height="1" fill="#fff"/>`, 2.6, w, '--akx:2px;--aky:-36px')).join('')];
+    case 'lucky': return ['', [[14, 30, 0], [86, 36, 1.2], [18, 74, 2], [84, 78, 0.6]].map(([x, y, w]) => mv('k-float', x, y, `<g class="k-spin0" style="--akd:6s">${[0, 90, 180, 270].map((r) => `<path d="${heartD(3.2)}" fill="#3fbf4a" ${SK(.9)} transform="rotate(${r}) translate(0 -3.4) rotate(180)"/>`).join('')}<circle r="1.2" fill="#ffe066"/></g>`, 2.4, w)).join('')
+      + tw(50, 8, 3, '#ffe066', 1.6, 0, true)];
+    case 'ghost': return ['', [[14, 34, 0, 1], [86, 46, 1.6, -1]].map(([x, y, w, d]) => mv('k-fly', x, y, `<g transform="scale(${d} 1)" opacity=".92"><path d="M-7 8V-1Q-7 -9 0 -9Q7 -9 7 -1V8L4.6 5.6L2.3 8L0 5.6L-2.3 8L-4.6 5.6Z" fill="#fff" ${SK(1.3)}/><circle cx="-2.4" cy="-2" r="1.2" fill="${INK}"/><circle cx="2.4" cy="-2" r="1.2" fill="${INK}"/><ellipse cy="2" rx="1.4" ry="1.8" fill="${INK}"/><ellipse cx="-4" cy="0.6" rx="1.4" ry=".8" fill="#ff9cc0"/><ellipse cx="4" cy="0.6" rx="1.4" ry=".8" fill="#ff9cc0"/></g>`, 3.4, w)).join('')];
+    case 'firework': return [[[18, 20, '#ff5cc8', 0], [82, 18, '#ffd23c', 0.7], [84, 66, '#3ff3ff', 1.3], [14, 62, '#b6f23a', 1.9]].map(([x, y, c, w]) => mv('k-boom', x, y, `${Array.from({ length: 10 }, (_, i) => `<path d="M0 -5V-11" stroke="${c}" stroke-width="1.6" stroke-linecap="round" transform="rotate(${i * 36})"/>`).join('')}<circle r="2" fill="#fff"/>`, 2.4, w)).join(''), ''];
+    case 'diamond': return [`<defs>${rgrad(u + 'dm', [[0, '#e6fbff', 0.9], [0.6, '#9fe6ff', 0.4], [1, '#9fe6ff', 0]])}</defs>` + mv('k-pulse', 50, 56, `<circle r="46" fill="url(#${u}dm)"/>`, 1.8),
+      [[12, 4, 0], [30, 4.6, 1.4], [70, 4.2, 0.6], [88, 4.8, 2.2], [50, 5, 3], [20, 4.4, 2.6], [80, 3.8, 3.6]].map(([x, d, w]) => mv('k-fall', x, -8, `<path d="M-4 -2L-2 -4.4H2L4 -2L0 4.4Z" fill="#bff4ff" stroke="#3a8fd8" stroke-width=".9" stroke-linejoin="round"/><path d="M-4 -2H4M-2 -4.4L0 -2L2 -4.4M0 -2V4.4" stroke="#3a8fd8" stroke-width=".5"/>`, d, w, '--akx:0px;--akr:200deg')).join('')
+      + [[10, 30, 0], [90, 36, 0.6], [22, 10, 1.1], [80, 12, 0.3]].map(([x, y, w]) => tw(x, y, 3.2, '#fff', 1.4, w, true)).join('')];
     default: return ['', ''];
   }
 }
@@ -421,7 +631,7 @@ function avatarSvg(look, opts = {}) {
   const stage = avStage(Number(L.lv) || 1);
   const body = avBodyPaint(L.c, u);
   const dark = body.dark;
-  const [accBack, accFront] = avAcc(L.a, dark);
+  const [accBack, accFront] = avAcc(L.a, dark, u);
   const [hatBack, hatFront] = avHat(L.h, u, body.fill);
   const [fxBack, fxFront] = avFx(L.f, u);
   let s = `<svg class="av-svg" viewBox="0 0 100 100" aria-hidden="true">`;

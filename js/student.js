@@ -907,11 +907,11 @@ function renderStand() {
       : fin && fin.runnerUpId === me.playerId ? ' · 🥈 <b>준우승</b>' : '';
     const tw = room.teamStandings ? teamWinner(room.teamStandings) : null;
     const mt = myTeam();
-    const teamHead = room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
+    const teamHead = room.teamStandings && isTeamOly(room.settings) ? olyEventHeadHtml(room.settings, room.oly, mt) : room.teamStandings ? `<h1 class="team-win-h">${tw ? `🏆 ${esc(tw)} 우승!` : '🤝 반 대항 공동 1위!'}</h1>
       ${mt ? `<p class="my-final">${tw === mt ? '🎉 <b>우리 반이 이겼어요!</b>' : `우리 반(${esc(mt)})은 <b>${room.teamStandings.find((t) => t.name === mt).rank}위</b>`} · 모두 수고했어요!</p>` : ''}` : '';
     const oly = isOly(room.settings);
     if (oly && olyFinished(room.settings, room.oly)) celebrateOnce('oly-' + room.code + '-' + JSON.stringify(room.oly.res).length, 200);
-    $('standHead').innerHTML = `${teamHead}${oly ? olyPanelHtml(room.settings, room.oly, { myTeam: mt }) : ''}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
+    $('standHead').innerHTML = `${teamHead}${oly ? olyPanelHtml(room.settings, room.oly, { myTeam: room.settings.teamMode ? mt : uid }) : ''}${fin ? championHtml(fin) : room.teamStandings ? '<h2>개인 순위</h2>' : party === 'bell' ? '<h1>🔔 브레인벨 끝!</h1>' : party ? '<h1>🎨 낙서 탐정 끝!</h1>' : '<h1>🏁 리그 종료!</h1>'}
       ${fin && room.bracket ? bracketHtml(room.bracket, fin, me.playerId) : podium(room.standings)}
       ${st ? (party ? `<p class="my-final">나는 <b>${st.rank}위</b> · ${st.score}점 · ${party === 'bell' ? `✅ ${st.wins}번 정답 · ❌ ${st.losses}번 실수` : `✅ ${st.wins}번 맞힘 · 🖌 ${st.drew || 0}번 그림`}</p>`
         : `<p class="my-final">리그 성적: 나는 <b>${st.rank}위</b> · ${scoreText(st)}${st.pg != null ? ` (총 ${st.score}점)` : ''} · ${st.wins}승 ${st.draws}무 ${st.losses}패${myFinal}</p>`) : ''}
@@ -928,7 +928,7 @@ function renderStand() {
       ${teamPickHtml() ? `<div class="team-pick need">${teamPickHtml()}</div>` : ''}`;
     bindTeamPick($('standHead'));
   }
-  renderTeamBoard($('teamBoardStand'), { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished, party });
+  renderTeamBoard($('teamBoardStand'), { title: finished ? (isTeamOly(room.settings) ? `이번 종목(${GAMES[room.settings.game]}) 반 점수` : '반 대항 최종 결과') : `${room.round}라운드까지 반 대항 점수`, finished: finished && !isTeamOly(room.settings), party });
   const animKey = `st-${room.code}-${room.round}`;
   $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished && !party, party, anim: !rankAnimSeen.has(animKey) });
   rankAnimSeen.add(animKey);

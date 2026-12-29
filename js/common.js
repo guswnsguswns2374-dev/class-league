@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270108;
+const APP_VER = 20270109;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="33" height="33" rx="9" fill="#1b1b3a"/><rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="#ffc93c" stroke="#1b1b3a" stroke-width="3"/><path d="M18 7.2l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45-5.8-3.05-5.8 3.05 1.1-6.45-4.7-4.6 6.5-.95z" fill="#ff5c8a" stroke="#1b1b3a" stroke-width="2.2" stroke-linejoin="round"/></svg>';
@@ -469,7 +469,7 @@ const DEFAULT_SETTINGS = {
   bellMode: 'mix', bellRounds: 12, bellSpeed: 2,
   winPts: 100, drawPts: 50, lossPts: 20, byePts: 60, speedBonus: 50,
   teamMode: 0, teams: ['1반', '2반'], teamInfo: [], school: '', grade: 0,
-  oly: 0, olyGames: '', olyRnd: 0,
+  oly: 0, olyGames: '', olyRnd: 0, olyN: 0,
   autoNext: 0, autoDelay: 15,
 };
 const LIMITS = {
@@ -481,7 +481,7 @@ const LIMITS = {
   drawTime: [30, 180], drawTurns: [0, 40], drawHint: [0, 1], drawShow: [0, 1], drawMiss: [0, 50],
   bellRounds: [5, 40], bellSpeed: [1, 3],
   winPts: [0, 1000], drawPts: [0, 1000], lossPts: [0, 1000], byePts: [0, 1000], speedBonus: [0, 1000],
-  teamMode: [0, 1], oly: [0, 1], olyRnd: [0, 1], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
+  teamMode: [0, 1], oly: [0, 1], olyRnd: [0, 1], olyN: [0, 12], autoNext: [0, 1], autoDelay: [5, 120], grade: [0, 6],
 };
 const MAX_TEAMS = 6;
 /** 반 이름 목록 정리: "1반, 2반" 또는 배열 → 겹치지 않는 2~6개 */
@@ -542,6 +542,17 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS, minRounds = 1) {
   out.olyGames = olyParse(out.olyGames).join(',');
   return out;
 }
+/** 🏅 여러 종목(올림픽) 설정이 덜 됐으면 안내 문구 */
+function olySetupError(input) {
+  if (!input || !Number(input.oly)) return '';
+  const n = olyParse(input.olyGames).length;
+  if (Number(input.olyRnd)) {
+    if (n < 2) return '🎲 랜덤 종목은 뽑을 후보 종목을 2개 이상 켜 주세요.';
+    if (Number(input.olyN) > n) return `🎲 후보 종목(${n}개)보다 많이 뽑을 수는 없어요. 종목 수를 줄이거나 후보를 더 켜 주세요.`;
+    return '';
+  }
+  return n < 2 ? '🏅 여러 종목은 종목을 2개 이상 골라 주세요. (누른 순서대로 진행해요)' : '';
+}
 /** 학교 이름 정리 (반 대항전 학급 명예의 전당용) */
 function cleanSchool(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 20); }
 /** 반 이름 보기 좋게: '3' → '3반' */
@@ -590,7 +601,6 @@ function classLabel(school, grade, team) { return `${school} ${grade}학년 ${te
 /** 반 대항전 설정이 덜 됐으면 안내 문구 */
 function teamSetupError(input) {
   if (!input || !Number(input.teamMode)) return '';
-  if (Number(input.oly) && olyParse(input.olyGames).length < 2) return '🏅 올림픽은 종목을 2개 이상 골라 주세요. (누른 순서대로 진행해요)';
   const raw = Array.isArray(input.teamInfo) ? input.teamInfo : input.teamInfo ? Object.values(input.teamInfo) : [];
   if (raw.length) {
     const info = cleanTeamInfo(raw);
@@ -730,15 +740,24 @@ function bindEnter(input, fn) {
    반 대항전에서 여러 종목을 차례로 해요. 같은 방·같은 학생 그대로, 종목이 끝날 때마다 반 순위로 메달을 줘요.
    settings.oly(1 켜짐) · settings.olyGames('typing,order,bell' 순서)
    meta/oly { idx: 지금 몇 번째 종목(0부터), res: { 순번: { g: 종목, t: [반 이름…], r: [등수…] } } } */
-const OLY_MAX = 8;
+const OLY_MAX = 12;
 function olyParse(v) {
   const out = [];
   for (const g of String(v || '').split(',')) if (GAMES[g] && !out.includes(g)) out.push(g);
   return out.slice(0, OLY_MAX);
 }
 const olyList = (settings) => olyParse(settings && settings.olyGames);
-/** 올림픽인가요? (반 대항전 + 올림픽 켜짐 + 종목 2개 이상) */
-function isOly(settings) { return !!(settings && settings.teamMode && settings.oly && olyList(settings).length >= 2); }
+/** 몇 종목을 하나요? 🎲 랜덤이면 후보 중 olyN개 (0이면 후보 전부) */
+function olyCount(settings) {
+  const n = olyList(settings).length, k = Number(settings && settings.olyN) || 0;
+  return settings && settings.olyRnd && k >= 2 ? Math.min(k, n) : n;
+}
+/** 실제로 할 종목들 (순서대로). 🎲 랜덤이면 아직 안 뽑힌 자리는 후보 순서일 뿐이에요 */
+const olyEvents = (settings) => olyList(settings).slice(0, olyCount(settings));
+/** 올림픽(여러 종목)인가요? 반 대항전이면 반끼리, 아니면 개인끼리 메달을 모아요 */
+function isOly(settings) { return !!(settings && settings.oly && olyCount(settings) >= 2); }
+const isTeamOly = (settings) => isOly(settings) && !!settings.teamMode;
+const olyName = (settings) => (isTeamOly(settings) ? '반 대항 올림픽' : '별별 올림픽');
 const OLY_MEDAL = ['🥇', '🥈', '🥉'];
 /** 종목 결과 하나 → { 반: 등수 } */
 function olyRanks(res) {
@@ -747,32 +766,58 @@ function olyRanks(res) {
   t.forEach((name, i) => { if (name && Number(r[i]) >= 1) out[name] = Number(r[i]); });
   return out;
 }
+/** 단체 종목(낙서 탐정·브레인벨)은 라운드 세트가 없어서, 1등 반이 이만큼 세트를 가져가요 */
+const OLY_PARTY_SETS = 2;
+/** 반 대항 결과의 세트: { 반: 세트 } */
+function olySets(res) {
+  const t = Object.values((res && res.t) || {}), v = Object.values((res && res.s) || {});
+  const out = {};
+  t.forEach((name, i) => { if (name) out[name] = Number(v[i]) || 0; });
+  return out;
+}
+/** 개인전 결과의 이름: { id: 이름 } */
+function olyNames(res) {
+  const t = Object.values((res && res.t) || {}), n = Object.values((res && res.n) || {});
+  const out = {};
+  t.forEach((id, i) => { if (id) out[id] = n[i] || id; });
+  return out;
+}
 /** 메달표: 금 → 은 → 동 → 종목 점수(1등 = 반 수만큼, 꼴등 = 1점) 순
     [{ name, idx, g, s, b, pts, rank, per: { 순번: 등수 } }] */
 function olyMedals(settings, oly) {
-  const teams = settings.teams || [];
-  const list = teams.map((name, idx) => ({ name, idx, g: 0, s: 0, b: 0, pts: 0, per: {} }));
   const res = (oly && oly.res) || {};
+  let list;
+  if (settings.teamMode) list = (settings.teams || []).map((name, idx) => ({ name, key: name, idx, g: 0, s: 0, b: 0, pts: 0, per: {} }));
+  else {   // 개인전: 결과에 나온 학생 모두 (이름은 가장 최근 것)
+    const names = {};
+    Object.values(res).forEach((x) => Object.assign(names, olyNames(x)));
+    list = Object.entries(names).map(([id, name], idx) => ({ name, key: id, idx, g: 0, s: 0, b: 0, pts: 0, per: {} }));
+  }
+  for (const T of list) { T.sets = 0; T.ps = {}; }
   for (const [i, x] of Object.entries(res)) {
     if (!x) continue;
-    const rk = olyRanks(x), n = Object.keys(rk).length;
+    const rk = olyRanks(x), n = Object.keys(rk).length, st = olySets(x);
     for (const T of list) {
-      const r = rk[T.name];
+      const r = rk[T.key];
       if (!r) continue;
       T.per[i] = r;
       if (r === 1) T.g += 1; else if (r === 2) T.s += 1; else if (r === 3 && n >= 3) T.b += 1;
       T.pts += Math.max(1, n - r + 1);
+      T.ps[i] = st[T.key] || 0;
+      T.sets += st[T.key] || 0;
     }
   }
-  list.sort((a, b) => b.g - a.g || b.s - a.s || b.b - a.b || b.pts - a.pts || a.idx - b.idx);
-  const same = (a, b) => a.g === b.g && a.s === b.s && a.b === b.b && a.pts === b.pts;
+  // 반 대항: 모든 종목의 세트를 더해서 (같으면 종목 점수) · 개인전: 금 → 은 → 동 → 종목 점수
+  if (settings.teamMode) list.sort((a, b) => b.sets - a.sets || b.pts - a.pts || a.idx - b.idx);
+  else list.sort((a, b) => b.g - a.g || b.s - a.s || b.b - a.b || b.pts - a.pts || a.idx - b.idx);
+  const same = settings.teamMode ? (a, b) => a.sets === b.sets && a.pts === b.pts : (a, b) => a.g === b.g && a.s === b.s && a.b === b.b && a.pts === b.pts;
   list.forEach((T, i) => { T.rank = i > 0 && same(list[i - 1], T) ? list[i - 1].rank : i + 1; });
   return list;
 }
 /** 🎲 랜덤 순서: idx번째 종목을 남은 종목 중에서 뽑아 그 자리로 옮겨요 → { g, games(새 순서 문자열), pool(뽑을 수 있던 종목) } */
 function olyPick(settings, idx) {
   const list = olyList(settings), rest = list.slice(idx);
-  const g = rest[Math.floor(Math.random() * rest.length)];
+  const g = rest[Math.floor(Math.random() * rest.length)];   // 남은 후보(아직 안 한 종목) 중에서
   return { g, games: list.slice(0, idx).concat([g], rest.filter((x) => x !== g)).join(','), pool: rest };
 }
 
@@ -826,60 +871,108 @@ const olyDone = (oly) => Object.values((oly && oly.res) || {}).filter(Boolean).l
 const olyIdx = (oly) => Math.max(0, Number(oly && oly.idx) || 0);
 /** 종목 순서 띠: ✅ 끝난 종목 · ▶ 지금 종목 · 다음 종목 */
 function olyStripHtml(settings, oly) {
-  const games = olyList(settings), idx = olyIdx(oly), res = (oly && oly.res) || {};
+  const games = olyEvents(settings), idx = olyIdx(oly), res = (oly && oly.res) || {};
   return `<div class="oly-strip">${games.map((g, i) => {
     if (settings.olyRnd && !res[i] && i > idx) return `<span class="oly-ev rnd"><small>${i + 1}</small> 🎲 ?</span>`;   // 아직 안 뽑힌 종목
     const st = res[i] ? 'done' : i === idx ? 'now' : '';
-    const win = res[i] ? Object.entries(olyRanks(res[i])).filter(([, r]) => r === 1).map(([t]) => t) : [];
-    return `<span class="oly-ev ${st}"><small>${i + 1}</small> ${gIco(g)} ${esc(GAMES[g])}${win.length ? ` <em>🥇 ${esc(win.join('·'))}</em>` : ''}</span>`;
+    const nm = olyNames(res[i]);
+    let tag = '';
+    if (res[i] && settings.teamMode) {
+      const st2 = olySets(res[i]);
+      tag = ` <em>${(settings.teams || []).map((t, k) => `<b class="oly-sn" style="--tc:${TEAM_COLORS[k % TEAM_COLORS.length]}" title="${esc(t)}">${st2[t] || 0}</b>`).join(' : ')} 세트</em>`;
+    } else if (res[i]) {
+      const win = Object.entries(olyRanks(res[i])).filter(([, r]) => r === 1).map(([t]) => nm[t] || t);
+      if (win.length) tag = ` <em>🥇 ${esc(win.join('·'))}</em>`;
+    }
+    return `<span class="oly-ev ${st}"><small>${i + 1}</small> ${gIco(g)} ${esc(GAMES[g])}${tag}</span>`;
   }).join('<span class="oly-arrow">›</span>')}</div>`;
 }
 /** 대기실 안내 띠 */
 function olyBannerHtml(settings, oly) {
   if (!isOly(settings)) return '';
-  const games = olyList(settings), idx = olyIdx(oly);
+  const games = olyEvents(settings), idx = olyIdx(oly);
   const g = settings.game;
-  return `<div class="oly-banner"><div class="oly-title">🏅 반 대항 올림픽 <b>${Math.min(idx + 1, games.length)} / ${games.length}번째 종목</b> · ${gIco(g)} ${esc(GAMES[g])}</div>
+  return `<div class="oly-banner"><div class="oly-title">🏅 ${olyName(settings)} <b>${Math.min(idx + 1, games.length)} / ${games.length}번째 종목</b> · ${gIco(g)} ${esc(GAMES[g])}</div>
     ${olyStripHtml(settings, oly)}${olyDone(oly) ? olyTableHtml(settings, oly, { compact: true }) : ''}</div>`;
 }
 /** 메달표 */
 function olyTableHtml(settings, oly, { compact = false, myTeam = null, title = '' } = {}) {
-  const list = olyMedals(settings, oly);
-  const games = olyList(settings), res = (oly && oly.res) || {};
+  const tm = !!settings.teamMode;
+  let list = olyMedals(settings, oly);
+  if (tm) {   // 🏐 반 대항: 종목마다 딴 세트 → 세트 합계
+    const games = olyEvents(settings), res = (oly && oly.res) || {};
+    const hide = (i) => settings.olyRnd && !res[i] && i > olyIdx(oly);
+    const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${gIco(g)}</th>`)).join('');
+    const rows = list.map((T) => `<tr class="${T.key === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
+        <td class="rk">${medal(T.rank)}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
+        ${compact ? '' : games.map((g, i) => `<td class="oly-g">${res[i] ? `<b>${T.ps[i] || 0}</b>` : '<span class="muted">·</span>'}</td>`).join('')}
+        <td class="pt oly-sum"><b>${T.sets}</b> 세트</td></tr>`).join('');
+    return `<div class="oly-table-wrap ${compact ? 'compact' : ''}">${title ? `<div class="oly-th">${title}</div>` : ''}
+      <table class="oly-table"><thead><tr><th>순위</th><th>반</th>${compact ? '' : head}<th title="모든 종목에서 딴 세트를 더해요">세트 합계</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  }
+  const games = olyEvents(settings), res = (oly && oly.res) || {};
+  const nT = tm ? settings.teams.length : Math.max(3, list.length);
+  const bronze = nT >= 3;
   const hide = (i) => settings.olyRnd && !res[i] && i > olyIdx(oly);
+  // 개인전은 학생이 많으니 위쪽만 (내 줄은 꼭 보여요)
+  const cut = tm ? list.length : compact ? 5 : 12;
+  const shown = list.filter((T, i) => i < cut || T.key === myTeam);
   const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${gIco(g)}</th>`)).join('');
-  const rows = list.map((T) => `<tr class="${T.name === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
-      <td class="rk">${medal(T.rank)}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
-      <td class="md">🥇 <b>${T.g}</b></td><td class="md">🥈 <b>${T.s}</b></td>${settings.teams.length >= 3 ? `<td class="md">🥉 <b>${T.b}</b></td>` : ''}
-      ${compact ? '' : games.map((g, i) => `<td class="oly-g">${res[i] ? (T.per[i] ? (OLY_MEDAL[T.per[i] - 1] && (T.per[i] < 3 || settings.teams.length >= 3) ? OLY_MEDAL[T.per[i] - 1] : `${T.per[i]}위`) : '-') : '<span class="muted">·</span>'}</td>`).join('')}
+  const rows = shown.map((T) => `<tr class="${T.key === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
+      <td class="rk">${medal(T.rank)}</td><td class="nm">${tm ? teamTag(T.name, T.idx) : esc(T.name)}</td>
+      <td class="md">🥇 <b>${T.g}</b></td><td class="md">🥈 <b>${T.s}</b></td>${bronze ? `<td class="md">🥉 <b>${T.b}</b></td>` : ''}
+      ${compact ? '' : games.map((g, i) => `<td class="oly-g">${res[i] ? (T.per[i] ? (OLY_MEDAL[T.per[i] - 1] && (T.per[i] < 3 || bronze) ? OLY_MEDAL[T.per[i] - 1] : `${T.per[i]}위`) : '-') : '<span class="muted">·</span>'}</td>`).join('')}
       <td class="pt">${T.pts}점</td></tr>`).join('');
+  const more = list.length - shown.length;
   return `<div class="oly-table-wrap ${compact ? 'compact' : ''}">${title ? `<div class="oly-th">${title}</div>` : ''}
-    <table class="oly-table"><thead><tr><th>순위</th><th>반</th><th>금</th><th>은</th>${settings.teams.length >= 3 ? '<th>동</th>' : ''}${compact ? '' : head}<th title="종목마다 1등 = 반 수만큼, 꼴등 = 1점">종목 점수</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>`;
+    <table class="oly-table"><thead><tr><th>순위</th><th>${tm ? '반' : '이름'}</th><th>금</th><th>은</th>${bronze ? '<th>동</th>' : ''}${compact ? '' : head}<th title="종목마다 1등 = ${tm ? '반' : '참가자'} 수만큼, 꼴등 = 1점">종목 점수</th></tr></thead>
+    <tbody>${rows}</tbody></table>${more > 0 && list.length ? `<div class="muted small center">… 그 밖에 ${more}명</div>` : ''}</div>`;
 }
 /** 올림픽 종합 우승 반 (공동이면 여러 반) */
 function olyChampions(settings, oly) { return olyMedals(settings, oly).filter((T) => T.rank === 1).map((T) => T.name); }
+/** 🏐 반 대항 올림픽에서 한 종목이 끝났을 때 머리말: 우승 대신 '이번 종목에서 딴 세트' */
+function olyEventHeadHtml(settings, oly, myTeam = null) {
+  const idx = olyIdx(oly), res = (oly && oly.res) || {};
+  const i = res[idx] ? idx : idx - 1;
+  const x = res[i];
+  const g = (x && x.g) || settings.game;
+  const st = olySets(x);
+  const line = (settings.teams || []).map((t, k) => `<span class="oly-ev-set ${t === myTeam ? 'me' : ''}">${teamTag(t, k)} <b>+${st[t] || 0}</b>세트</span>`).join('');
+  return `<h1 class="team-win-h">${gIco(g)} ${esc(GAMES[g] || '')} 끝!</h1>
+    <div class="oly-ev-sets">${x ? line : '<span class="muted">세트 계산 중…</span>'}</div>
+    <p class="muted small">한 종목 승패가 아니라, 모든 종목 세트를 더해서 우승 반을 정해요</p>`;
+}
 /** 다 끝났나요? */
-function olyFinished(settings, oly) { const res = (oly && oly.res) || {}; return isOly(settings) && olyList(settings).every((_, i) => res[i]); }
+function olyFinished(settings, oly) { const res = (oly && oly.res) || {}; return isOly(settings) && olyEvents(settings).every((_, i) => res[i]); }
 /** 종목 결과 화면의 올림픽 판: 이번 종목 메달 · 종목 순서 · 메달표 (다 끝나면 종합 우승) */
 function olyPanelHtml(settings, oly, { myTeam = null } = {}) {
   if (!isOly(settings)) return '';
-  const games = olyList(settings), idx = Math.min(olyIdx(oly), games.length - 1), res = (oly && oly.res) || {};
+  const tm = !!settings.teamMode;
+  const games = olyEvents(settings), idx = Math.min(olyIdx(oly), games.length - 1), res = (oly && oly.res) || {};
   const all = olyFinished(settings, oly);
-  const medal = (r) => (r === 1 || r === 2 || (r === 3 && settings.teams.length >= 3) ? OLY_MEDAL[r - 1] : `${r}위`);
+  const nT = tm ? settings.teams.length : 3;
+  const medal = (r) => (r === 1 || r === 2 || (r === 3 && nT >= 3) ? OLY_MEDAL[r - 1] : `${r}위`);
   const cur = res[idx] ? olyRanks(res[idx]) : null;
+  const curNames = olyNames(res[idx]);
   const g = (res[idx] && res[idx].g) || games[idx];
-  const curLine = cur ? Object.entries(cur).sort((a, b) => a[1] - b[1]).map(([t, r]) => `<span class="oly-cm">${medal(r)} ${esc(t)}</span>`).join('') : '<span class="muted">메달 계산 중…</span>';
+  const curSets = olySets(res[idx]);
+  const curLine = cur && tm ? (settings.teams || []).map((t, i) => `<span class="oly-cm">${teamTag(t, i)} <b>${curSets[t] || 0}</b>세트</span>`).join('')
+    : cur ? Object.entries(cur).filter(([, r]) => tm || r <= 3).sort((a, b) => a[1] - b[1]).map(([t, r]) => `<span class="oly-cm">${medal(r)} ${esc(tm ? t : curNames[t] || t)}</span>`).join('') : '<span class="muted">메달 계산 중…</span>';
   let head;
   if (all) {
-    const list = olyMedals(settings, oly), champs = list.filter((T) => T.rank === 1).map((T) => T.name);
-    const mine = myTeam && list.find((T) => T.name === myTeam);
-    head = `<div class="oly-champ">🏆 올림픽 종합 우승 <b>${champs.map(esc).join(' · ')}</b>!</div>
-      ${mine ? `<div class="oly-mine">${champs.includes(myTeam) ? '🎉 <b>우리 반이 종합 우승!</b> 모두 정말 잘했어요!' : `우리 반(${esc(myTeam)})은 종합 <b>${mine.rank}위</b> · 금 ${mine.g} · 은 ${mine.s}${settings.teams.length >= 3 ? ` · 동 ${mine.b}` : ''} · 모두 수고했어요!`}</div>` : ''}`;
-  } else head = `<div class="oly-ph">🏅 올림픽 <b>${idx + 1} / ${games.length}번째 종목</b> ${gIco(g)} ${esc(GAMES[g])} <span class="oly-cur">${curLine}</span></div>`;
+    const list = olyMedals(settings, oly), champs = list.filter((T) => T.rank === 1);
+    const mine = myTeam && list.find((T) => T.key === myTeam);
+    const iWon = mine && mine.rank === 1;
+    const tie = tm && list.length > 1 && list[0].sets === list[1].sets;
+    const sumLine = tm ? ` <span class="oly-final-sets">${list.map((T) => `${esc(T.name)} ${T.sets}`).join(' : ')} 세트${tie ? (champs.length > 1 ? ' · 세트도 종목 점수도 같아 공동 우승!' : ' · 세트가 같아서 종목 순위 점수로 정했어요') : ''}</span>` : '';
+    head = `<div class="oly-champ">🏆 ${tm ? '올림픽 종합 우승' : '별별 올림픽 종합 1등'} <b>${champs.map((T) => esc(T.name)).join(' · ')}</b>!${sumLine}</div>
+      ${mine ? `<div class="oly-mine">${iWon ? (tm ? '🎉 <b>우리 반이 종합 우승!</b> 모두 정말 잘했어요!' : '🎉 <b>내가 종합 1등!</b> 정말 대단해요!') : tm ? `우리 반(${esc(myTeam)})은 세트 합계 <b>${mine.sets}세트</b>로 <b>${mine.rank}위</b> · 모두 수고했어요!` : `나는 종합 <b>${mine.rank}위</b> · 금 ${mine.g} · 은 ${mine.s}${nT >= 3 ? ` · 동 ${mine.b}` : ''} · 모두 수고했어요!`}</div>` : ''}`;
+  } else head = `<div class="oly-ph">🏅 ${olyName(settings)} <b>${idx + 1} / ${games.length}번째 종목</b> ${gIco(g)} ${esc(GAMES[g])} <span class="oly-cur">${curLine}</span></div>`;
   return `<div class="oly-panel ${all ? 'final' : ''}">${head}${olyStripHtml(settings, oly)}
-    ${olyTableHtml(settings, oly, { myTeam, title: all ? '🏅 최종 메달표' : '🏅 지금까지 메달표' })}
-    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length && settings.olyRnd ? `다음 종목은 🎲 <b>룰렛으로 뽑아요!</b> (남은 ${games.length - idx - 1}종목 중 하나) · 같은 반 그대로 이어서 해요` : idx + 1 < games.length ? `다음 종목: ${gIco(games[idx + 1])} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 같은 반 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
+    ${olyTableHtml(settings, oly, { myTeam, title: tm ? (all ? '🏐 최종 세트 합계' : '🏐 지금까지 세트 합계') : (all ? '🏅 최종 메달표' : '🏅 지금까지 메달표') })}
+    ${tm && !all ? `<div class="oly-next-note muted small">종목마다 이긴 라운드의 세트(⭐골든 라운드 2세트)를 모두 더해서 우승 반을 정해요 · 낙서 탐정·브레인벨은 1등 반이 ${OLY_PARTY_SETS}세트</div>` : ''}
+    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length && settings.olyRnd ? `다음 종목은 🎲 <b>룰렛으로 뽑아요!</b> (남은 후보 ${olyList(settings).length - idx - 1}종목 중 하나)` : idx + 1 < games.length ? `다음 종목: ${gIco(games[idx + 1])} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 ${tm ? '같은 반' : '같은 친구들'} 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
   </div>`;
 }
 
