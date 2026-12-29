@@ -6,14 +6,14 @@
   <title>별별리그 (선생님)</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20270106">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270106">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20270107">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270107">
   <meta name="theme-color" content="#fff3c4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Press+Start+2P&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270106">
-  <link rel="stylesheet" href="css/arcade.css?v=20270106">
+  <link rel="stylesheet" href="css/style.css?v=20270107">
+  <link rel="stylesheet" href="css/arcade.css?v=20270107">
 </head>
 <body class="host">
   <header class="topbar">
@@ -72,6 +72,7 @@
         <p class="sec-kicker">FEATURES</p>
         <h2 class="sec-title">선생님은 지켜보기만 하세요</h2>
         <div class="features">
+          <div class="feat"><b>내 캐릭터 키우기</b><p>아이디로 들어온 학생은 경기할 때마다 코인을 모아 캐릭터를 꾸미고, 아기별에서 슈퍼별까지 키워요.</p></div>
           <div class="feat"><b>명예의 전당</b><p>리그가 끝날 때마다 종목별 누적 순위가 쌓여요. 학생들도 입장 전에 확인할 수 있어요.</p></div>
           <div class="feat"><b>공정한 자동 심판</b><p>시간 제한, 승패 판정, 부전승까지 선생님 화면이 처리해요. 중간에 나갔다 들어와도 이어서 해요.</p></div>
           <div class="feat"><b>관전과 결승전</b><p>먼저 끝난 학생은 친구 경기를 관전하고, 리그가 끝나면 1·2위 결승전을 열 수 있어요.</p></div>
@@ -161,6 +162,7 @@
           <div id="liveStandings"></div>
         </aside>
       </div>
+      <div id="liveTicker" class="live-ticker hidden" aria-live="off"></div>
     </section>
 
     <!-- 라운드 결과 / 최종 -->
@@ -263,6 +265,7 @@
   </div>
 
   <div id="toast"></div>
+  <div id="hostVs" class="host-vs hidden" aria-live="polite"></div>
   
   <!-- 🤝 교류전 매칭 -->
   <div id="matchModal" class="modal hidden">
@@ -281,19 +284,20 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20270106"></script>
-  <script src="js/common.js?v=20270106"></script>
-  <script src="js/draw.js?v=20270106"></script>
-  <script src="js/bell.js?v=20270106"></script>
-  <script src="js/typing.js?v=20270106"></script>
-  <script src="js/memory.js?v=20270106"></script>
-  <script src="js/quiz.js?v=20270106"></script>
-  <script src="js/order.js?v=20270106"></script>
-  <script src="js/ten.js?v=20270106"></script>
-  <script src="js/flags.js?v=20270106"></script>
-  <script src="js/hall.js?v=20270106"></script>
-  <script src="js/match.js?v=20270106"></script>
-  <script src="js/preview.js?v=20270106"></script>
-  <script type="module" src="js/host.js?v=20270106"></script>
+  <script src="js/sfx.js?v=20270107"></script>
+  <script src="js/common.js?v=20270107"></script>
+  <script src="js/draw.js?v=20270107"></script>
+  <script src="js/bell.js?v=20270107"></script>
+  <script src="js/typing.js?v=20270107"></script>
+  <script src="js/memory.js?v=20270107"></script>
+  <script src="js/quiz.js?v=20270107"></script>
+  <script src="js/order.js?v=20270107"></script>
+  <script src="js/ten.js?v=20270107"></script>
+  <script src="js/flags.js?v=20270107"></script>
+  <script src="js/hall.js?v=20270107"></script>
+  <script src="js/avatar.js?v=20270107"></script>
+  <script src="js/match.js?v=20270107"></script>
+  <script src="js/preview.js?v=20270107"></script>
+  <script type="module" src="js/host.js?v=20270107"></script>
 </body>
 </html>

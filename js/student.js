@@ -84,10 +84,15 @@ async function joinRoom(code, rawName) {
     const kicked = (await F.get(F.r(`rooms/${code}/kicked/${uid}`))).val();
     if (kicked) throw new Error(kicked === 'moved' ? MSG_MOVED : '선생님이 내보낸 상태예요. 선생님께 [학생 관리 → 다시 들어올 수 있게]를 눌러 달라고 말씀드려요.');
     const players = (await F.get(F.r(`rooms/${code}/players`))).val() || {};
+    // 🐣 캐릭터 아이디를 쓴 경우: 비밀번호 확인 (처음 쓰는 아이디면 한 번 더 눌러서 만들기)
+    const av = await joinAvatar(meta, players, name);
     // 이 브라우저(같은 접속)가 이미 이 방에 들어와 있으면: 같은 이름은 그대로 이어서, 다른 이름은 막아요
     // (덮어쓰면 고른 반·기록이 지워지고, 다른 탭의 학생과 한 사람으로 섞여요)
     const mine = players[uid];
-    if (mine && mine.name === name) { $('joinErr').textContent = ''; F.keepOnly([sv]); return enterRoom(code, name); }
+    if (mine && mine.name === name) {
+      if (av) await F.update(F.r(`rooms/${code}/players/${uid}`), { pid: av.pid, av: avLook(av.prof) });
+      $('joinErr').textContent = ''; F.keepOnly([sv]); return enterRoom(code, name);
+    }
     if (mine && !F.TEST) throw new Error(`이 기기(브라우저)는 이미 '${mine.name}'(으)로 들어와 있어요. 한 기기에서는 한 학생만 들어갈 수 있어요. (혼자서 여러 학생을 시험해 보려면 주소 끝에 ?test 를 붙여 새 탭을 여세요)`);
     const same = Object.entries(players).find(([id, p]) => id !== uid && p.name === name && !p.rejoinOf);
     if (Object.entries(players).some(([id, p]) => id !== uid && p.name === name && p.rejoinOf)) throw new Error('같은 이름으로 이미 다시 들어온 친구가 있어요. 선생님께 말씀드리세요.');
@@ -96,6 +101,7 @@ async function joinRoom(code, rawName) {
     if (Object.keys(players).length >= 60) throw new Error('인원이 가득 찼어요.');
     const data = { name, joinedAt: F.serverTimestamp() };
     if (same) data.rejoinOf = same[0];
+    if (av) { data.pid = av.pid; data.av = avLook(av.prof); }
     await F.set(F.r(`rooms/${code}/players/${uid}`), data);
     $('joinErr').textContent = '';
     F.keepOnly([sv]);      // 예전 방이 다른 서버였으면 그 연결은 끊어요
@@ -141,6 +147,7 @@ async function checkJoinHall() {
   const seq = ++codeCheckSeq;
   joinHallId = null;
   $('btnHallJoin').classList.add('hidden');
+  $('avJoin').classList.add('hidden');
   if (!/^\d{4}$/.test(c) || me) return;
   try {
     uid = await F.use(F.serverOfCode(c));
@@ -149,6 +156,7 @@ async function checkJoinHall() {
     if (seq !== codeCheckSeq || !hid) return;
     joinHallId = hid;
     $('btnHallJoin').classList.remove('hidden');
+    showAvJoin(hid);
   } catch (e) { /* 무시 */ }
 }
 $('inCode').addEventListener('input', checkJoinHall);
@@ -157,8 +165,13 @@ $('btnHallLobby').onclick = () => { if (R && R.meta && R.meta.hallId) openHall(R
 
 /* 🏫 학급 순위 보기 */
 let hallView = 'person', classData = null, classUnsub = null, classFilter = null;
+let avHallUnsub = null, avHallData = null;
 function setHallView(v) {
   hallView = v;
+  if (v === 'avatar' && !avHallUnsub && F.uidOf(0) && hallOpenId) {
+    avHallData = null;
+    avHallUnsub = F.onValue(F.r(`avatars/${hallOpenId}`), (s) => { avHallData = s.val() || {}; renderHallModal(); }, () => { avHallData = {}; renderHallModal(); });
+  }
   if (v === 'class' && !classUnsub && F.uidOf(0)) {
     classData = null;
     classUnsub = F.onValue(F.r('classHall'), (s) => { classData = s.val() || {}; renderHallModal(); }, () => { classData = {}; renderHallModal(); });
@@ -186,10 +199,16 @@ function closeHall() {
   $('hallModal').classList.add('hidden');
   if (hallUnsub) { hallUnsub(); hallUnsub = null; }
   if (classUnsub) { classUnsub(); classUnsub = null; }
+  if (avHallUnsub) { avHallUnsub(); avHallUnsub = null; }
   if (me) F.keepOnly([F.serverOfCode(me.code)]);   // 서버 1 연결은 다시 끊어요 (방이 다른 서버일 때)
 }
 function renderHallModal() {
   if ($('hallModal').classList.contains('hidden')) return;
+  if (hallView === 'avatar') {
+    renderAvatarHall($('hallBody'), avHallData, { meId: AVS.pid, onView: setHallView });
+    $('hallAdmin').innerHTML = '';
+    return;
+  }
   if (hallView === 'class') {
     const s = room && room.settings, t = myTeam();
     const f = { ...classFilter };
@@ -212,7 +231,7 @@ function enterRoom(code, name) {
   me = { playerId: uid, name, code };
   keepAwake(true);     // 방에 있는 동안 화면이 꺼지지 않게 (꺼지면 연결이 끊겨요)
   store.setItem('omok.room', code);
-  R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, loaded: 0 };
+  R = { meta: null, players: {}, presence: {}, stats: {}, matches: {}, resign: {}, coins: {}, loaded: 0 };
   const base = `rooms/${code}`;
   const sub = (path, key) => unsubs.push(F.onValue(F.r(`${base}/${path}`), (s) => {
     R[key] = s.val() || (key === 'meta' || key === 'dturn' || key === 'bround' ? null : {});
@@ -225,6 +244,7 @@ function enterRoom(code, name) {
   sub('stats', 'stats');
   sub('matches', 'matches');
   sub('resign', 'resign');
+  sub('coins', 'coins');
   R.dturn = null; R.dfeed = {};
   sub('draw/turn', 'dturn');
   sub('draw/feed', 'dfeed');
@@ -264,6 +284,9 @@ function leaveRoom(message) {
   closeHall();
   keepAwake(false);
   me = null; R = null; room = null; spectatingId = null; lastRoundKey = '';
+  AVS.pid = null; AVS.prof = null; avSig = '';
+  if (AVS.open) closeAvModal();
+  hideVs(false);
   render();
   $('joinErr').textContent = message || '';
 }
@@ -457,7 +480,9 @@ function onData() {
   }
   syncMatchSubs();
   syncDrawStudent();
+  avOnData();
   render();
+  maybeShowVs();
 }
 
 function buildRoom() {
@@ -562,6 +587,7 @@ function render() {
   const rejoining = R.players[uid] && R.players[uid].rejoinOf;
   $('rejoinNotice').classList.toggle('hidden', !rejoining);
 
+  renderAvCards();
   if (room.state === 'lobby') { stopTyping(); stopEngine(); return renderLobby(); }
   if (room.state === 'draw') { stopTyping(); stopEngine(); return renderDraw(); }
   if (room.state === 'bell') { stopTyping(); stopEngine(); return renderBell(); }
@@ -596,7 +622,7 @@ function renderTeamBoard(el, opts) {
 }
 
 function setGameTag(game) {
-  $('gameTag').textContent = game ? `${GAME_ICON[game]} ${GAMES[game]}` : '게임 리그';
+  $('gameTag').innerHTML = game ? `${gIco(game)} ${esc(GAMES[game])}` : '게임 리그';
 }
 
 function renderLobby() {
@@ -645,7 +671,7 @@ function renderLobby() {
   $('lobbyPlayers').innerHTML = room.players
     .map((p) => {
       const t = tm ? teamOfPlayer(R.players[p.id], room.settings) : null;
-      return `<span class="chip ${p.id === me.playerId ? 'me' : ''} ${p.connected ? '' : 'off'}">${t ? teamTag(t, room.settings.teams.indexOf(t)) : ''}${esc(p.name)}</span>`;
+      return `<span class="chip av-chip ${p.id === me.playerId ? 'me' : ''} ${p.connected ? '' : 'off'}">${avatarHtml(playerLook(R.players[p.id]), { size: 30 })}${t ? teamTag(t, room.settings.teams.indexOf(t)) : ''}${esc(p.name)}</span>`;
     }).join('');
 }
 
@@ -740,7 +766,7 @@ function renderGame() {
       else if (serverNow() < full.startAt) { bannerHtml = `${pre}☔ 곧 시작해요! 입력칸을 누르고 준비하세요`; bannerCls += ' myturn'; }
       else { bannerHtml = `${pre}☔ <b>단어 소나기!</b> 땅에 닿기 전에 입력하고 Enter <span class="timer big" data-deadline="${full.endAt}" data-format="sec"></span>`; bannerCls += ' myturn'; }
     } else if (full.game !== 'omok' && serverNow() < full.startAt) {
-      bannerHtml = `${pre}${GAME_ICON[full.game]} 곧 시작해요! 준비하세요`; bannerCls += ' myturn';
+      bannerHtml = `${pre}${gIco(full.game)} 곧 시작해요! 준비하세요`; bannerCls += ' myturn';
     } else if (full.game === 'memory') {
       if (full.pendingDone) bannerHtml = `${pre}🃏 카드를 다 맞췄어요! 판정 중...`;
       else if (full.turnId === me.playerId) {
@@ -801,7 +827,7 @@ function renderGame() {
   const canLeaveWatch = !!spectatingId && !isFinalState;
   if (other) {
     const status = m.status === 'playing' && m.game !== 'chosung' && m.game !== 'flag' ? ` · ${gameStatusHtml(m)}` : '';
-    $('gcHead').innerHTML = `<div class="match-title">${title} · ${GAME_ICON[m.game]} ${GAMES[m.game]}${status}</div>${gamePanelsHtml(m, spectatingId ? null : me.playerId)}
+    $('gcHead').innerHTML = `<div class="match-title">${title} · ${gIco(m.game)} ${GAMES[m.game]}${status}</div>${gamePanelsHtml(m, spectatingId ? null : me.playerId)}
       ${m.status === 'done' ? `<div class="result-line">${m.winner ? `${esc(m.winner === m.black.id ? m.black.name : m.white.name)} 승리` : '무승부'} · ${esc(m.reason)}</div>` : ''}`;
     $('gcBack').classList.toggle('hidden', !canLeaveWatch);
   } else if (typing) {
@@ -828,7 +854,7 @@ function renderGame() {
     const resigned = !!(R.resign && R.resign[m.id]);
     board.setState({
       board: m.board, lastMove: m.lastMove, winLine: m.winLine,
-      canMove: !spectatingId && m.status === 'playing' && !m.pendingWin && !resigned && color === m.turn,
+      canMove: !spectatingId && m.status === 'playing' && !m.pendingWin && !resigned && color === m.turn && !(rawT && rawT.vsAt > serverNow()),
       myColor: color,
     });
     $('btnResign').classList.toggle('hidden', !!spectatingId || m.status !== 'playing' || resigned);
@@ -903,7 +929,9 @@ function renderStand() {
     bindTeamPick($('standHead'));
   }
   renderTeamBoard($('teamBoardStand'), { title: finished ? '반 대항 최종 결과' : `${room.round}라운드까지 반 대항 점수`, finished, party });
-  $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished && !party, party });
+  const animKey = `st-${room.code}-${room.round}`;
+  $('standTable').innerHTML = standingsTable(room.standings, { meId: me.playerId, round: room.round, showDelta: !finished && !party, party, anim: !rankAnimSeen.has(animKey) });
+  rankAnimSeen.add(animKey);
   $('myHistory').classList.toggle('hidden', party);
   if (party) return;
   const hist = st ? st.results : [];
@@ -1209,6 +1237,345 @@ function drawFeedHtmlS(feed) {
   const list = Object.values(feed || {}).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-30);
   if (!list.length) return '<p class="muted small">정답을 외치면 여기에 나와요</p>';
   return list.map((f) => `<div class="dw-f ${f.ok ? 'ok' : f.near ? 'near' : ''} ${f.u === uid ? 'me' : ''}">${f.ok ? `✅ <b>${esc(f.n)}</b> 정답!` : f.near ? `🔥 <b>${esc(f.n)}</b> 아깝다!` : `<b>${esc(f.n)}</b> ${esc(f.w || (f.m ? '❌' : ''))}${f.m ? ` <small class="neg">−${f.m}</small>` : ''}`}</div>`).join('');
+}
+
+/* ===========================================================
+   🐣 내 캐릭터: 아이디·비밀번호로 연결 → 경기할 때마다 코인 → 꾸미기·성장
+   캐릭터 기록은 서버 1(명예의 전당 옆)에, 방 안에는 지금 모습만 복사해 둬요
+   =========================================================== */
+const AVS = { hid: null, pid: null, prof: null, open: false, mode: 'shop', slot: 'c', pick: null, loading: false, pendingNew: '', busy: false };
+const AV_SAVE = 'byeol.av';
+function avSaved() { try { return JSON.parse(store.getItem(AV_SAVE) || 'null'); } catch (e) { return null; } }
+
+/** 서버 1에서 잠깐 일하고, 방이 다른 서버면 다시 끊어요 */
+async function onServer1(fn) {
+  await F.ready(0);
+  F.setServerOnline(0, true);
+  try { return await fn(F.uidOf(0)); }
+  finally {
+    if (me && !AVS.open && $('hallModal').classList.contains('hidden')) F.keepOnly([F.serverOfCode(me.code)]);
+  }
+}
+
+/** 아이디·비밀번호 확인. 처음 보는 아이디면 allowNew 일 때만 새로 만들어요 */
+async function avLogin(hid, pid, pin, name, allowNew) {
+  return onServer1(async (u0) => {
+    const base = `avatars/${hid}/${pid}`;
+    let prof = (await F.get(F.r(base))).val();
+    if (!prof && !allowNew) return { needNew: true };
+    const WRONG = '비밀번호가 맞지 않아요. 기억이 안 나면 선생님께 [명예의 전당 → 캐릭터]에서 비밀번호를 지워 달라고 말씀드려요.';
+    await F.set(F.r(`avatarClaim/${hid}/${pid}/${u0}`), pin);
+    const touch = () => F.update(F.r(base), { at: F.serverTimestamp(), name });
+    try { await touch(); }
+    catch (e) {
+      if (prof) throw new Error(WRONG);
+      try { await F.set(F.r(`avatarPins/${hid}/${pid}`), pin); } catch (e2) { throw new Error(WRONG); }
+      await touch();
+    }
+    prof = (await F.get(F.r(base))).val() || {};
+    return { prof };
+  });
+}
+
+function showAvJoin(hid) {
+  $('avJoin').classList.remove('hidden');
+  const sv = avSaved();
+  if (sv && sv.hid === hid && !$('inAvId').value) { $('inAvId').value = sv.pid || ''; $('inAvPin').value = sv.pin || ''; }
+  $('avJoinIco').innerHTML = avatarHtml(avGuest($('inName').value || 'a'), { size: 44 });
+}
+function resetPendingNew() {
+  if (!AVS.pendingNew) return;
+  AVS.pendingNew = '';
+  $('btnJoin').textContent = '입장하기';
+}
+$('inAvId').addEventListener('input', resetPendingNew);
+$('inAvPin').addEventListener('input', resetPendingNew);
+$('inAvPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
+
+/** 입장할 때 캐릭터 연결 (아이디를 안 쓰면 null) */
+async function joinAvatar(meta, players, name) {
+  const rawId = $('inAvId').value.trim(), pin = $('inAvPin').value.trim();
+  if (!meta.hallId || $('avJoin').classList.contains('hidden') || (!rawId && !pin)) return null;
+  const pid = avNormId(rawId);
+  if (!pid) throw new Error('캐릭터 아이디는 한글·영문·숫자로 2~10자예요 (띄어쓰기·기호 없이).');
+  if (!/^\d{4}$/.test(pin)) throw new Error('캐릭터 비밀번호는 숫자 4자리예요.');
+  if (Object.entries(players).some(([id, p]) => id !== uid && p.pid === pid && p.name !== name)) throw new Error('이 캐릭터 아이디로 이미 다른 친구가 들어와 있어요.');
+  const res = await avLogin(meta.hallId, pid, pin, name, AVS.pendingNew === pid);
+  if (res.needNew) {
+    AVS.pendingNew = pid;
+    $('btnJoin').textContent = '새 캐릭터 만들고 입장';
+    throw new Error(`${jo(pid, '은', '는')} 처음 쓰는 아이디예요. 이 아이디로 새 캐릭터를 만들려면 [새 캐릭터 만들고 입장]을 눌러요. 비밀번호 4자리는 꼭 기억해 둬요!`);
+  }
+  resetPendingNew();
+  store.setItem(AV_SAVE, JSON.stringify({ hid: meta.hallId, pid, pin }));
+  AVS.hid = meta.hallId; AVS.pid = pid; AVS.prof = res.prof;
+  avNoteLevel(res.prof, true);
+  return { pid, prof: res.prof };
+}
+
+/* 방 데이터가 바뀔 때: 내 캐릭터 정보 맞추기 */
+let avSig = '';
+function avOnData() {
+  const pr = R.players[uid];
+  const hid = R.meta && R.meta.hallId;
+  if (!pr || !hid || !pr.pid) { if (AVS.pid && pr && !pr.pid) { AVS.pid = null; AVS.prof = null; } return; }
+  if (AVS.pid !== pr.pid || AVS.hid !== hid) { AVS.pid = pr.pid; AVS.hid = hid; AVS.prof = null; }
+  if (isLive(R.meta.state) || R.meta.state === 'draw' || R.meta.state === 'bell') return;
+  const sig = `${R.meta.state}|${R.meta.round}|${myCoinTotal()}`;
+  if (sig === avSig && AVS.prof) return;
+  avSig = sig;
+  avRefresh();
+}
+async function avRefresh() {
+  if (!AVS.pid || AVS.loading) return;
+  AVS.loading = true;
+  try {
+    const snap = await onServer1(() => F.get(F.r(`avatars/${AVS.hid}/${AVS.pid}`)));
+    AVS.prof = snap.val() || {};
+    avNoteLevel(AVS.prof);
+    avSyncLook();
+    if (me) render();
+    if (AVS.open) renderAvModal();
+  } catch (e) { /* 다음에 다시 */ } finally { AVS.loading = false; }
+}
+/** 방에 올려 둔 내 모습이 다르면 고쳐요 (레벨이 오르면 상대 화면에도 바로) */
+function avSyncLook() {
+  if (!me || !AVS.prof || !R || !R.players[uid]) return;
+  const look = avLook(AVS.prof), cur = R.players[uid].av || {};
+  if (['c', 'e', 'h', 'a', 'b', 'lv'].some((k) => cur[k] !== look[k])) F.update(F.r(`rooms/${me.code}/players/${uid}`), { av: look }).catch(() => {});
+}
+/** 레벨 업 축하 (기기마다 마지막으로 본 레벨을 기억) */
+function avNoteLevel(prof, silent) {
+  if (!AVS.pid) return;
+  const key = `byeol.avlv.${AVS.hid}.${AVS.pid}`;
+  const lv = avLevel(prof && prof.earned).lv, before = Number(store.getItem(key)) || 0;
+  store.setItem(key, String(lv));
+  if (silent || !before || lv <= before) return;
+  const grew = avStage(lv) > avStage(before);
+  sfx('levelup');
+  celebrateOnce('lv-' + AVS.pid + '-' + lv, grew ? 140 : 70);
+  toast(grew ? `🎉 레벨 업! Lv.${lv} — ${avStageName(lv)}로 자랐어요!` : `🎉 레벨 업! 이제 Lv.${lv}예요`, 4000);
+}
+/** 이 방에서 받은 코인 */
+function myCoinTotal() { return Object.values((R && R.coins) || {}).reduce((t, v) => t + (Number(v && v[uid]) || 0), 0); }
+function lastCoinGain() {
+  if (!R || !R.coins || !R.meta) return 0;
+  const k = R.meta.state === 'finished' ? 'end' : 'r' + R.meta.round;
+  const fromRound = R.coins['r' + R.meta.round] ? Number(R.coins['r' + R.meta.round][uid]) || 0 : 0;
+  return k === 'end' ? fromRound + (R.coins.end ? Number(R.coins.end[uid]) || 0 : 0) : fromRound;
+}
+
+function avCardHtml() {
+  if (!me || !R || !R.meta || !R.meta.hallId) return '';
+  if (!AVS.pid) {
+    return `<div class="av-card empty">${avatarHtml(avGuest(me.name), { size: 64 })}
+      <div class="avc-txt"><b>내 캐릭터를 만들어 봐요</b><small>캐릭터 아이디를 연결하면 경기할 때마다 코인이 쌓여요. 코인으로 꾸미고, 많이 모을수록 캐릭터가 자라요!</small></div>
+      <button class="btn small" type="button" data-av="connect">캐릭터 연결</button></div>`;
+  }
+  const p = AVS.prof;
+  if (!p) return `<div class="av-card">${avatarHtml(playerLook(R.players[uid]), { size: 64 })}<div class="avc-txt"><b>${esc(AVS.pid)}</b><small>캐릭터 불러오는 중…</small></div></div>`;
+  const L = avLevel(p.earned), look = avLook(p), got = lastCoinGain();
+  const nextSt = AV_STAGES[avStage(L.lv) + 1];
+  return `<div class="av-card">${avatarHtml(look, { size: 92 })}
+    <div class="avc-txt">
+      <div class="avc-name"><b>${esc(AVS.pid)}</b><span class="avc-lv">Lv.${L.lv} ${avStageName(L.lv)}</span></div>
+      <div class="xp-bar" title="경험치 ${L.xp}"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
+      <small>${L.lv >= AV_MAX_LV ? '최고 레벨!' : `다음 레벨까지 코인 ${L.next - L.xp}개`}${nextSt ? ` · Lv.${nextSt.from}에 ${nextSt.n}로 자라요` : ''}</small>
+      <div class="avc-coins">${coinHtml(avCoins(p))}${got ? `<span class="coin-gain">+${got} 받았어요!</span>` : ''}</div>
+    </div>
+    <button class="btn go small" type="button" data-av="shop">꾸미기</button></div>`;
+}
+function renderAvCards() {
+  const h = avCardHtml();
+  ['avCardLobby', 'avCardStand'].forEach((id) => {
+    const el = $(id);
+    if (el.dataset.html !== h) { el.dataset.html = h; el.innerHTML = h; }
+    el.classList.toggle('hidden', !h);
+  });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-av]');
+  if (!b) return;
+  const a = b.dataset.av;
+  if (a === 'connect') openAvModal('login');
+  else if (a === 'shop') openAvModal('shop');
+  else if (a === 'slot') { AVS.slot = b.dataset.slot; AVS.pick = null; renderAvModal(); }
+  else if (a === 'item') avTapItem(AVS.slot, b.dataset.id);
+  else if (a === 'buy') avBuy();
+  else if (a === 'login') avConnect();
+});
+
+function openAvModal(mode) {
+  AVS.open = true; AVS.mode = mode; AVS.pick = null;
+  $('avModal').classList.remove('hidden');
+  renderAvModal();
+  if (mode === 'shop') avRefresh();
+}
+function closeAvModal() {
+  AVS.open = false;
+  $('avModal').classList.add('hidden');
+  if (me) F.keepOnly([F.serverOfCode(me.code)]);
+}
+$('btnCloseAv').onclick = closeAvModal;
+$('avModal').addEventListener('click', (e) => { if (e.target === $('avModal')) closeAvModal(); });
+
+function renderAvModal() {
+  if (!AVS.open) return;
+  if (AVS.mode === 'login' || !AVS.pid) {
+    const sv = avSaved();
+    $('avBody').innerHTML = `<div class="av-login">
+      <h2>캐릭터 연결하기</h2>
+      <p class="muted">처음이면 <b>새 아이디</b>와 <b>비밀번호 4자리</b>를 정해요. 다음부터는 같은 아이디·비밀번호로 들어오면 코인과 캐릭터가 그대로예요.</p>
+      <label class="field">캐릭터 아이디<input id="avLId" maxlength="10" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="한글·영문·숫자 2~10자" value="${esc(sv && sv.hid === AVS.hid ? sv.pid : '')}"></label>
+      <label class="field">비밀번호<input id="avLPin" inputmode="numeric" maxlength="4" type="password" autocomplete="off" placeholder="숫자 4자리"></label>
+      <button class="btn go big" type="button" data-av="login">${AVS.pendingNew ? '새 캐릭터 만들기' : '연결하기'}</button>
+      <p id="avLErr" class="err"></p></div>`;
+    $('avLId').oninput = () => { AVS.pendingNew = ''; };
+    return;
+  }
+  const p = AVS.prof;
+  if (!p) { $('avBody').innerHTML = '<p class="muted center">캐릭터 불러오는 중…</p>'; return; }
+  const L = avLevel(p.earned), coins = avCoins(p);
+  const eq = { ...AV_DEFAULT, ...(p.eq || {}) };
+  const pick = AVS.pick;
+  const preview = { ...eq, ...(pick ? { [pick.slot]: pick.id } : {}), lv: L.lv };
+  const slot = AVS.slot;
+  const st = avStage(L.lv);
+  const road = AV_STAGES.map((x, i) => `<span class="road-st ${i === st ? 'now' : i < st ? 'done' : ''}">${avatarHtml({ ...eq, b: 'none', lv: x.from }, { size: 40 })}<small>Lv.${x.from}<br>${x.n}</small></span>`).join('<i class="road-ar"></i>');
+  const items = AV_ITEMS[slot].map((it) => {
+    const own = avOwns(p, slot, it.id), on = eq[slot] === it.id, locked = (it.lv || 1) > L.lv;
+    const look = { ...eq, [slot]: it.id, lv: L.lv };
+    if (slot !== 'b') look.b = 'none';
+    const tag = on ? '<em class="it-on">착용 중</em>' : own ? '<em class="it-own">내 것</em>' : locked ? `<em class="it-lock">Lv.${it.lv}</em>` : `<em class="it-price">${coinHtml(it.p)}</em>`;
+    return `<button class="shop-it ${on ? 'on' : ''} ${pick && pick.slot === slot && pick.id === it.id ? 'pick' : ''} ${locked ? 'locked' : ''}" type="button" data-av="item" data-id="${it.id}">
+      ${avatarHtml(look, { size: 62 })}<b>${esc(it.n)}</b>${tag}</button>`;
+  }).join('');
+  let bar = '<span class="muted">마음에 드는 걸 눌러 보세요. 내 것은 바로 입어요!</span>';
+  if (pick) {
+    const it = avItem(pick.slot, pick.id);
+    if ((it.lv || 1) > L.lv) bar = `<span>🔒 <b>${esc(it.n)}</b>은(는) <b>Lv.${it.lv}</b>부터 살 수 있어요. 경기를 더 하면 레벨이 올라요!</span>`;
+    else if (coins < it.p) bar = `<span>코인이 <b>${it.p - coins}개</b> 모자라요. 경기에서 이기면 코인을 더 받아요!</span>`;
+    else bar = `<span><b>${esc(it.n)}</b> 미리 보는 중</span><button class="btn go" type="button" data-av="buy" ${AVS.busy ? 'disabled' : ''}>${coinHtml(it.p)} 사기</button>`;
+  }
+  $('avBody').innerHTML = `<div class="shop">
+    <div class="shop-stage">
+      <div class="shop-hero">${avatarHtml(preview, { size: 190 })}</div>
+      <div class="shop-who"><b>${esc(AVS.pid)}</b> <span class="avc-lv">Lv.${L.lv} ${avStageName(L.lv)}</span></div>
+      <div class="xp-bar"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
+      <div class="shop-coins">${coinHtml(coins)} <small>모은 코인 ${L.xp}개</small></div>
+      <div class="road">${road}</div>
+    </div>
+    <div class="shop-main">
+      <div class="shop-tabs">${AV_SLOTS.map((x) => `<button class="tab ${x.k === slot ? 'on' : ''}" type="button" data-av="slot" data-slot="${x.k}">${x.n}</button>`).join('')}</div>
+      <div class="shop-grid">${items}</div>
+      <div class="shop-bar">${bar}</div>
+      <p class="muted small shop-rule">코인 받는 법: 이기면 ${COIN.W} · 비기면 ${COIN.D} · 져도 ${COIN.L} · 부전승 ${COIN.B} (⭐골든 라운드는 2배) · 리그 1~3등 보너스 ${COIN.top.join('/')} · 최종 우승 +${COIN.champ}</p>
+    </div></div>`;
+}
+
+async function avTapItem(slot, id) {
+  const p = AVS.prof;
+  if (!p || AVS.busy) return;
+  if (!avOwns(p, slot, id)) { AVS.pick = { slot, id }; sfx('click'); return renderAvModal(); }
+  AVS.pick = null;
+  const eq = { ...AV_DEFAULT, ...(p.eq || {}) };
+  if (eq[slot] === id) return renderAvModal();
+  AVS.busy = true;
+  try {
+    await onServer1(() => F.update(F.r(`avatars/${AVS.hid}/${AVS.pid}`), { [`eq/${slot}`]: id }));
+    p.eq = { ...(p.eq || {}), [slot]: id };
+    sfx('pop');
+    avSyncLook();
+  } catch (e) { toast(F.friendlyError(e)); } finally { AVS.busy = false; renderAvModal(); renderAvCards(); }
+}
+async function avBuy() {
+  const p = AVS.prof, pick = AVS.pick;
+  if (!p || !pick || AVS.busy) return;
+  const it = avItem(pick.slot, pick.id);
+  if (!it || avCoins(p) < it.p || (it.lv || 1) > avLevel(p.earned).lv) return;
+  AVS.busy = true; renderAvModal();
+  const spent = (Number(p.spent) || 0) + it.p;
+  try {
+    await onServer1(() => F.update(F.r(`avatars/${AVS.hid}/${AVS.pid}`), { spent, [`owned/${pick.slot}_${pick.id}`]: true, [`eq/${pick.slot}`]: pick.id }));
+    p.spent = spent; p.owned = { ...(p.owned || {}), [`${pick.slot}_${pick.id}`]: true }; p.eq = { ...(p.eq || {}), [pick.slot]: pick.id };
+    AVS.pick = null;
+    sfx('coin');
+    toast(`✨ ${jo(it.n, '을', '를')} 샀어요!`);
+    avSyncLook();
+  } catch (e) {
+    toast('사지 못했어요. 코인을 다시 확인해 볼게요.');
+    avRefresh();
+  } finally { AVS.busy = false; renderAvModal(); renderAvCards(); }
+}
+/** 대기실에서 캐릭터 연결 */
+async function avConnect() {
+  const pid = avNormId($('avLId').value), pin = $('avLPin').value.trim();
+  const err = (t) => { $('avLErr').textContent = t; };
+  if (!pid) return err('아이디는 한글·영문·숫자로 2~10자예요 (띄어쓰기·기호 없이).');
+  if (!/^\d{4}$/.test(pin)) return err('비밀번호는 숫자 4자리예요.');
+  if (!R || !R.meta || !R.meta.hallId) return err('이 방에서는 캐릭터를 쓸 수 없어요.');
+  if (Object.entries(R.players).some(([id, p]) => id !== uid && p.pid === pid)) return err('이 캐릭터 아이디로 이미 다른 친구가 들어와 있어요.');
+  try {
+    const res = await avLogin(R.meta.hallId, pid, pin, me.name, AVS.pendingNew === pid);
+    if (res.needNew) { AVS.pendingNew = pid; renderAvModal(); $('avLPin').value = pin; return $('avLErr').textContent = `${jo(pid, '은', '는')} 처음 쓰는 아이디예요. [새 캐릭터 만들기]를 누르면 만들어져요. 비밀번호를 꼭 기억해 둬요!`; }
+    AVS.pendingNew = '';
+    store.setItem(AV_SAVE, JSON.stringify({ hid: R.meta.hallId, pid, pin }));
+    AVS.hid = R.meta.hallId; AVS.pid = pid; AVS.prof = res.prof;
+    avNoteLevel(res.prof, true);
+    await F.update(F.r(`rooms/${me.code}/players/${uid}`), { pid, av: avLook(res.prof) });
+    sfx('levelup');
+    AVS.mode = 'shop'; renderAvModal(); render();
+  } catch (e) { err(e.code ? F.friendlyError(e) : e.message); }
+}
+
+/* ---------- ⚔️ 매칭 화면: 경기 시작 전에 두 캐릭터를 보여 줘요 ---------- */
+let vsShownFor = '', vsTimer = null;
+const rankAnimSeen = new Set();
+function vsSideHtml(id, fallbackName, cls) {
+  const p = R.players[id] || { name: fallbackName };
+  const look = playerLook(p);
+  const t = isTeamMode(room.settings) ? teamOfPlayer(p, room.settings) : null;
+  const st = room.standings.find((s) => s.id === id);
+  return `<div class="vs-side ${cls}">
+    <div class="vs-av">${avatarHtml(look, { size: 160 })}</div>
+    <div class="vs-name">${t ? teamTag(t, room.settings.teams.indexOf(t)) : ''}${esc(p.name || fallbackName)}${cls === 'me' ? ' <small>(나)</small>' : ''}</div>
+    <div class="vs-meta">${look.guest ? '캐릭터 없음' : `Lv.${look.lv} ${avStageName(look.lv)}`}${st && room.round > 1 ? ` · 리그 ${st.rank}위` : ''}</div></div>`;
+}
+function maybeShowVs() {
+  if (!room || !isLive(room.state) || spectatingId) return;
+  const mm = myMatchSummary();
+  if (!mm) return;
+  const m = R.matches[mm.id];
+  if (!m || !m.vsAt || m.status !== 'playing') return;
+  const left = m.vsAt - serverNow();
+  const key = room.code + '|' + mm.id + '|' + m.vsAt;
+  if (left <= 400 || vsShownFor === key) return;
+  vsShownFor = key;
+  const mine = m.black === me.playerId;
+  const [a, an, b, bn] = mine ? [m.black, m.blackName, m.white, m.whiteName] : [m.white, m.whiteName, m.black, m.blackName];
+  const label = m.isFinal ? (m.stage === 'semi' ? `4강 ${m.no}경기` : '결승전') : `${m.round}라운드 · ${m.no}경기`;
+  const g = m.game || 'omok';
+  const foot = g === 'omok' ? (mine ? '⚫ 나는 흑돌! 내가 먼저 둬요' : '⚪ 나는 백돌! 상대가 먼저 둬요') : '곧 3, 2, 1 카운트다운이 시작돼요!';
+  const el = $('vsIntro');
+  el.innerHTML = `<div class="vs-burst"></div>
+    <div class="vs-top"><span class="vs-kicker">${m.isFinal ? 'FINAL MATCH' : m.gold ? 'GOLDEN ROUND' : 'MATCH UP!'}</span>
+      <div class="vs-label">${label} · <span class="game-ico gi-${g}">${GAME_SVG[g]}</span> ${GAMES[g]}${m.star ? ' · 🌟 보너스 매치' : ''}</div></div>
+    <div class="vs-row">${vsSideHtml(a, an, 'me')}<div class="vs-mid">VS</div>${vsSideHtml(b, bn, 'opp')}</div>
+    <div class="vs-foot">${foot}</div>
+    <div class="vs-bar"><i style="animation-duration:${Math.round(left)}ms"></i></div>`;
+  el.classList.remove('hidden');
+  el.classList.remove('out');
+  sfx('vs');
+  clearTimeout(vsTimer);
+  vsTimer = setTimeout(() => hideVs(true), left);
+}
+function hideVs(rerender) {
+  clearTimeout(vsTimer);
+  const el = $('vsIntro');
+  if (el.classList.contains('hidden')) return;
+  el.classList.add('out');
+  setTimeout(() => { el.classList.add('hidden'); el.classList.remove('out'); }, 260);
+  if (rerender && me) render();
 }
 
 if (F.EMU) window.__ge = () => ge;   // 개발용 테스트에서만

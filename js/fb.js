@@ -4,7 +4,7 @@ import {
   getAuth, signInAnonymously, setPersistence, browserLocalPersistence, browserSessionPersistence, connectAuthEmulator,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
-  getDatabase, connectDatabaseEmulator, ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, runTransaction,
+  getDatabase, connectDatabaseEmulator, ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, runTransaction, increment,
   goOnline, goOffline,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js';
 import * as CFG from './firebase-config.js';
@@ -149,7 +149,7 @@ export function r(path) {
   let i = cur;
   const m = /^rooms\/(\d{4})/.exec(p);
   if (m) i = serverOfCode(m[1]);
-  else if (/^(hall(s|Keys|Join)|classHall|matchBoard)(\/|$)/.test(p)) i = 0;
+  else if (/^(hall(s|Keys|Join)|classHall|matchBoard|avatar(s|Pins|Claim))(\/|$)/.test(p)) i = 0;
   return ref(srv(i).db, path);
 }
 
@@ -200,4 +200,4 @@ export function friendlyError(e) {
   return msg;
 }
 
-export { ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, runTransaction };
+export { ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp, runTransaction, increment };

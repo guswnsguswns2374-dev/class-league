@@ -3,7 +3,7 @@
 /* ▶ 사이트 이름: 여기만 바꾸면 화면 위 제목과 브라우저 탭 이름이 모두 바뀌어요 */
 const APP_NAME = '별별리그';
 /** 앱 버전 (html 의 ?v= 와 같게). 선생님 방보다 옛 버전인 학생 화면은 스스로 새로고침해요 */
-const APP_VER = 20270106;
+const APP_VER = 20270107;
 const APP_ICON = '⭐';
 /* 로고: 네이비 바탕에 별 */
 const BRAND_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="33" height="33" rx="9" fill="#1b1b3a"/><rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="#ffc93c" stroke="#1b1b3a" stroke-width="3"/><path d="M18 7.2l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45-5.8-3.05-5.8 3.05 1.1-6.45-4.7-4.6 6.5-.95z" fill="#ff5c8a" stroke="#1b1b3a" stroke-width="2.2" stroke-linejoin="round"/></svg>';
@@ -319,7 +319,7 @@ function scoreText(s) { return s.pg != null ? `경기당 ${s.pg}점` : `${s.scor
 /** 순위 배지 (아케이드 스타일 숫자 동그라미) */
 function medal(rank) { return `<span class="rk rk${rank >= 1 && rank <= 3 ? rank : 'n'}">${rank}</span>`; }
 
-function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false } = {}) {
+function standingsTable(list, { meId = null, round = 0, showDelta = false, showResults = true, compact = false, party = false, anim = false } = {}) {
   if (!list || !list.length) return '<p class="muted">아직 참가자가 없어요.</p>';
   // 🎨 낙서 탐정 같은 단체 게임: 맞힌 횟수 · 그린 횟수
   // 🔔 브레인벨: 정답 횟수 · 실수 횟수 (party: 'bell')
@@ -327,7 +327,7 @@ function standingsTable(list, { meId = null, round = 0, showDelta = false, showR
     const bell = party === 'bell';
     const prow = (s) => `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
       <td class="rank">${medal(s.rank)}</td>
-      <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
+      <td class="name">${typeof avatarHtml === 'function' ? avatarHtml(s.look || avGuest(s.name), { size: 30, cls: 'st-av' }) : ''}${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
       <td class="score">${s.score}</td><td class="wdl">✅ ${s.wins}번</td><td class="wdl">${bell ? `❌ ${s.losses || 0}번` : `🖌 ${s.drew || 0}번`}</td></tr>`;
     return `<table class="standings ${compact ? 'compact' : ''}"><thead><tr><th>순위</th><th>이름</th><th>점수</th><th>${bell ? '정답' : '맞힘'}</th><th>${bell ? '실수' : '그림'}</th></tr></thead>
       <tbody>${list.map(prow).join('')}</tbody></table>`;
@@ -336,9 +336,11 @@ function standingsTable(list, { meId = null, round = 0, showDelta = false, showR
     const res = showResults
       ? `<td class="results">${s.results.map((r) => `<span class="r r-${r.type === '-' ? 'x' : r.type}" title="${r.round}R ${esc(r.opp || '')} ${r.pts}점${r.b ? ` ⚡${r.b}` : ''}">${RESULT_LABEL[r.type]}</span>`).join('')}</td>`
       : '';
-    return `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}">
+    // 순위가 바뀐 줄은 예전 자리에서 새 자리로 움직여요 (라운드 결과 화면을 처음 열 때 한 번)
+    const mv = showDelta && anim && round > 1 && s.prevRank != null ? s.prevRank - s.rank : 0;
+    return `<tr class="${s.id === meId ? 'me' : ''} ${s.rank <= 3 ? 'top' + s.rank : ''}${mv ? ` mv ${mv > 0 ? 'up' : 'down'}" style="--d:${mv}` : ''}">
       <td class="rank">${medal(s.rank)} ${showDelta ? rankDelta(s, round) : ''}</td>
-      <td class="name">${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
+      <td class="name">${typeof avatarHtml === 'function' ? avatarHtml(s.look || avGuest(s.name), { size: 30, cls: 'st-av' }) : ''}${s.team ? teamTag(s.team, s.teamIdx) : ''}${esc(s.name)}${s.connected ? '' : ' <span class="off" title="접속 끊김">●</span>'}</td>
       <td class="score">${s.pg != null ? `${s.pg}<small class="pg-sub">총 ${s.score}점 · ${s.games}경기${s.bonus ? ` · ⚡${s.bonus}` : ''}</small>` : `${s.score}${s.bonus ? `<small class="pg-sub" title="⚡보너스: 점수가 같을 때 순위를 가려요">⚡${s.bonus}</small>` : ''}`}</td>
       <td class="wdl">${s.wins}승 ${s.draws}무 ${s.losses}패${s.byes ? ` <small>부${s.byes}</small>` : ''}</td>
       ${compact ? '' : `<td class="avgt">${s.avgWinTime != null ? fmtTime(s.avgWinTime) : '-'}</td>`}
@@ -353,7 +355,7 @@ function standingsTable(list, { meId = null, round = 0, showDelta = false, showR
 function podium(list) {
   const top = [1, 2, 3].map((r) => list.filter((s) => s.rank === r));
   const block = (r, arr) => arr.length
-    ? `<div class="pod pod${r}"><div class="pod-names">${arr.map((s) => esc(s.name)).join('<br>')}</div><div class="pod-score">${scoreText(arr[0])}</div><div class="pod-step">${medal(r)}</div></div>`
+    ? `<div class="pod pod${r}">${typeof avatarHtml === 'function' ? `<div class="pod-avs">${arr.slice(0, 4).map((s) => avatarHtml(s.look || avGuest(s.name), { size: arr.length > 1 ? 52 : r === 1 ? 92 : 72 })).join('')}</div>` : ''}<div class="pod-names">${arr.map((s) => esc(s.name)).join('<br>')}</div><div class="pod-score">${scoreText(arr[0])}</div><div class="pod-step">${medal(r)}</div></div>`
     : `<div class="pod pod${r} empty"><div class="pod-step">${medal(r)}</div></div>`;
   return `<div class="podium">${block(2, top[1])}${block(1, top[0])}${block(3, top[2])}</div>`;
 }
@@ -435,6 +437,15 @@ const GAME_SVG = (() => {
     ten: w('<circle cx="7.5" cy="15.5" r="4.5"/><circle cx="16.5" cy="8.5" r="4.5"/><path d="M10.6 12.4l2.8-2.8" stroke-dasharray="1.6 1.6"/><path d="M5.6 14a2 2 0 0 1 1.6-1.6M14.6 7a2 2 0 0 1 1.6-1.6" stroke-width="1.4"/>'),
   };
 })();
+
+/** 받침에 맞는 조사: jo('가온', '을', '를') → '가온을' (HTML 이스케이프 포함) */
+function jo(w, a, b) {
+  const t = String(w || ''), c = t.charCodeAt(t.length - 1);
+  const has = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 > 0 : /[0-9lmnr]$/i.test(t);
+  return esc(t) + (has ? a : b);
+}
+/** 글자 사이에 넣는 작은 종목 아이콘 (선 그림) */
+function gIco(g) { return GAME_SVG[g] ? `<span class="gi gi-${g}">${GAME_SVG[g]}</span>` : ''; }
 
 /* 종목별로 경기 진행 기록이 저장되는 곳 (rooms/코드/아래) */
 const GAME_PATH = { omok: 'moves', typing: 'typing', memory: 'flips', chosung: 'quiz', flag: 'quiz', order: 'typing', ten: 'typing' };
@@ -792,7 +803,7 @@ function gameSpinShow(g, pool, title) {
     if (i === steps - 1 && cur === g && pool.length > 1) cur = pool[(k + i + 1) % pool.length] === g ? pool[(k + i + 2) % pool.length] : pool[(k + i + 1) % pool.length];
     if (cur === prev && i < steps && pool.length > 1) { k += 1; cur = pool[(k + i) % pool.length]; }
     prev = cur;
-    item.innerHTML = `<span class="si-ic">${GAME_ICON[cur]}</span><span class="si-nm">${esc(GAMES[cur])}</span>`;
+    item.innerHTML = `<span class="si-ic">${gIco(cur)}</span><span class="si-nm">${esc(GAMES[cur])}</span>`;
     item.classList.remove('bump'); void item.offsetWidth; item.classList.add('bump');
     if (typeof sfx === 'function') sfx(i >= steps ? 'fanfare' : 'click', true);
     if (i >= steps) {
@@ -820,7 +831,7 @@ function olyStripHtml(settings, oly) {
     if (settings.olyRnd && !res[i] && i > idx) return `<span class="oly-ev rnd"><small>${i + 1}</small> 🎲 ?</span>`;   // 아직 안 뽑힌 종목
     const st = res[i] ? 'done' : i === idx ? 'now' : '';
     const win = res[i] ? Object.entries(olyRanks(res[i])).filter(([, r]) => r === 1).map(([t]) => t) : [];
-    return `<span class="oly-ev ${st}"><small>${i + 1}</small> ${GAME_ICON[g]} ${esc(GAMES[g])}${win.length ? ` <em>🥇 ${esc(win.join('·'))}</em>` : ''}</span>`;
+    return `<span class="oly-ev ${st}"><small>${i + 1}</small> ${gIco(g)} ${esc(GAMES[g])}${win.length ? ` <em>🥇 ${esc(win.join('·'))}</em>` : ''}</span>`;
   }).join('<span class="oly-arrow">›</span>')}</div>`;
 }
 /** 대기실 안내 띠 */
@@ -828,7 +839,7 @@ function olyBannerHtml(settings, oly) {
   if (!isOly(settings)) return '';
   const games = olyList(settings), idx = olyIdx(oly);
   const g = settings.game;
-  return `<div class="oly-banner"><div class="oly-title">🏅 반 대항 올림픽 <b>${Math.min(idx + 1, games.length)} / ${games.length}번째 종목</b> · ${GAME_ICON[g]} ${esc(GAMES[g])}</div>
+  return `<div class="oly-banner"><div class="oly-title">🏅 반 대항 올림픽 <b>${Math.min(idx + 1, games.length)} / ${games.length}번째 종목</b> · ${gIco(g)} ${esc(GAMES[g])}</div>
     ${olyStripHtml(settings, oly)}${olyDone(oly) ? olyTableHtml(settings, oly, { compact: true }) : ''}</div>`;
 }
 /** 메달표 */
@@ -836,7 +847,7 @@ function olyTableHtml(settings, oly, { compact = false, myTeam = null, title = '
   const list = olyMedals(settings, oly);
   const games = olyList(settings), res = (oly && oly.res) || {};
   const hide = (i) => settings.olyRnd && !res[i] && i > olyIdx(oly);
-  const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${GAME_ICON[g]}</th>`)).join('');
+  const head = games.map((g, i) => (hide(i) ? '<th class="oly-g" title="아직 안 뽑혔어요">🎲</th>' : `<th class="oly-g" title="${esc(GAMES[g])}">${gIco(g)}</th>`)).join('');
   const rows = list.map((T) => `<tr class="${T.name === myTeam ? 'me' : ''} ${T.rank === 1 && olyDone(oly) ? 'lead' : ''}">
       <td class="rk">${medal(T.rank)}</td><td class="nm">${teamTag(T.name, T.idx)}</td>
       <td class="md">🥇 <b>${T.g}</b></td><td class="md">🥈 <b>${T.s}</b></td>${settings.teams.length >= 3 ? `<td class="md">🥉 <b>${T.b}</b></td>` : ''}
@@ -865,10 +876,10 @@ function olyPanelHtml(settings, oly, { myTeam = null } = {}) {
     const mine = myTeam && list.find((T) => T.name === myTeam);
     head = `<div class="oly-champ">🏆 올림픽 종합 우승 <b>${champs.map(esc).join(' · ')}</b>!</div>
       ${mine ? `<div class="oly-mine">${champs.includes(myTeam) ? '🎉 <b>우리 반이 종합 우승!</b> 모두 정말 잘했어요!' : `우리 반(${esc(myTeam)})은 종합 <b>${mine.rank}위</b> · 금 ${mine.g} · 은 ${mine.s}${settings.teams.length >= 3 ? ` · 동 ${mine.b}` : ''} · 모두 수고했어요!`}</div>` : ''}`;
-  } else head = `<div class="oly-ph">🏅 올림픽 <b>${idx + 1} / ${games.length}번째 종목</b> ${GAME_ICON[g]} ${esc(GAMES[g])} <span class="oly-cur">${curLine}</span></div>`;
+  } else head = `<div class="oly-ph">🏅 올림픽 <b>${idx + 1} / ${games.length}번째 종목</b> ${gIco(g)} ${esc(GAMES[g])} <span class="oly-cur">${curLine}</span></div>`;
   return `<div class="oly-panel ${all ? 'final' : ''}">${head}${olyStripHtml(settings, oly)}
     ${olyTableHtml(settings, oly, { myTeam, title: all ? '🏅 최종 메달표' : '🏅 지금까지 메달표' })}
-    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length && settings.olyRnd ? `다음 종목은 🎲 <b>룰렛으로 뽑아요!</b> (남은 ${games.length - idx - 1}종목 중 하나) · 같은 반 그대로 이어서 해요` : idx + 1 < games.length ? `다음 종목: ${GAME_ICON[games[idx + 1]]} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 같은 반 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
+    ${all ? '' : `<div class="oly-next-note muted small">${idx + 1 < games.length && settings.olyRnd ? `다음 종목은 🎲 <b>룰렛으로 뽑아요!</b> (남은 ${games.length - idx - 1}종목 중 하나) · 같은 반 그대로 이어서 해요` : idx + 1 < games.length ? `다음 종목: ${gIco(games[idx + 1])} <b>${esc(GAMES[games[idx + 1]])}</b> · 선생님이 시작하면 같은 반 그대로 이어서 해요` : '마지막 종목이에요!'}</div>`}
   </div>`;
 }
 
@@ -908,7 +919,7 @@ function gameStatusHtml(v) {
     case 'ten': return `💧 남은 ${t(v.endAt)}`;
     case 'chosung': case 'flag': {
       const st = quizNow(v, now);
-      return st.phase === 'end' ? '판정 중' : `${GAME_ICON[v.game]} ${Math.min(st.idx + 1, v.tl.list.length)}/${v.tl.list.length}번 문제`;
+      return st.phase === 'end' ? '판정 중' : `${gIco(v.game)} ${Math.min(st.idx + 1, v.tl.list.length)}/${v.tl.list.length}번 문제`;
     }
     case 'memory': {
       if (v.pendingDone) return '판정 중';
@@ -1007,7 +1018,7 @@ function computeStandings(players, stats, presence, prevRanks, settings) {
     const team = tm ? teamOfPlayer(p, settings) : null;
     const games = s.results.filter((r) => r.type === 'W' || r.type === 'L' || r.type === 'D').length;
     return {
-      id, name: p.name, connected: !!(presence && presence[id]),
+      id, name: p.name, connected: !!(presence && presence[id]), look: p.av && p.av.c ? p.av : null,
       team, teamIdx: team ? settings.teams.indexOf(team) : -1,
       score: s.score, wins: s.wins, draws: s.draws, losses: s.losses, byes: s.byes, bonus: s.bonus,
       avgWinTime: avgOf(s.winTimes), results: s.results, drew: s.drew,

@@ -156,9 +156,15 @@
             ".write": "auth != null && data.parent().child('p/uid').val() === auth.uid",
             ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
           },
-          "room": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)" },
-          "os": { ".validate": "newData.val() === 'ready' || newData.val() === 'late' || newData.val() === 'off'" },
-          "msg": { ".validate": "newData.isNumber()" }
+          "room": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+          },
+          "os": {
+            ".validate": "newData.val() === 'ready' || newData.val() === 'late' || newData.val() === 'off'"
+          },
+          "msg": {
+            ".validate": "newData.isNumber()"
+          }
         }
       },
       "reqs": {
@@ -177,6 +183,69 @@
         ".write": "auth != null && auth.uid === $uid",
         "$tab": {
           ".validate": "$tab.length <= 12 && newData.isNumber()"
+        }
+      }
+    },
+    "avatars": {
+      "$hid": {
+        ".read": "auth != null",
+        "$pid": {
+          ".write": "auth != null && root.child('halls/' + $hid + '/owners/' + auth.uid).val() === true",
+          ".validate": "$pid.length >= 2 && $pid.length <= 10",
+          "name": {
+            ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val())",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+          },
+          "at": {
+            ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val())",
+            ".validate": "newData.val() === now"
+          },
+          "earned": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "spent": {
+            ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val())",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('earned').val() && (!data.exists() || newData.val() >= data.val())"
+          },
+          "owned": {
+            "$it": {
+              ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val()) && !data.exists() && newData.val() === true && newData.parent().parent().child('spent').val() > 0 && (!data.parent().parent().child('spent').exists() || newData.parent().parent().child('spent').val() > data.parent().parent().child('spent').val())",
+              ".validate": "$it.length <= 16"
+            }
+          },
+          "eq": {
+            "$slot": {
+              ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val())",
+              ".validate": "$slot.matches(/^[cehab]$/) && newData.isString() && (newData.val().matches(/^(sun|pink|sky|dot|happy|none|sprout)$/) || newData.parent().parent().child('owned/' + $slot + '_' + newData.val()).val() === true)"
+            }
+          },
+          "log": {
+            "$k": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200 && !data.exists()"
+            }
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+    "avatarPins": {
+      "$hid": {
+        "$pid": {
+          ".read": "auth != null && root.child('halls/' + $hid + '/owners/' + auth.uid).val() === true",
+          ".write": "auth != null && (root.child('halls/' + $hid + '/owners/' + auth.uid).val() === true || (!data.exists() && newData.exists()))",
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+        }
+      }
+    },
+    "avatarClaim": {
+      "$hid": {
+        "$pid": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}$/)"
+          }
         }
       }
     }

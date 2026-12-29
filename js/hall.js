@@ -52,7 +52,7 @@ function renderHall(el, hall, opt) {
   }
   const tabs = ['all', ...Object.keys(GAMES)].map((g) => {
     const n = hallLeagueCount(hall, g);
-    return `<button class="hall-tab ${g === game ? 'on' : ''}" data-g="${g}">${g === 'all' ? '🌟 전체' : `${GAME_ICON[g]} ${GAMES[g]}`}${n ? ` <small>${n}</small>` : ''}</button>`;
+    return `<button class="hall-tab ${g === game ? 'on' : ''}" data-g="${g}">${g === 'all' ? '🌟 전체' : `${gIco(g)} ${GAMES[g]}`}${n ? ` <small>${n}</small>` : ''}</button>`;
   }).join('');
   const list = hallTotals(hall, game);
   const party = typeof isParty === 'function' && isParty(game);
@@ -176,8 +176,9 @@ function classHallTotals(data, filter = {}) {
 /** 명예의 전당 위쪽: 개인 / 학급 보기 바꾸기 */
 function hallViewSwitch(view) {
   return `<div class="hall-views">
-    <button class="hv-btn ${view !== 'class' ? 'on' : ''}" data-view="person">🙋 우리 반 개인 순위</button>
+    <button class="hv-btn ${view !== 'class' && view !== 'avatar' ? 'on' : ''}" data-view="person">🙋 우리 반 개인 순위</button>
     <button class="hv-btn ${view === 'class' ? 'on' : ''}" data-view="class">🏫 학급 순위 <small>반 대항전 · 전체</small></button>
+    <button class="hv-btn ${view === 'avatar' ? 'on' : ''}" data-view="avatar">🐣 우리 반 캐릭터</button>
   </div>`;
 }
 function bindHallViewSwitch(el, opt) {
@@ -227,7 +228,7 @@ function renderClassHall(el, data, opt) {
       <div class="ha-leagues">${myRecs.map(([lid, L]) => {
         const lb = classRecLabels(L);
         const win = classTeamsOf(L).map((t, i) => (Number(t.r) === 1 ? lb.names[i] : '')).filter(Boolean).join('·');
-        return `<div class="ha-league"><span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${GAME_ICON[L.game]} ${GAMES[L.game]}` : ''}</span>
+        return `<div class="ha-league"><span>${fmtDate(L.at)}</span><span>${GAMES[L.game] ? `${gIco(L.game)} ${GAMES[L.game]}` : ''}</span>
           <span class="muted small">${esc(lb.head)} · ${lb.names.map(esc).join(' vs ')} · ${L.rounds || 0}라운드${win ? ` · 🏆 ${esc(win)}` : ''}</span>
           <button class="btn ghost small danger" data-delc="${esc(lid)}">삭제</button></div>`;
       }).join('')}</div></details>` : '';

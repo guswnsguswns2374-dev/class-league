@@ -6,14 +6,14 @@
   <title>별별리그</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20270106">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270106">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20270107">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20270107">
   <meta name="theme-color" content="#fff3c4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Press+Start+2P&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270106">
-  <link rel="stylesheet" href="css/arcade.css?v=20270106">
+  <link rel="stylesheet" href="css/style.css?v=20270107">
+  <link rel="stylesheet" href="css/arcade.css?v=20270107">
 </head>
 <body class="student">
   <header class="topbar">
@@ -35,6 +35,13 @@
       <label class="field">이름
         <input id="inName" maxlength="12" autocomplete="off" placeholder="이름 (12자 이내)">
       </label>
+      <div id="avJoin" class="av-join hidden">
+        <div class="avj-head"><span id="avJoinIco" class="avj-ico"></span><span><b>내 캐릭터</b> <small>(선택)</small><br><small>아이디로 들어오면 경기할 때마다 코인을 모아 캐릭터를 꾸미고 키울 수 있어요</small></span></div>
+        <div class="avj-row">
+          <label class="field">캐릭터 아이디<input id="inAvId" maxlength="10" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예) 별빛가온"></label>
+          <label class="field">비밀번호<input id="inAvPin" inputmode="numeric" maxlength="4" autocomplete="off" type="password" placeholder="숫자 4자리"></label>
+        </div>
+      </div>
       <button id="btnJoin" class="btn primary big">입장하기</button>
       <button id="btnResume" class="btn ghost hidden"></button>
       <button id="btnHallJoin" class="btn ghost hall-btn hidden">우리 반 명예의 전당 보기</button>
@@ -45,6 +52,7 @@
     <section id="vLobby" class="view card narrow hidden">
       <div class="lobby-wait">⏳</div>
       <h2 id="lobbyHello"></h2>
+      <div id="avCardLobby"></div>
       <div id="olyLobby" class="hidden"></div>
       <div id="lobbyGame" class="lobby-game"></div>
       <div id="teamPick" class="team-pick hidden"></div>
@@ -136,6 +144,7 @@
     </section>
     <section id="vStand" class="view hidden">
       <div id="standHead" class="card center"></div>
+      <div id="avCardStand"></div>
       <div id="teamBoardStand" class="card team-board hidden"></div>
       <div class="card">
         <div id="standTable"></div>
@@ -146,6 +155,16 @@
 
   <div id="toast"></div>
   
+  <!-- 🐣 내 캐릭터 꾸미기 -->
+  <div id="avModal" class="modal hidden">
+    <div class="modal-box av-box">
+      <button id="btnCloseAv" class="modal-close" aria-label="닫기">✕</button>
+      <div id="avBody"></div>
+    </div>
+  </div>
+  <!-- ⚔️ 매칭 화면 -->
+  <div id="vsIntro" class="vs-intro hidden" aria-live="polite"></div>
+
   <!-- 명예의 전당 -->
   <div id="hallModal" class="modal hidden">
     <div class="modal-box hall-box">
@@ -155,17 +174,18 @@
     </div>
   </div>
 
-  <script src="js/sfx.js?v=20270106"></script>
-  <script src="js/common.js?v=20270106"></script>
-  <script src="js/draw.js?v=20270106"></script>
-  <script src="js/bell.js?v=20270106"></script>
-  <script src="js/typing.js?v=20270106"></script>
-  <script src="js/memory.js?v=20270106"></script>
-  <script src="js/quiz.js?v=20270106"></script>
-  <script src="js/order.js?v=20270106"></script>
-  <script src="js/ten.js?v=20270106"></script>
-  <script src="js/flags.js?v=20270106"></script>
-  <script src="js/hall.js?v=20270106"></script>
-  <script type="module" src="js/student.js?v=20270106"></script>
+  <script src="js/sfx.js?v=20270107"></script>
+  <script src="js/common.js?v=20270107"></script>
+  <script src="js/draw.js?v=20270107"></script>
+  <script src="js/bell.js?v=20270107"></script>
+  <script src="js/typing.js?v=20270107"></script>
+  <script src="js/memory.js?v=20270107"></script>
+  <script src="js/quiz.js?v=20270107"></script>
+  <script src="js/order.js?v=20270107"></script>
+  <script src="js/ten.js?v=20270107"></script>
+  <script src="js/flags.js?v=20270107"></script>
+  <script src="js/hall.js?v=20270107"></script>
+  <script src="js/avatar.js?v=20270107"></script>
+  <script type="module" src="js/student.js?v=20270107"></script>
 </body>
 </html>

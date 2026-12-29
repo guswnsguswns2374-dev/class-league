@@ -30,7 +30,7 @@ function mbDay(at) {
 }
 const mbClassName = (x) => `${x.sc} ${x.g}학년 ${x.c}반`;
 const mbGames = (s) => String(s || '').split(',').filter((g) => GAMES[g]);
-const mbGamesHtml = (s) => mbGames(s).map((g) => `<span class="mb-game">${GAME_ICON[g]} ${GAMES[g]}</span>`).join('');
+const mbGamesHtml = (s) => mbGames(s).map((g) => `<span class="mb-game">${gIco(g)} ${GAMES[g]}</span>`).join('');
 function mbMe() { return MB.F ? MB.F.uidOf(0) : null; }
 function mbNow() { return typeof serverNow === 'function' ? serverNow() : Date.now(); }
 const mbEnd = (s) => s.at + (s.dur || 40) * 60000;
@@ -279,7 +279,7 @@ function mbPostHtml() {
   if (!mbProfile()) return '<p class="mb-empty">먼저 위에 <b>우리 반 정보</b>를 저장해 주세요.</p>';
   const d = new Date(Date.now() + 86400000);
   const ds = `${d.getFullYear()}-${mbPad(d.getMonth() + 1)}-${mbPad(d.getDate())}`;
-  const pick = Object.keys(GAMES).map((k) => `<label class="mb-gopt"><input type="checkbox" name="mbGame" value="${k}" ${k === 'bell' ? 'checked' : ''}><span>${GAME_ICON[k]} ${GAMES[k]}</span></label>`).join('');
+  const pick = Object.keys(GAMES).map((k) => `<label class="mb-gopt"><input type="checkbox" name="mbGame" value="${k}" ${k === 'bell' ? 'checked' : ''}><span>${gIco(k)} ${GAMES[k]}</span></label>`).join('');
   return `<div class="mb-post">
     <label>날짜<input id="mbDate" type="date" value="${ds}"></label>
     <label>시작 시각<input id="mbTime" type="time" value="10:40" step="300"></label>
