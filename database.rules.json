@@ -216,7 +216,7 @@
           "eq": {
             "$slot": {
               ".write": "auth != null && (root.child('avatarPins/' + $hid + '/' + $pid).exists() && root.child('avatarClaim/' + $hid + '/' + $pid + '/' + auth.uid).val() === root.child('avatarPins/' + $hid + '/' + $pid).val())",
-              ".validate": "$slot.matches(/^[cehab]$/) && newData.isString() && (newData.val().matches(/^(sun|pink|sky|dot|happy|none|sprout)$/) || newData.parent().parent().child('owned/' + $slot + '_' + newData.val()).val() === true)"
+              ".validate": "$slot.matches(/^[cehabf]$/) && newData.isString() && (newData.val().matches(/^(sun|pink|sky|dot|happy|none|sprout)$/) || newData.parent().parent().child('owned/' + $slot + '_' + newData.val()).val() === true)"
             }
           },
           "log": {

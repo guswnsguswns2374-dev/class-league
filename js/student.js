@@ -1342,7 +1342,7 @@ async function avRefresh() {
 function avSyncLook() {
   if (!me || !AVS.prof || !R || !R.players[uid]) return;
   const look = avLook(AVS.prof), cur = R.players[uid].av || {};
-  if (['c', 'e', 'h', 'a', 'b', 'lv'].some((k) => cur[k] !== look[k])) F.update(F.r(`rooms/${me.code}/players/${uid}`), { av: look }).catch(() => {});
+  if (['c', 'e', 'h', 'a', 'f', 'b', 'lv'].some((k) => cur[k] !== look[k])) F.update(F.r(`rooms/${me.code}/players/${uid}`), { av: look }).catch(() => {});
 }
 /** 레벨 업 축하 (기기마다 마지막으로 본 레벨을 기억) */
 function avNoteLevel(prof, silent) {
@@ -1365,6 +1365,23 @@ function lastCoinGain() {
   return k === 'end' ? fromRound + (R.coins.end ? Number(R.coins.end[uid]) || 0 : 0) : fromRound;
 }
 
+/** 지금 코인·레벨로 살 수 있는데 아직 없는 아이템 */
+function avBuyable(p, slot) {
+  const L = avLevel(p.earned), coins = avCoins(p);
+  return AV_SLOTS.filter((x) => !slot || x.k === slot).flatMap((x) => AV_ITEMS[x.k].filter((it) => it.p > 0 && !avOwns(p, x.k, it.id) && (it.lv || 1) <= L.lv && it.p <= coins));
+}
+/** 다음 목표: 레벨은 되는데 코인이 모자란 가장 싼 아이템, 없으면 레벨이 모자란 가장 가까운 아이템 */
+function avGoal(p) {
+  const L = avLevel(p.earned), coins = avCoins(p);
+  const all = AV_SLOTS.flatMap((x) => AV_ITEMS[x.k].filter((it) => it.p > 0 && !avOwns(p, x.k, it.id)).map((it) => ({ ...it, slot: x.k })));
+  const money = all.filter((it) => (it.lv || 1) <= L.lv && it.p > coins).sort((a, b) => a.p - b.p)[0];
+  if (money) return `🎯 다음 목표: <b>${esc(money.n)}</b>까지 코인 <b>${money.p - coins}개</b> 더!`;
+  const lock = all.filter((it) => (it.lv || 1) > L.lv).sort((a, b) => a.lv - b.lv || b.r - a.r)[0];
+  if (lock) return `🔒 <b>Lv.${lock.lv}</b>부터 <b>${jo(lock.n, '을', '를')}</b> 살 수 있어요!`;
+  return '';
+}
+function tierTag(it) { const r = avTierOfItem(it); return r ? `<i class="it-tier r${r}">${AV_TIERS[r].n}</i>` : ''; }
+
 function avCardHtml() {
   if (!me || !R || !R.meta || !R.meta.hallId) return '';
   if (!AVS.pid) {
@@ -1376,14 +1393,15 @@ function avCardHtml() {
   if (!p) return `<div class="av-card">${avatarHtml(playerLook(R.players[uid]), { size: 64 })}<div class="avc-txt"><b>${esc(AVS.pid)}</b><small>캐릭터 불러오는 중…</small></div></div>`;
   const L = avLevel(p.earned), look = avLook(p), got = lastCoinGain();
   const nextSt = AV_STAGES[avStage(L.lv) + 1];
+  const can = avBuyable(p).length;
   return `<div class="av-card">${avatarHtml(look, { size: 92 })}
     <div class="avc-txt">
-      <div class="avc-name"><b>${esc(AVS.pid)}</b><span class="avc-lv">Lv.${L.lv} ${avStageName(L.lv)}</span></div>
+      <div class="avc-name"><b>${esc(AVS.pid)}</b><span class="avc-lv">Lv.${L.lv} ${avStageName(L.lv)}</span>${avTitleHtml(look)}</div>
       <div class="xp-bar" title="경험치 ${L.xp}"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
       <small>${L.lv >= AV_MAX_LV ? '최고 레벨!' : `다음 레벨까지 코인 ${L.next - L.xp}개`}${nextSt ? ` · Lv.${nextSt.from}에 ${nextSt.n}로 자라요` : ''}</small>
-      <div class="avc-coins">${coinHtml(avCoins(p))}${got ? `<span class="coin-gain">+${got} 받았어요!</span>` : ''}</div>
+      <div class="avc-coins">${coinHtml(avCoins(p))}${got ? `<span class="coin-gain">+${got} 받았어요!</span>` : ''}${can ? `<span class="can-buy">🛍 지금 살 수 있는 아이템 ${can}개!</span>` : ''}</div>
     </div>
-    <button class="btn go small" type="button" data-av="shop">꾸미기</button></div>`;
+    <button class="btn go small ${can ? 'has-new' : ''}" type="button" data-av="shop">꾸미기${can ? `<i class="buy-n">${can}</i>` : ''}</button></div>`;
 }
 function renderAvCards() {
   const h = avCardHtml();
@@ -1441,32 +1459,39 @@ function renderAvModal() {
   const preview = { ...eq, ...(pick ? { [pick.slot]: pick.id } : {}), lv: L.lv };
   const slot = AVS.slot;
   const st = avStage(L.lv);
-  const road = AV_STAGES.map((x, i) => `<span class="road-st ${i === st ? 'now' : i < st ? 'done' : ''}">${avatarHtml({ ...eq, b: 'none', lv: x.from }, { size: 40 })}<small>Lv.${x.from}<br>${x.n}</small></span>`).join('<i class="road-ar"></i>');
+  const road = AV_STAGES.map((x, i) => `<span class="road-st ${i === st ? 'now' : i < st ? 'done' : ''}">${avatarHtml({ ...eq, b: 'none', f: 'none', lv: x.from }, { size: 40 })}<small>Lv.${x.from}<br>${x.n}</small></span>`).join('<i class="road-ar"></i>');
   const items = AV_ITEMS[slot].map((it) => {
     const own = avOwns(p, slot, it.id), on = eq[slot] === it.id, locked = (it.lv || 1) > L.lv;
+    const can = !own && !locked && it.p <= coins;
     const look = { ...eq, [slot]: it.id, lv: L.lv };
-    if (slot !== 'b') look.b = 'none';
-    const tag = on ? '<em class="it-on">착용 중</em>' : own ? '<em class="it-own">내 것</em>' : locked ? `<em class="it-lock">Lv.${it.lv}</em>` : `<em class="it-price">${coinHtml(it.p)}</em>`;
-    return `<button class="shop-it ${on ? 'on' : ''} ${pick && pick.slot === slot && pick.id === it.id ? 'pick' : ''} ${locked ? 'locked' : ''}" type="button" data-av="item" data-id="${it.id}">
-      ${avatarHtml(look, { size: 62 })}<b>${esc(it.n)}</b>${tag}</button>`;
+    if (slot !== 'b' && slot !== 'f') { look.b = 'none'; look.f = 'none'; }
+    if (slot === 'f' && look.b === 'none') look.b = 'stars';
+    const tag = on ? '<em class="it-on">착용 중</em>' : own ? '<em class="it-own">내 것</em>' : locked ? `<em class="it-lock">🔒 Lv.${it.lv}</em>` : `<em class="it-price">${coinHtml(it.p)}</em>`;
+    return `<button class="shop-it r${avTierOfItem(it)} ${on ? 'on' : ''} ${can ? 'can' : ''} ${pick && pick.slot === slot && pick.id === it.id ? 'pick' : ''} ${locked ? 'locked' : ''}" type="button" data-av="item" data-id="${it.id}">
+      ${tierTag(it)}${avatarHtml(look, { size: 66, still: avTierOfItem(it) < 2 && slot !== 'b' && slot !== 'f' })}<b>${esc(it.n)}</b>${tag}</button>`;
   }).join('');
+  const [dexOwn, dexAll] = avCollection(p);
+  const goal = avGoal(p);
   let bar = '<span class="muted">마음에 드는 걸 눌러 보세요. 내 것은 바로 입어요!</span>';
   if (pick) {
     const it = avItem(pick.slot, pick.id);
     if ((it.lv || 1) > L.lv) bar = `<span>🔒 <b>${esc(it.n)}</b>은(는) <b>Lv.${it.lv}</b>부터 살 수 있어요. 경기를 더 하면 레벨이 올라요!</span>`;
     else if (coins < it.p) bar = `<span>코인이 <b>${it.p - coins}개</b> 모자라요. 경기에서 이기면 코인을 더 받아요!</span>`;
-    else bar = `<span><b>${esc(it.n)}</b> 미리 보는 중</span><button class="btn go" type="button" data-av="buy" ${AVS.busy ? 'disabled' : ''}>${coinHtml(it.p)} 사기</button>`;
+    else bar = `<span>${tierTag(it)} <b>${esc(it.n)}</b> 미리 보는 중</span><button class="btn go" type="button" data-av="buy" ${AVS.busy ? 'disabled' : ''}>${coinHtml(it.p)} 사기</button>`;
   }
   $('avBody').innerHTML = `<div class="shop">
     <div class="shop-stage">
       <div class="shop-hero">${avatarHtml(preview, { size: 190 })}</div>
       <div class="shop-who"><b>${esc(AVS.pid)}</b> <span class="avc-lv">Lv.${L.lv} ${avStageName(L.lv)}</span></div>
+      <div class="shop-title">${avTitleHtml(preview) || '<span class="muted small">아이템을 입으면 칭호가 생겨요</span>'} <small>꾸미기 점수 <b>${avScore(preview)}</b></small></div>
       <div class="xp-bar"><i style="width:${Math.round(L.pct * 100)}%"></i></div>
       <div class="shop-coins">${coinHtml(coins)} <small>모은 코인 ${L.xp}개</small></div>
       <div class="road">${road}</div>
+      <div class="shop-dex"><span>📖 아이템 도감 <b>${dexOwn}</b> / ${dexAll}</span><div class="xp-bar"><i style="width:${Math.round(dexOwn / dexAll * 100)}%"></i></div></div>
     </div>
     <div class="shop-main">
-      <div class="shop-tabs">${AV_SLOTS.map((x) => `<button class="tab ${x.k === slot ? 'on' : ''}" type="button" data-av="slot" data-slot="${x.k}">${x.n}</button>`).join('')}</div>
+      <div class="shop-tabs">${AV_SLOTS.map((x) => { const n = avBuyable(p, x.k).length; return `<button class="tab ${x.k === slot ? 'on' : ''}" type="button" data-av="slot" data-slot="${x.k}">${x.n}${n ? `<i class="tab-n">${n}</i>` : ''}</button>`; }).join('')}</div>
+      ${goal ? `<div class="shop-goal">${goal}</div>` : ''}
       <div class="shop-grid">${items}</div>
       <div class="shop-bar">${bar}</div>
       <p class="muted small shop-rule">코인 받는 법: 이기면 ${COIN.W} · 비기면 ${COIN.D} · 져도 ${COIN.L} · 부전승 ${COIN.B} (⭐골든 라운드는 2배) · 리그 1~3등 보너스 ${COIN.top.join('/')} · 최종 우승 +${COIN.champ}</p>
@@ -1501,12 +1526,30 @@ async function avBuy() {
     AVS.pick = null;
     sfx('coin');
     toast(`✨ ${jo(it.n, '을', '를')} 샀어요!`);
+    if (avTierOfItem(it) >= 2) avGetShow(it, avLook(p));
     avSyncLook();
   } catch (e) {
     toast('사지 못했어요. 코인을 다시 확인해 볼게요.');
     avRefresh();
   } finally { AVS.busy = false; renderAvModal(); renderAvCards(); }
 }
+/** 영웅·전설 아이템을 사면 크게 자랑해요 */
+function avGetShow(it, look) {
+  const r = avTierOfItem(it);
+  const el = document.createElement('div');
+  el.className = `av-get r${r}`;
+  el.innerHTML = `<div class="ag-box"><div class="ag-rays"></div>
+    <div class="ag-tier">${r >= 3 ? '👑 전설 아이템 획득!' : '💜 영웅 아이템 획득!'}</div>
+    ${avatarHtml(look, { size: 210 })}
+    <b class="ag-name">${esc(it.n)}</b>
+    <div>${avTitleHtml(look)}</div>
+    <button class="btn go big" type="button">멋져요!</button></div>`;
+  el.onclick = (e) => { if (e.target === el || e.target.closest('button')) el.remove(); };
+  document.body.appendChild(el);
+  sfx('levelup');
+  confetti(r >= 3 ? 160 : 90);
+}
+
 /** 대기실에서 캐릭터 연결 */
 async function avConnect() {
   const pid = avNormId($('avLId').value), pin = $('avLPin').value.trim();
@@ -1539,7 +1582,8 @@ function vsSideHtml(id, fallbackName, cls) {
   return `<div class="vs-side ${cls}">
     <div class="vs-av">${avatarHtml(look, { size: 160 })}</div>
     <div class="vs-name">${t ? teamTag(t, room.settings.teams.indexOf(t)) : ''}${esc(p.name || fallbackName)}${cls === 'me' ? ' <small>(나)</small>' : ''}</div>
-    <div class="vs-meta">${look.guest ? '캐릭터 없음' : `Lv.${look.lv} ${avStageName(look.lv)}`}${st && room.round > 1 ? ` · 리그 ${st.rank}위` : ''}</div></div>`;
+    <div class="vs-meta">${look.guest ? '캐릭터 없음' : `Lv.${look.lv} ${avStageName(look.lv)}`}${st && room.round > 1 ? ` · 리그 ${st.rank}위` : ''}</div>
+    ${avTitleHtml(look) ? `<div class="vs-title">${avTitleHtml(look)}</div>` : ''}</div>`;
 }
 function maybeShowVs() {
   if (!room || !isLive(room.state) || spectatingId) return;
